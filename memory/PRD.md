@@ -35,6 +35,13 @@
 - Landing made unmistakably board-game: tabletop checker texture, game-box framed mini board illustration (numbered squares, ladder, snake, animal tokens, trophy), dice card, game-rule marquee
 - Removed the word "Odyssey" everywhere; "game" wording added throughout
 
+## Implemented (2026-12-26, Round 3)
+- Online Rematch: both players vote via WS (rematch / rematch_waiting / rematch_start), winner dialog shows "Rematch!" button for online games
+- Emoji reactions in online matches: reaction panel (😀😂😮😭👍🎉) with floating bubbles, broadcast over WS
+- Trophy Case profile page (header trophy button): avatar picker (12), country flag picker (16, shows on leaderboard), wins/best-rolls stats, recent trophies per theme; signed-out view prompts Google sign-in; badge persisted in localStorage + server profile (GET/POST /api/profile/me, /api/profile/update)
+- 3 new board themes — Arctic (Frozen Aurora Peaks), Space (Cosmic Rocket Run), Safari (Savanna Sunset Trek) — each with its OWN snakes/ladders map (frontend themeRules + backend THEME_RULES kept in sync), own palette and photo
+- Country flags: stored on profile, sent in online matchmaking (shown in match log + player chips), shown in leaderboard "From" column, used on win records
+
 ## Verified
 - curl: leaderboard (all/week/today), win post, auth/me 401 unauthenticated
 - WS test script: matchmaking, turn enforcement, updates broadcast to both, opponent_left
@@ -50,6 +57,6 @@
 - P2: Parental dashboard / safe chat preset phrases for online mode
 
 ## Next Tasks
-1. Country flag picker at setup so leaderboard entries show real flags
-2. Online rematch flow
-3. Profile page with per-user stats
+1. Weekly tournament events
+2. Parental dashboard / safe preset chat phrases for online mode
+3. More mystery square types (double roll, teleport)

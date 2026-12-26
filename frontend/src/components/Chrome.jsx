@@ -2,9 +2,9 @@ import { useState } from "react";
 import { LogoMark } from "./LogoMark";
 import { THEMES } from "../gameLogic";
 import { sfx } from "../sounds";
-import { Volume2, VolumeX, LogOut } from "lucide-react";
+import { Volume2, VolumeX, LogOut, Trophy } from "lucide-react";
 
-export function Header({ user, muted, onToggleMute, onLogout }) {
+export function Header({ user, muted, onToggleMute, onLogout, onProfile }) {
   return (
     <header data-testid="app-header" className="sticky top-0 z-40 bg-[#FFFDF7]/95 backdrop-blur-xl border-b-[3px] border-slate-900">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
@@ -23,6 +23,14 @@ export function Header({ user, muted, onToggleMute, onLogout }) {
             aria-label={muted ? "Unmute sounds" : "Mute sounds"}
           >
             {muted ? <VolumeX size={18} /> : <Volume2 size={18} />}
+          </button>
+          <button
+            data-testid="profile-nav-button"
+            onClick={() => { sfx.click(); onProfile(); }}
+            className="toy-btn rounded-xl p-2.5 bg-amber-300 text-slate-900 hover:bg-slate-900 hover:text-white"
+            aria-label="My trophy case"
+          >
+            <Trophy size={18} />
           </button>
           {user && (
             <div className="flex items-center gap-2" data-testid="user-profile-badge">

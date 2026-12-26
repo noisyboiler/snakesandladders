@@ -12,11 +12,25 @@ import { DiceFace } from "./components/DiceFace";
 import { MysteryModal, WinnerDialog } from "./components/Overlays";
 import { Leaderboard } from "./components/Leaderboard";
 import { LogoMark } from "./components/LogoMark";
+import { TrophyCase } from "./components/TrophyCase";
 import { THEMES, TOKENS, BOT_NAMES, applyRoll, delay } from "./gameLogic";
 import { sfx, setMuted, isMuted } from "./sounds";
 import { Globe, Users, Bot, Sparkles, Play, X } from "lucide-react";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
+
+const REACTION_EMOJIS = ["😀", "😂", "😮", "😭", "👍", "🎉"];
+
+function readBadge() {
+  try {
+    return {
+      avatar: localStorage.getItem("slw-avatar") || "🧭",
+      country: localStorage.getItem("slw-country") || "🌍",
+    };
+  } catch (e) {
+    return { avatar: "🧭", country: "🌍" };
+  }
+}
 
 // ---------------- Auth ----------------
 function AuthCallback() {
@@ -192,7 +206,7 @@ function Hero({ onPlay }) {
           <div className="absolute top-1/3 -right-8 bg-amber-300 border-[3px] border-slate-900 rounded-2xl px-4 py-2 font-display font-bold shadow-[0_4px_0_0_rgba(15,23,42,0.9)] rotate-6">🎁 Mystery Squares</div>
         </motion.div>
       </div>
-      <Marquee items={["Roll The Dice", "Climb The Ladders", "Dodge The Snakes", "Reach Square 100", "Win The Golden Trophy", "🇪🇬 Egypt", "🇯🇵 Japan", "🇧🇷 Brazil", "Mystery Squares Ahead", "Kids Playing Worldwide"]} />
+      <Marquee items={["Roll The Dice", "Climb The Ladders", "Dodge The Snakes", "Reach Square 100", "Win The Golden Trophy", "🇪🇬 Egypt", "🇯🇵 Japan", "🇧🇷 Brazil", "❄️ Arctic", "🚀 Space", "🦒 Safari", "Mystery Squares Ahead", "Kids Playing Worldwide"]} />
     </section>
   );
 }
@@ -311,7 +325,7 @@ function buildPlayers(mode, count, userName) {
   return players;
 }
 
-function GameScreen({ config, user, onExit, onWinRecorded }) {
+function GameScreen({ config, user, badge, onExit, onWinRecorded }) {
   const { theme, mode } = config;
   const t = THEMES[theme];
   const [players, setPlayers] = useState(() =>
@@ -327,11 +341,21 @@ function GameScreen({ config, user, onExit, onWinRecorded }) {
   const [winner, setWinner] = useState(null);
   const [youIdx, setYouIdx] = useState(null);
   const [opponentLeft, setOpponentLeft] = useState(false);
+  const [reactions, setReactions] = useState([]);
+  const [rematchState, setRematchState] = useState("idle"); // idle | waiting
   const wsRef = useRef(null);
   const logRef = useRef(null);
   const winSent = useRef(false);
+  const reactionId = useRef(0);
 
   const pushLog = useCallback((msg) => setLog((l) => [...l.slice(-30), msg]), []);
+
+  const pushReaction = useCallback((emoji, mine) => {
+    reactionId.current += 1;
+    const id = reactionId.current;
+    setReactions((r) => [...r, { id, emoji, mine }]);
+    setTimeout(() => setReactions((r) => r.filter((x) => x.id !== id)), 2600);
+  }, []);
 
   useEffect(() => {
     if (logRef.current) logRef.current.scrollTop = logRef.current.scrollHeight;
@@ -347,9 +371,10 @@ function GameScreen({ config, user, onExit, onWinRecorded }) {
       color: TOKENS[i].color,
       isBot: false,
       name: i === config.you ? `${p.name} (You)` : p.name,
+      country: p.country || "🌍",
     })));
     setTurn(room.turn);
-    pushLog(`Matched with ${room.players[1 - config.you].name}! You are ${TOKENS[config.you].avatar} ${TOKENS[config.you].name}.`);
+    pushLog(`Matched with ${room.players[1 - config.you].name} ${room.players[1 - config.you].country || ""}! You are ${TOKENS[config.you].avatar} ${TOKENS[config.you].name}.`);
   }, [mode, config, pushLog]);
 
   useEffect(() => {
@@ -364,6 +389,24 @@ function GameScreen({ config, user, onExit, onWinRecorded }) {
         setOpponentLeft(true);
         pushLog("Your rival left the expedition.");
         toast.info("Opponent left the game");
+      } else if (msg.type === "reaction") {
+        pushReaction(msg.emoji, false);
+      } else if (msg.type === "rematch_waiting") {
+        pushLog("Rematch requested! Waiting for your rival...");
+      } else if (msg.type === "rematch_start") {
+        const room = msg.room;
+        setRematchState("idle");
+        setWinner(null);
+        setLastRoll(null);
+        setDiceFace(1);
+        setOpponentLeft(false);
+        setPlayers(room.players.map((p, i) => ({
+          ...p, color: TOKENS[i].color, isBot: false,
+          name: youIdx !== null && i === youIdx ? `${p.name.replace(" (You)", "")} (You)` : p.name.replace(" (You)", ""),
+        })));
+        setTurn(room.turn);
+        pushLog("Rematch! The board is reset. Good luck!");
+        toast.success("Rematch started!");
       }
     };
     ws.addEventListener("message", handler);
@@ -407,11 +450,25 @@ function GameScreen({ config, user, onExit, onWinRecorded }) {
     })));
     await processEvents(msg.events);
     setTurn(msg.room.turn);
-    if (msg.room.over) {
-      const w = msg.room.players[msg.roller];
-      setWinner({ ...w, avatar: TOKENS[msg.roller].avatar });
+    if (msg.room.over && msg.room.winner !== null && msg.room.winner !== undefined) {
+      const w = msg.room.players[msg.room.winner];
+      setWinner({ ...w, avatar: TOKENS[msg.room.winner].avatar });
     }
     setRolling(false);
+  };
+
+  const sendReaction = (emoji) => {
+    if (!wsRef.current) return;
+    sfx.click();
+    pushReaction(emoji, true);
+    wsRef.current.send(JSON.stringify({ type: "reaction", emoji }));
+  };
+
+  const requestRematch = () => {
+    if (!wsRef.current || rematchState === "waiting") return;
+    sfx.go();
+    setRematchState("waiting");
+    wsRef.current.send(JSON.stringify({ type: "rematch" }));
   };
 
   const doLocalRoll = async () => {
@@ -427,7 +484,7 @@ function GameScreen({ config, user, onExit, onWinRecorded }) {
 
     setPlayers((prev) => {
       const draft = prev.map((p) => ({ ...p }));
-      const result = applyRoll(draft, turn, roll);
+      const result = applyRoll(draft, turn, roll, theme);
       (async () => {
         await animatePath(draft, turn, result.path);
         setPlayers(draft.map((p) => ({ ...p })));
@@ -461,8 +518,8 @@ function GameScreen({ config, user, onExit, onWinRecorded }) {
       credentials: "include",
       body: JSON.stringify({
         name: user?.name || w.name,
-        avatar: w.avatar,
-        country: "🌍",
+        avatar: badge?.avatar || w.avatar,
+        country: badge?.country || "🌍",
         theme,
         rolls: w.rolls,
       }),
@@ -521,7 +578,7 @@ function GameScreen({ config, user, onExit, onWinRecorded }) {
           <div className="flex flex-wrap gap-2 mt-4">
             {players.map((p, i) => (
               <div key={i} className={`flex items-center gap-2 rounded-xl border-[3px] px-3 py-1.5 text-sm font-bold ${i === turn ? "border-slate-900 bg-white" : "border-slate-900/20 bg-white/60"}`} data-testid={`player-chip-${i}`}>
-                <span>{p.avatar}</span> {p.name}
+                <span>{p.avatar}</span> {p.name} <span>{p.country}</span>
                 <span className="font-mono-micro text-xs text-slate-500">cell {p.pos}</span>
                 {p.shield && <span title="Snake Shield">🛡️</span>}
                 {p.frozen && <span title="Frozen">🧊</span>}
@@ -546,6 +603,31 @@ function GameScreen({ config, user, onExit, onWinRecorded }) {
             )}
           </div>
 
+          {mode === "online" && !opponentLeft && (
+            <div className="border-[3px] border-slate-900 rounded-3xl bg-white p-5 shadow-[0_8px_0_0_rgba(15,23,42,0.9)] relative" data-testid="reaction-panel">
+              <div className="font-display font-bold mb-2">Send a reaction</div>
+              <div className="flex gap-2 flex-wrap">
+                {REACTION_EMOJIS.map((e) => (
+                  <button
+                    key={e}
+                    data-testid={`reaction-${e}`}
+                    onClick={() => sendReaction(e)}
+                    className="toy-btn w-11 h-11 rounded-xl text-xl bg-amber-50 hover:bg-amber-300"
+                  >
+                    {e}
+                  </button>
+                ))}
+              </div>
+              <div className="pointer-events-none absolute -top-2 right-3 flex flex-col items-end gap-1" data-testid="reaction-bubbles">
+                {reactions.map((r) => (
+                  <div key={r.id} className="result-bounce text-3xl bg-white border-[3px] border-slate-900 rounded-full w-12 h-12 flex items-center justify-center shadow-[0_4px_0_0_rgba(15,23,42,0.9)]">
+                    {r.emoji}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           <div className="border-[3px] border-slate-900 rounded-3xl bg-white p-5 shadow-[0_8px_0_0_rgba(15,23,42,0.9)]">
             <div className="font-display font-bold mb-2">Adventure Log</div>
             <div ref={logRef} className="h-44 overflow-y-auto flex flex-col gap-1.5 pr-1" data-testid="game-log-feed">
@@ -560,7 +642,8 @@ function GameScreen({ config, user, onExit, onWinRecorded }) {
       <MysteryModal event={mystery} onClose={() => setMystery(null)} />
       <WinnerDialog
         winner={winner}
-        onPlayAgain={() => { if (mode === "online") { onExit(); } else { winSent.current = false; setPlayers(buildPlayers(mode, config.count, user?.name)); setTurn(0); setWinner(null); setLastRoll(null); setDiceFace(1); setLog(["New expedition begins!"]); } }}
+        rematchLabel={mode === "online" ? (rematchState === "waiting" ? "Waiting for rival..." : "Rematch!") : "Play Again"}
+        onPlayAgain={() => { if (mode === "online") { requestRematch(); } else { winSent.current = false; setPlayers(buildPlayers(mode, config.count, user?.name)); setTurn(0); setWinner(null); setLastRoll(null); setDiceFace(1); setLog(["New game begins!"]); } }}
         onHome={onExit}
       />
     </section>
@@ -574,9 +657,28 @@ function Home() {
   const [game, setGame] = useState(null);
   const [onlineState, setOnlineState] = useState("idle");
   const [lbKey, setLbKey] = useState(0);
+  const [view, setView] = useState("home"); // home | profile
+  const [badge, setBadge] = useState(readBadge());
   const wsRef = useRef(null);
   const gameRef = useRef(null);
   const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!user) return;
+    fetch(`${API}/profile/me`, { credentials: "include" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d && d.avatar) {
+          const b = { avatar: d.avatar, country: d.country || "🌍" };
+          setBadge(b);
+          try {
+            localStorage.setItem("slw-avatar", b.avatar);
+            localStorage.setItem("slw-country", b.country);
+          } catch (e) {}
+        }
+      })
+      .catch(() => {});
+  }, [user]);
 
   useEffect(() => {
     const lenis = new Lenis({ lerp: 0.12 });
@@ -628,8 +730,8 @@ function Home() {
       ws.send(JSON.stringify({
         type: "find",
         name: (userObj?.name || "Explorer").slice(0, 30),
-        avatar: "🧭",
-        country: "🌍",
+        avatar: badge.avatar,
+        country: badge.country,
         theme,
       }));
     };
@@ -653,11 +755,25 @@ function Home() {
     setLbKey((k) => k + 1);
   };
 
+  const openProfile = () => {
+    setView("profile");
+    window.scrollTo({ top: 0, behavior: "instant" });
+  };
+
+  const closeProfile = () => {
+    const b = readBadge();
+    setBadge(b);
+    setView("home");
+    setLbKey((k) => k + 1);
+  };
+
   return (
     <div className="min-h-screen bg-[#FFFDF7]">
-      <Header user={user} muted={muted} onToggleMute={() => { const m = !muted; setMutedState(m); setMuted(m); if (!m) sfx.click(); }} onLogout={logout} />
+      <Header user={user} muted={muted} onToggleMute={() => { const m = !muted; setMutedState(m); setMuted(m); if (!m) sfx.click(); }} onLogout={logout} onProfile={openProfile} />
       {game ? (
-        <GameScreen config={game} user={user} onExit={exitGame} onWinRecorded={() => setLbKey((k) => k + 1)} />
+        <GameScreen config={game} user={user} badge={badge} onExit={exitGame} onWinRecorded={() => setLbKey((k) => k + 1)} />
+      ) : view === "profile" ? (
+        <TrophyCase onBack={closeProfile} />
       ) : (
         <>
           <Hero onPlay={scrollToPlay} />
@@ -672,7 +788,7 @@ function Home() {
                   <div className="text-xs text-slate-400 font-medium">Shake gently. The serpents are friendly. Mostly.</div>
                 </div>
               </div>
-              <div className="text-sm text-slate-400 font-semibold">🇪🇬 🇯🇵 🇧🇷 Made for young explorers everywhere</div>
+              <div className="text-sm text-slate-400 font-semibold">🇪🇬 🇯🇵 🇧🇷 ❄️ 🚀 🦒 Six worlds, one golden trophy</div>
             </div>
           </footer>
         </>

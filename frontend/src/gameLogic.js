@@ -5,6 +5,29 @@ export const MYSTERY = { 15: "lucky", 44: "freeze", 65: "swap", 83: "shield" };
 export const SNAKE_MSG = "Slippery snake! Sliding down...";
 export const LADDER_MSG = "Yay! Climbing a magic ladder!";
 
+export const THEME_RULES = {
+  default: {
+    snakes: { 98: 78, 95: 56, 88: 24, 62: 18, 48: 26, 36: 6 },
+    ladders: { 4: 14, 9: 31, 20: 38, 28: 84, 51: 67, 71: 91, 80: 100 },
+  },
+  arctic: {
+    snakes: { 99: 63, 92: 53, 87: 32, 64: 21, 47: 25, 34: 8 },
+    ladders: { 3: 22, 11: 33, 19: 41, 27: 76, 52: 68, 70: 90, 78: 97 },
+  },
+  space: {
+    snakes: { 97: 61, 93: 57, 86: 35, 66: 16, 49: 29, 31: 5 },
+    ladders: { 2: 24, 10: 32, 22: 44, 26: 74, 55: 69, 72: 92, 82: 100 },
+  },
+  safari: {
+    snakes: { 96: 65, 94: 58, 89: 37, 61: 17, 46: 28, 38: 12 },
+    ladders: { 5: 15, 13: 34, 23: 45, 30: 82, 54: 73, 68: 88, 79: 98 },
+  },
+};
+
+export function themeRules(theme) {
+  return THEME_RULES[theme] || THEME_RULES.default;
+}
+
 export const MYSTERY_META = {
   lucky: { icon: "🎁", title: "Lucky Wind!", body: "+3 steps forward!" },
   freeze: { icon: "🧊", title: "Freeze Breeze!", body: "Skip your next roll!" },
@@ -77,6 +100,58 @@ export const THEMES = {
   },
 };
 
+THEMES.arctic = {
+  key: "arctic",
+  name: "Frozen Aurora Peaks",
+  place: "Arctic",
+  flag: "❄️",
+  accent: "#38BDF8",
+  secondary: "#0284C7",
+  surface: "#F0F9FF",
+  cellA: "#E0F2FE",
+  cellB: "#BAE6FD",
+  snake: "#0369A1",
+  ladder: "#38BDF8",
+  badge: "Glacial Ladders & Polar Slide Run",
+  mascot: "🐧",
+  image: "https://images.unsplash.com/photo-1517928260182-5688aead3066?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1OTV8MHwxfHNlYXJjaHw0fHxhdXJvcmElMjBib3JlYWxpcyUyMHBvbGFyJTIwaWNlfGVufDB8fHx8MTc5ODMxOTkxMHww&ixlib=rb-4.1.0&q=85",
+};
+THEMES.space = {
+  key: "space",
+  name: "Cosmic Rocket Run",
+  place: "Space",
+  flag: "🚀",
+  accent: "#4338CA",
+  secondary: "#312E81",
+  surface: "#EEF2FF",
+  cellA: "#E0E7FF",
+  cellB: "#C7D2FE",
+  snake: "#1E1B4B",
+  ladder: "#818CF8",
+  badge: "Rocket Launchers & Comet Slides",
+  mascot: "👾",
+  image: "https://images.unsplash.com/photo-1747422337031-d936b035401a?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDk1Nzh8MHwxfHNlYXJjaHwxfHxyb2NrZXQlMjBwbGFuZXRzJTIwc3BhY2UlMjBzdGFyc3xlbnwwfHx8fDE3OTgzMTk5MTB8MA&ixlib=rb-4.1.0&q=85",
+};
+THEMES.safari = {
+  key: "safari",
+  name: "Savanna Sunset Trek",
+  place: "Safari",
+  flag: "🌍",
+  accent: "#FB923C",
+  secondary: "#EA580C",
+  surface: "#FFF7ED",
+  cellA: "#FFEDD5",
+  cellB: "#FED7AA",
+  snake: "#C2410C",
+  ladder: "#FB923C",
+  badge: "Giraffe Heights & Python Slides",
+  mascot: "🦒",
+  image: "https://images.unsplash.com/photo-1523805009345-7448845a9e53?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjY2NjV8MHwxfHNlYXJjaHw0fHxzYWZhcmklMjBzYXZhbm5hJTIwc3Vuc2V0JTIwd2lsZGxpZmV8ZW58MHx8fHwxNzk4MzE5OTEwfDA&ixlib=rb-4.1.0&q=85",
+};
+
+export const COUNTRIES = ["🌍", "🇪🇬", "🇯🇵", "🇧🇷", "🇺🇸", "🇬🇧", "🇮🇳", "🇦🇺", "🇨🇦", "🇫🇷", "🇩🇪", "🇪🇸", "🇲🇽", "🇰🇷", "🇿🇦", "🇳🇴"];
+export const AVATARS = ["🦊", "🐼", "🦦", "🦁", "🐸", "🐯", "🐨", "🦄", "🐙", "🦖", "🐧", "🐵"];
+
 export function rollPath(start, roll) {
   const target = start + roll;
   const path = [];
@@ -88,7 +163,8 @@ export function rollPath(start, roll) {
   return path;
 }
 
-export function applyRoll(players, idx, roll) {
+export function applyRoll(players, idx, roll, theme = "default") {
+  const { snakes, ladders } = themeRules(theme);
   const events = [];
   const p = players[idx];
   p.rolls = (p.rolls || 0) + 1;
@@ -98,18 +174,18 @@ export function applyRoll(players, idx, roll) {
   p.pos = landing;
 
   const checkCell = (cell) => {
-    if (SNAKES[cell]) {
+    if (snakes[cell]) {
       if (p.shield) {
         p.shield = false;
         events.push({ type: "shield_block", message: "Snake Shield saved you!" });
         return cell;
       }
-      events.push({ type: "snake", from: cell, to: SNAKES[cell], message: SNAKE_MSG });
-      return SNAKES[cell];
+      events.push({ type: "snake", from: cell, to: snakes[cell], message: SNAKE_MSG });
+      return snakes[cell];
     }
-    if (LADDERS[cell]) {
-      events.push({ type: "ladder", from: cell, to: LADDERS[cell], message: LADDER_MSG });
-      return LADDERS[cell];
+    if (ladders[cell]) {
+      events.push({ type: "ladder", from: cell, to: ladders[cell], message: LADDER_MSG });
+      return ladders[cell];
     }
     return cell;
   };

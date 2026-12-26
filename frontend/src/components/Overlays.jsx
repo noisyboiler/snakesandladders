@@ -33,7 +33,7 @@ export function MysteryModal({ event, onClose }) {
 
 const CONFETTI_COLORS = ["#FF4757", "#2ED573", "#1E90FF", "#FFA502", "#FBBF24", "#38BDF8"];
 
-export function WinnerDialog({ winner, onPlayAgain, onHome }) {
+export function WinnerDialog({ winner, onPlayAgain, onHome, rematchLabel = "Play Again" }) {
   return (
     <AnimatePresence>
       {winner && (
@@ -66,7 +66,7 @@ export function WinnerDialog({ winner, onPlayAgain, onHome }) {
             <p className="text-sm text-slate-500 mb-6">Finished in {winner.rolls} rolls</p>
             <div className="flex gap-3 justify-center">
               <button data-testid="play-again-button" onClick={onPlayAgain} className="toy-btn rounded-xl bg-emerald-400 px-6 py-3 font-display font-bold hover:bg-slate-900 hover:text-white">
-                Play Again
+                {rematchLabel}
               </button>
               <button data-testid="winner-home-button" onClick={onHome} className="toy-btn rounded-xl bg-white px-6 py-3 font-display font-bold hover:bg-slate-900 hover:text-white">
                 Home

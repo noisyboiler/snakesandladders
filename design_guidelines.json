@@ -33,6 +33,33 @@
         "border": "#065F46",
         "badge": "Vine Swings & Anaconda Slides",
         "image": "https://images.pexels.com/photos/9553184/pexels-photo-9553184.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940"
+      },
+      "arctic": {
+        "name": "Frozen Aurora Peaks (Arctic)",
+        "accent": "#38BDF8",
+        "secondary": "#0284C7",
+        "surface": "#F0F9FF",
+        "border": "#0369A1",
+        "badge": "Glacial Ladders & Polar Slide Run",
+        "image": "https://images.unsplash.com/photo-1517928260182-5688aead3066?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1OTV8MHwxfHNlYXJjaHw0fHxhdXJvcmElMjBib3JlYWxpcyUyMHBvbGFyJTIwaWNlfGVufDB8fHx8MTc5ODMxOTkxMHww&ixlib=rb-4.1.0&q=85"
+      },
+      "space": {
+        "name": "Cosmic Rocket Run (Space)",
+        "accent": "#4338CA",
+        "secondary": "#312E81",
+        "surface": "#EEF2FF",
+        "border": "#1E1B4B",
+        "badge": "Rocket Launchers & Comet Slides",
+        "image": "https://images.unsplash.com/photo-1747422337031-d936b035401a?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDk1Nzh8MHwxfHNlYXJjaHwxfHxyb2NrZXQlMjBwbGFuZXRzJTIwc3BhY2UlMjBzdGFyc3xlbnwwfHx8fDE3OTgzMTk5MTB8MA&ixlib=rb-4.1.0&q=85"
+      },
+      "safari": {
+        "name": "Savanna Sunset Trek (Safari)",
+        "accent": "#FB923C",
+        "secondary": "#EA580C",
+        "surface": "#FFF7ED",
+        "border": "#C2410C",
+        "badge": "Giraffe Heights & Python Slides",
+        "image": "https://images.unsplash.com/photo-1523805009345-7448845a9e53?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjY2NjV8MHwxfHNlYXJjaHw0fHxzYWZhcmklMjBzYXZhbm5hJTIwc3Vuc2V0JTIwd2lsZGxpZmV8ZW58MHx8fHwxNzk4MzE5OTEwfDA&ixlib=rb-4.1.0&q=85"
       }
     }
   },
@@ -98,6 +125,21 @@
         "category": "brazil_theme",
         "description": "Serene Brazilian rainforest stream with lush moss-covered rocks and vibrant emerald foliage",
         "url": "https://images.pexels.com/photos/9553184/pexels-photo-9553184.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940"
+      },
+      {
+        "category": "arctic_theme",
+        "description": "Vibrant green and violet aurora borealis glowing above glacial icy peaks and floating lagoon ice",
+        "url": "https://images.unsplash.com/photo-1517928260182-5688aead3066?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1OTV8MHwxfHNlYXJjaHw0fHxhdXJvcmElMjBib3JlYWxpcyUyMHBvbGFyJTIwaWNlfGVufDB8fHx8MTc5ODMxOTkxMHww&ixlib=rb-4.1.0&q=85"
+      },
+      {
+        "category": "space_theme",
+        "description": "Spaceship ascending into deep indigo space with glowing rocket trail, stars, and planetary horizon",
+        "url": "https://images.unsplash.com/photo-1747422337031-d936b035401a?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDk1Nzh8MHwxfHNlYXJjaHwxfHxyb2NrZXQlMjBwbGFuZXRzJTIwc3BhY2UlMjBzdGFyc3xlbnwwfHx8fDE3OTgzMTk5MTB8MA&ixlib=rb-4.1.0&q=85"
+      },
+      {
+        "category": "safari_theme",
+        "description": "A giraffe standing gracefully beside an acacia tree on the golden African savanna at sunset",
+        "url": "https://images.unsplash.com/photo-1523805009345-7448845a9e53?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjY2NjV8MHwxfHNlYXJjaHw0fHxzYWZhcmklMjBzYXZhbm5hJTIwc3Vuc2V0JTIwd2lsZGxpZmV8ZW58MHx8fHwxNzk4MzE5OTEwfDA&ixlib=rb-4.1.0&q=85"
       }
     ],
     "avatars_and_animals": [

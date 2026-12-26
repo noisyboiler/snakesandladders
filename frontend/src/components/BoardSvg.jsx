@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { SNAKES, LADDERS, MYSTERY, THEMES } from "../gameLogic";
+import { MYSTERY, THEMES, themeRules } from "../gameLogic";
 
 const MYSTERY_ICONS = { lucky: "🎁", freeze: "🧊", swap: "🌀", shield: "🛡️" };
 
@@ -12,6 +12,7 @@ function cellPos(n) {
 
 export function BoardSvg({ theme, players }) {
   const t = THEMES[theme] || THEMES.egypt;
+  const { snakes: SNAKES, ladders: LADDERS } = themeRules(theme);
 
   const cells = useMemo(() => {
     const out = [];

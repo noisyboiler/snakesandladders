@@ -54,8 +54,24 @@ app = FastAPI()
 api = APIRouter(prefix="/api")
 
 # ---------------- Game rules (shared with frontend) ----------------
-SNAKES = {98: 78, 95: 56, 88: 24, 62: 18, 48: 26, 36: 6}
-LADDERS = {4: 14, 9: 31, 20: 38, 28: 84, 51: 67, 71: 91, 80: 100}
+THEME_RULES = {
+    "default": {
+        "snakes": {98: 78, 95: 56, 88: 24, 62: 18, 48: 26, 36: 6},
+        "ladders": {4: 14, 9: 31, 20: 38, 28: 84, 51: 67, 71: 91, 80: 100},
+    },
+    "arctic": {
+        "snakes": {99: 63, 92: 53, 87: 32, 64: 21, 47: 25, 34: 8},
+        "ladders": {3: 22, 11: 33, 19: 41, 27: 76, 52: 68, 70: 90, 78: 97},
+    },
+    "space": {
+        "snakes": {97: 61, 93: 57, 86: 35, 66: 16, 49: 29, 31: 5},
+        "ladders": {2: 24, 10: 32, 22: 44, 26: 74, 55: 69, 72: 92, 82: 100},
+    },
+    "safari": {
+        "snakes": {96: 65, 94: 58, 89: 37, 61: 17, 46: 28, 38: 12},
+        "ladders": {5: 15, 13: 34, 23: 45, 30: 82, 54: 73, 68: 88, 79: 98},
+    },
+}
 MYSTERY = {15: "lucky", 44: "freeze", 65: "swap", 83: "shield"}
 
 SNAKE_MSG = "Slippery snake! Sliding down..."
@@ -71,7 +87,10 @@ def roll_path(start: int, roll: int) -> list[int]:
     return path
 
 
-def apply_roll(players: list[dict], idx: int, roll: int) -> dict:
+def apply_roll(players: list[dict], idx: int, roll: int, theme: str = "default") -> dict:
+    rules = THEME_RULES.get(theme, THEME_RULES["default"])
+    snakes = rules["snakes"]
+    ladders = rules["ladders"]
     events = []
     p = players[idx]
     p["rolls"] += 1
@@ -82,16 +101,16 @@ def apply_roll(players: list[dict], idx: int, roll: int) -> dict:
     p["pos"] = landing
 
     def check_cell(cell: int) -> int:
-        if cell in SNAKES:
+        if cell in snakes:
             if p.get("shield"):
                 p["shield"] = False
                 events.append({"type": "shield_block", "message": "Snake Shield saved you!"})
                 return cell
-            events.append({"type": "snake", "from": cell, "to": SNAKES[cell], "message": SNAKE_MSG})
-            return SNAKES[cell]
-        if cell in LADDERS:
-            events.append({"type": "ladder", "from": cell, "to": LADDERS[cell], "message": LADDER_MSG})
-            return LADDERS[cell]
+            events.append({"type": "snake", "from": cell, "to": snakes[cell], "message": SNAKE_MSG})
+            return snakes[cell]
+        if cell in ladders:
+            events.append({"type": "ladder", "from": cell, "to": ladders[cell], "message": LADDER_MSG})
+            return ladders[cell]
         return cell
 
     landing = check_cell(landing)
@@ -265,6 +284,45 @@ async def get_leaderboard(period: str = Query("all", pattern="^(all|week|today)$
     return {"entries": docs}
 
 
+# ---------------- Profiles / Trophy Case ----------------
+class ProfileUpdate(BaseModel):
+    avatar: str = "🦊"
+    country: str = "🌍"
+
+
+@api.get("/profile/me")
+async def get_my_profile(request: Request):
+    user = await current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Not signed in")
+    name_key = user.get("name", "").strip().lower()[:30]
+    stats = await db.player_stats.find_one({"name_key": name_key}, {"_id": 0})
+    recent = await db.wins_log.find({"name_key": name_key}, {"_id": 0}).sort("ts", -1).limit(12).to_list(12)
+    for r in recent:
+        if isinstance(r.get("ts"), datetime):
+            r["ts"] = r["ts"].isoformat()
+    return {
+        "user": {"name": user.get("name"), "email": user.get("email"), "picture": user.get("picture")},
+        "avatar": user.get("avatar", "🦊"),
+        "country": user.get("country", "🌍"),
+        "stats": stats or {"wins": 0, "best_rolls": None},
+        "recent_wins": recent,
+    }
+
+
+@api.post("/profile/update")
+async def update_profile(body: ProfileUpdate, request: Request):
+    user = await current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Not signed in")
+    avatar = body.avatar[:8]
+    country = body.country[:8]
+    await db.users.update_one({"user_id": user["user_id"]}, {"$set": {"avatar": avatar, "country": country}})
+    name_key = user.get("name", "").strip().lower()[:30]
+    await db.player_stats.update_one({"name_key": name_key}, {"$set": {"avatar": avatar, "country": country}})
+    return {"ok": True, "avatar": avatar, "country": country}
+
+
 SEED_EXPLORERS = [
     {"name_key": "samba bot", "name": "Samba Bot", "avatar": "🦁", "country": "🇧🇷", "wins": 12, "best_rolls": 18},
     {"name_key": "ninja bot", "name": "Ninja Bot", "avatar": "🐼", "country": "🇯🇵", "wins": 10, "best_rolls": 15},
@@ -299,6 +357,7 @@ def public_room(room: dict) -> dict:
     return {
         "id": room["id"], "theme": room["theme"], "players": room["players"],
         "turn": room["turn"], "over": room["over"],
+        "winner": room.get("winner"),
     }
 
 
@@ -349,16 +408,41 @@ async def game_ws(ws: WebSocket):
                 if room["sockets"][idx] is not ws:
                     continue
                 roll = random.randint(1, 6)
-                result = apply_roll(room["players"], idx, roll)
+                result = apply_roll(room["players"], idx, roll, room["theme"])
                 room["turn"] = result["next"]
                 if result["winner"]:
                     room["over"] = True
+                    room["winner"] = idx
                     w = room["players"][idx]
                     asyncio.create_task(record_win(WinRecord(name=w["name"], avatar=w["avatar"], country=w["country"], theme=room["theme"], rolls=w["rolls"])))
                 await broadcast(room, {
                     "type": "update", "roll": roll, "roller": idx, "path": result["path"],
                     "events": result["events"], "room": public_room(room),
                 })
+            elif mtype == "reaction":
+                my_room = me.get("room")
+                if my_room and my_room in rooms:
+                    emoji = str(msg.get("emoji", ""))[:8]
+                    if emoji:
+                        await broadcast(rooms[my_room], {"type": "reaction", "emoji": emoji, "from": me.get("name", "Explorer")})
+            elif mtype == "rematch":
+                my_room = me.get("room")
+                if my_room and my_room in rooms:
+                    room = rooms[my_room]
+                    if not room["over"]:
+                        continue
+                    votes = room.setdefault("rematch", set())
+                    votes.add(id(ws))
+                    if len(votes) >= len(room["sockets"]):
+                        for p in room["players"]:
+                            p.update({"pos": 0, "shield": False, "frozen": False, "rolls": 0})
+                        room["turn"] = 0
+                        room["over"] = False
+                        room["winner"] = None
+                        room["rematch"] = set()
+                        await broadcast(room, {"type": "rematch_start", "room": public_room(room)})
+                    else:
+                        await ws.send_json({"type": "rematch_waiting"})
     except WebSocketDisconnect:
         pass
     finally:

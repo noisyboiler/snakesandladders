@@ -27,3 +27,9 @@ Context: the current site is branded "Serpentia: World Odyssey" and the landing 
 Additional (user, verbatim): "remove "odyssey"
 add "game""
 Context: remove the word "Odyssey" from the site's name and text, and add the word "game" so it's clear it's a game.
+
+## Round 3 (user request, verbatim)
+- "Online Rematch: Add a rematch button and friendly emoji reactions to online matches"
+- "Trophy Case: Give each child a profile page with their trophies, wins and a fun avatar"
+- "New Worlds: Add Arctic, Space and Safari boards with their own snakes and ladders"
+- "Country Flags: Show each player's country flag on the worldwide leaderboard so kids see who's playing worldwide"
