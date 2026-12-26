@@ -42,6 +42,13 @@
 - 3 new board themes — Arctic (Frozen Aurora Peaks), Space (Cosmic Rocket Run), Safari (Savanna Sunset Trek) — each with its OWN snakes/ladders map (frontend themeRules + backend THEME_RULES kept in sync), own palette and photo
 - Country flags: stored on profile, sent in online matchmaking (shown in match log + player chips), shown in leaderboard "From" column, used on win records
 
+## Implemented (2026-12-26, Round 4 — SEO)
+- Static head SEO: title "Snakes and Ladders World Game — Play the Classic Board Game Online", 156-char description, canonical + all absolute URLs on confirmed live domain https://snake-dice-fun.emergent.host, full Open Graph + Twitter cards with owned 1200x630 share image (/og-image.png, rendered from branded SVG), robots meta, favicon kept
+- JSON-LD VideoGame schema (no fabricated ratings/reviews)
+- /robots.txt (explicit AI-crawler group, Disallow /api/, Sitemap line), /sitemap.xml (root URL, lastmod 2026-12-26), /llms.txt (site summary for AI engines)
+- Real noscript fallback with page's own H1 + copy (was "enable JavaScript to play Serpentia")
+- Deploy-time handoff: user must redeploy + turn on "Enable Search Engine Crawling and Optimisation" toggle, then verify live
+
 ## Verified
 - curl: leaderboard (all/week/today), win post, auth/me 401 unauthenticated
 - WS test script: matchmaking, turn enforcement, updates broadcast to both, opponent_left
