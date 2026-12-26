@@ -19,3 +19,11 @@ User's words: "create a global interactive and suprising snakes and ladders game
 
 ## Integrations
 - Google login (Emergent-managed)
+
+## Round 2 (user request, verbatim)
+"ensure theme is "snakes and ladders"
+make the theme slightly more "board game""
+Context: the current site is branded "Serpentia: World Odyssey" and the landing page doesn't clearly read as a snakes and ladders game. The look should feel more like a board game.
+Additional (user, verbatim): "remove "odyssey"
+add "game""
+Context: remove the word "Odyssey" from the site's name and text, and add the word "game" so it's clear it's a game.

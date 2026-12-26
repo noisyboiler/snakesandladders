@@ -80,13 +80,49 @@ function useAuth() {
 }
 
 // ---------------- Hero ----------------
-const HERO_LINES = ["SHAKE.", "SLIDE.", "CONQUER THE WORLD."];
+const HERO_LINES = ["SNAKES &", "LADDERS", "WORLD"];
+
+function MiniBoard() {
+  const cells = [];
+  for (let r = 0; r < 5; r++) {
+    for (let c = 0; c < 6; c++) {
+      cells.push({ n: r * 6 + c + 1, x: c, y: 4 - r, alt: (c + r) % 2 === 0 });
+    }
+  }
+  return (
+    <svg viewBox="0 0 60 50" className="w-full h-full" data-testid="hero-mini-board">
+      {cells.map(({ n, x, y, alt }) => (
+        <g key={n}>
+          <rect x={x * 10} y={y * 10} width="10" height="10" fill={alt ? "#FEF3C7" : "#FDE68A"} stroke="#0F172A" strokeOpacity="0.3" strokeWidth="0.4" />
+          <text x={x * 10 + 1.2} y={y * 10 + 3.6} fontSize="3" fill="#0F172A" opacity="0.7" fontFamily="JetBrains Mono, monospace" fontWeight="700">{n}</text>
+        </g>
+      ))}
+      {/* ladder */}
+      <g stroke="#10B981" strokeLinecap="round">
+        <line x1="7" y1="45" x2="23" y2="15" strokeWidth="1.6" />
+        <line x1="10" y1="45" x2="26" y2="15" strokeWidth="1.6" />
+        {[0.2, 0.45, 0.7].map((f) => (
+          <line key={f} x1={7 + 16 * f} y1={45 - 30 * f} x2={10 + 16 * f} y2={45 - 30 * f} strokeWidth="1.3" />
+        ))}
+      </g>
+      {/* snake */}
+      <path d="M 52 8 Q 40 22 34 38" fill="none" stroke="#E11D48" strokeWidth="2.4" strokeLinecap="round" />
+      <circle cx="52" cy="8" r="2.6" fill="#E11D48" stroke="#0F172A" strokeWidth="0.5" />
+      <circle cx="52.8" cy="7.2" r="0.5" fill="#FFFDF7" />
+      {/* tokens */}
+      <circle cx="25" cy="37" r="2.8" fill="#FF4757" stroke="#0F172A" strokeWidth="0.6" />
+      <text x="25" y="38.7" fontSize="3.4" textAnchor="middle">🦊</text>
+      <circle cx="35" cy="27" r="2.8" fill="#1E90FF" stroke="#0F172A" strokeWidth="0.6" />
+      <text x="35" y="28.7" fontSize="3.4" textAnchor="middle">🦦</text>
+      {/* trophy on last cell */}
+      <text x="55" y="8" fontSize="5.5" textAnchor="middle">🏆</text>
+    </svg>
+  );
+}
 
 function Hero({ onPlay }) {
   return (
-    <section className="relative overflow-hidden bg-[#FFFDF7]" data-testid="hero-section">
-      <div className="absolute inset-0 pointer-events-none opacity-[0.06]"
-        style={{ backgroundImage: "radial-gradient(#0F172A 1.5px, transparent 1.5px)", backgroundSize: "26px 26px" }} />
+    <section className="relative overflow-hidden bg-[#FFFDF7] checker-bg" data-testid="hero-section">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-14 pb-16 sm:pt-20 sm:pb-24 grid lg:grid-cols-2 gap-12 items-center relative">
         <div>
           <motion.span
@@ -94,7 +130,7 @@ function Hero({ onPlay }) {
             animate={{ opacity: 1, y: 0 }}
             className="inline-block bg-slate-900 text-amber-300 font-display font-bold text-xs tracking-[0.25em] uppercase px-4 py-2 rounded-full mb-6"
           >
-            🌍 World Odyssey Edition
+            🎲 The Classic Board Game · World Game Edition
           </motion.span>
           <h1 className="font-display font-extrabold tracking-tight leading-[1.02] text-4xl sm:text-5xl lg:text-6xl">
             {HERO_LINES.map((line, i) => (
@@ -105,7 +141,13 @@ function Hero({ onPlay }) {
                   animate={{ y: 0 }}
                   transition={{ delay: 0.15 + i * 0.18, duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
                 >
-                  {i === 1 ? <span className="text-emerald-500">{line}</span> : line}
+                  {i === 0 ? (
+                    <span><span className="text-rose-500">SNAKES</span> <span className="text-slate-400">&amp;</span></span>
+                  ) : i === 1 ? (
+                    <span className="text-emerald-500">{line}</span>
+                  ) : (
+                    line
+                  )}
                 </motion.span>
               </span>
             ))}
@@ -116,11 +158,11 @@ function Hero({ onPlay }) {
             transition={{ delay: 0.8 }}
             className="mt-5 text-base sm:text-lg text-slate-600 max-w-md font-medium"
           >
-            A child-friendly snakes & ladders odyssey across Egypt, Japan and Brazil — with mystery surprises, magic ladders, slippery serpents and one very wobbly dice.
+            The board game you love — bigger, brighter and around the globe! Race up 100 squares across Egypt, Japan and Brazil. Climb magic ladders, dodge slippery snakes, and shake the wobbly dice to win the Golden Trophy.
           </motion.p>
           <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.95 }} className="mt-8 flex flex-wrap gap-3">
             <button data-testid="hero-play-button" onClick={onPlay} className="toy-btn rounded-2xl bg-amber-400 px-7 py-4 font-display font-bold text-lg hover:bg-slate-900 hover:text-white flex items-center gap-2">
-              <Play size={20} /> Start the Odyssey
+              <Play size={20} /> Play the Board Game
             </button>
             <a href="#leaderboard" data-testid="hero-leaderboard-link" className="toy-btn rounded-2xl bg-white px-7 py-4 font-display font-bold text-lg hover:bg-slate-900 hover:text-white flex items-center gap-2">
               <Globe size={20} /> Leaderboard
@@ -133,17 +175,24 @@ function Hero({ onPlay }) {
           transition={{ delay: 0.4, duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
           className="relative hidden lg:block"
         >
-          <div className="float-slow mx-auto w-fit">
-            <div className="bg-white border-[3px] border-slate-900 rounded-3xl p-8 shadow-[0_10px_0_0_rgba(15,23,42,0.9)] dice-perspective">
-              <DiceFace value={5} size={200} />
+          <div className="float-slow mx-auto w-fit relative">
+            <div className="game-box rounded-3xl bg-amber-50 p-4 w-[380px] rotate-2">
+              <div className="flex items-center justify-between px-1 pb-2">
+                <span className="font-display font-bold text-xs tracking-widest uppercase text-slate-500">Game Board</span>
+                <span className="font-mono-micro text-[10px] text-slate-400">No. 001 · WORLD</span>
+              </div>
+              <MiniBoard />
+            </div>
+            <div className="absolute -bottom-8 -left-10 bg-white border-[3px] border-slate-900 rounded-2xl p-3 shadow-[0_5px_0_0_rgba(15,23,42,0.9)] dice-perspective -rotate-6">
+              <DiceFace value={5} size={72} />
             </div>
           </div>
           <div className="absolute -top-6 -left-4 bg-emerald-400 border-[3px] border-slate-900 rounded-2xl px-4 py-2 font-display font-bold shadow-[0_4px_0_0_rgba(15,23,42,0.9)] -rotate-6">🪜 Magic Ladders</div>
-          <div className="absolute -bottom-4 -right-2 bg-rose-400 border-[3px] border-slate-900 rounded-2xl px-4 py-2 font-display font-bold shadow-[0_4px_0_0_rgba(15,23,42,0.9)] rotate-3">🐍 Slippery Serpents</div>
-          <div className="absolute top-1/2 -right-8 bg-amber-300 border-[3px] border-slate-900 rounded-2xl px-4 py-2 font-display font-bold shadow-[0_4px_0_0_rgba(15,23,42,0.9)] rotate-6">🎁 Mystery Stars</div>
+          <div className="absolute -bottom-4 right-2 bg-rose-400 border-[3px] border-slate-900 rounded-2xl px-4 py-2 font-display font-bold shadow-[0_4px_0_0_rgba(15,23,42,0.9)] rotate-3">🐍 Slippery Snakes</div>
+          <div className="absolute top-1/3 -right-8 bg-amber-300 border-[3px] border-slate-900 rounded-2xl px-4 py-2 font-display font-bold shadow-[0_4px_0_0_rgba(15,23,42,0.9)] rotate-6">🎁 Mystery Squares</div>
         </motion.div>
       </div>
-      <Marquee items={["🇪🇬 Egypt", "🇯🇵 Japan", "🇧🇷 Brazil", "Mystery Stars Ahead", "Safe Ladders", "Slippery Snakes", "Kids Around The World Playing Now", "Tap, Hold & Release The Dice"]} />
+      <Marquee items={["Roll The Dice", "Climb The Ladders", "Dodge The Snakes", "Reach Square 100", "Win The Golden Trophy", "🇪🇬 Egypt", "🇯🇵 Japan", "🇧🇷 Brazil", "Mystery Squares Ahead", "Kids Playing Worldwide"]} />
     </section>
   );
 }
@@ -619,7 +668,7 @@ function Home() {
               <div className="flex items-center gap-3">
                 <LogoMark size={36} />
                 <div>
-                  <div className="font-display font-bold">SERPENTIA · World Odyssey</div>
+                  <div className="font-display font-bold">SNAKES &amp; LADDERS · The World Board Game</div>
                   <div className="text-xs text-slate-400 font-medium">Shake gently. The serpents are friendly. Mostly.</div>
                 </div>
               </div>

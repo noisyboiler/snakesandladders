@@ -1,4 +1,4 @@
-# PRD — Serpentia: World Odyssey (Snakes & Ladders World)
+# PRD — Snakes & Ladders World Game (formerly "Serpentia: World Odyssey", renamed Round 2)
 
 ## Original Problem Statement
 "create a global interactive and suprising snakes and ladders game website with google sign in and go indicator for when shake the dice, and an interactive dice shaker. make this child friendly." (from /app/memory/product/requirements.md)
@@ -29,6 +29,11 @@
 - Leaderboard seeded with bot explorers; human wins recorded (Google name when signed in)
 - Sound engine (dice rattle, ladder harp, snake slide, mystery fanfare, victory arpeggio) + persistent mute
 - Google sign-in flow (redirect to auth.emergentagent.com, /api/auth/session exchange, cookie, /api/auth/me, logout)
+
+## Implemented (2026-12-26, Round 2)
+- Rebrand to "Snakes & Ladders — The World Board Game": header, footer, hero headline "SNAKES & LADDERS WORLD", page title "Snakes & Ladders World Game"
+- Landing made unmistakably board-game: tabletop checker texture, game-box framed mini board illustration (numbered squares, ladder, snake, animal tokens, trophy), dice card, game-rule marquee
+- Removed the word "Odyssey" everywhere; "game" wording added throughout
 
 ## Verified
 - curl: leaderboard (all/week/today), win post, auth/me 401 unauthenticated

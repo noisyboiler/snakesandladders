@@ -42,6 +42,23 @@ body {
 }
 
 .font-display { font-family: "Fredoka", "Outfit", sans-serif; }
+
+/* Board-game tabletop checker texture */
+.checker-bg {
+  background-image:
+    linear-gradient(45deg, rgba(15, 23, 42, 0.05) 25%, transparent 25%),
+    linear-gradient(-45deg, rgba(15, 23, 42, 0.05) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, rgba(15, 23, 42, 0.05) 75%),
+    linear-gradient(-45deg, transparent 75%, rgba(15, 23, 42, 0.05) 75%);
+  background-size: 44px 44px;
+  background-position: 0 0, 0 22px, 22px -22px, -22px 0px;
+}
+
+/* Game-box frame edge */
+.game-box {
+  border: 4px solid #0F172A;
+  box-shadow: 0 14px 0 0 rgba(15, 23, 42, 0.18), 0 6px 0 0 rgba(15, 23, 42, 0.9);
+}
 .font-mono-micro { font-family: "JetBrains Mono", monospace; }
 
 /* Neo-toy tactile card */

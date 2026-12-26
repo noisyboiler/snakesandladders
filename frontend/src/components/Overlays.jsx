@@ -61,7 +61,7 @@ export function WinnerDialog({ winner, onPlayAgain, onHome }) {
             <div className="text-7xl mb-3">🏆</div>
             <div className="font-display font-extrabold text-3xl mb-1">Golden Trophy!</div>
             <p className="font-semibold text-slate-700 mb-1">
-              <span className="text-xl">{winner.avatar}</span> <strong>{winner.name}</strong> wins the World Odyssey!
+              <span className="text-xl">{winner.avatar}</span> <strong>{winner.name}</strong> wins the game!
             </p>
             <p className="text-sm text-slate-500 mb-6">Finished in {winner.rolls} rolls</p>
             <div className="flex gap-3 justify-center">

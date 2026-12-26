@@ -11,8 +11,8 @@ export function Header({ user, muted, onToggleMute, onLogout }) {
         <a href="/" className="flex items-center gap-2.5" data-testid="brand-link">
           <LogoMark size={40} />
           <div className="leading-tight">
-            <div className="font-display font-bold text-lg sm:text-xl tracking-tight">SERPENTIA</div>
-            <div className="text-[10px] font-bold uppercase tracking-[0.25em] text-slate-500">World Odyssey</div>
+            <div className="font-display font-bold text-lg sm:text-xl tracking-tight">SNAKES &amp; LADDERS</div>
+            <div className="text-[10px] font-bold uppercase tracking-[0.25em] text-slate-500">The World Board Game</div>
           </div>
         </a>
         <div className="flex items-center gap-2 sm:gap-3">
