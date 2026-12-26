@@ -1,0 +1,160 @@
+export const SNAKES = { 98: 78, 95: 56, 88: 24, 62: 18, 48: 26, 36: 6 };
+export const LADDERS = { 4: 14, 9: 31, 20: 38, 28: 84, 51: 67, 71: 91, 80: 100 };
+export const MYSTERY = { 15: "lucky", 44: "freeze", 65: "swap", 83: "shield" };
+
+export const SNAKE_MSG = "Slippery snake! Sliding down...";
+export const LADDER_MSG = "Yay! Climbing a magic ladder!";
+
+export const MYSTERY_META = {
+  lucky: { icon: "🎁", title: "Lucky Wind!", body: "+3 steps forward!" },
+  freeze: { icon: "🧊", title: "Freeze Breeze!", body: "Skip your next roll!" },
+  swap: { icon: "🌀", title: "Cosmic Tornado!", body: "Swap spots with a rival!" },
+  shield: { icon: "🛡️", title: "Snake Shield!", body: "Safe from the next snake!" },
+  shield_block: { icon: "🛡️", title: "Shield Saved You!", body: "The snake bounced off your shield!" },
+};
+
+export const TOKENS = [
+  { name: "Ruby Fox", color: "#FF4757", avatar: "🦊" },
+  { name: "Panda Zen", color: "#2ED573", avatar: "🐼" },
+  { name: "Aqua Otter", color: "#1E90FF", avatar: "🦦" },
+  { name: "Sunny Lion", color: "#FFA502", avatar: "🦁" },
+];
+
+export const BOT_NAMES = [
+  { name: "Pharaoh Bot", country: "🇪🇬" },
+  { name: "Ninja Bot", country: "🇯🇵" },
+  { name: "Samba Bot", country: "🇧🇷" },
+];
+
+export const THEMES = {
+  egypt: {
+    key: "egypt",
+    name: "Sunken Pharaoh Dunes",
+    place: "Egypt",
+    flag: "🇪🇬",
+    accent: "#F59E0B",
+    secondary: "#D97706",
+    surface: "#FFFBEB",
+    cellA: "#FEF3C7",
+    cellB: "#FDE68A",
+    snake: "#B45309",
+    ladder: "#F59E0B",
+    badge: "Golden Scarab & Oasis Ladders",
+    mascot: "🐫",
+    image: "https://images.unsplash.com/photo-1678038592327-c5730737f867?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzMjV8MHwxfHNlYXJjaHw0fHxlZ3lwdCUyMHB5cmFtaWRzJTIwZGVzZXJ0JTIwc3Vuc2V0fGVufDB8fHx8MTc5ODMxNTY3M3ww&ixlib=rb-4.1.0&q=85",
+  },
+  japan: {
+    key: "japan",
+    name: "Sakura Torii Summit",
+    place: "Japan",
+    flag: "🇯🇵",
+    accent: "#F43F5E",
+    secondary: "#BE123C",
+    surface: "#FFF1F2",
+    cellA: "#FFE4E6",
+    cellB: "#FECDD3",
+    snake: "#9F1239",
+    ladder: "#F43F5E",
+    badge: "Bonsai Ladders & Dragon Slides",
+    mascot: "🐉",
+    image: "https://images.unsplash.com/photo-1617599137346-98e7c279ebe6?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1ODR8MHwxfHNlYXJjaHwyfHxqYXBhbiUyMGt5b3RvJTIwc2hyaW5lJTIwc2FrdXJhfGVufDB8fHx8MTc5ODMxNTY3M3ww&ixlib=rb-4.1.0&q=85",
+  },
+  brazil: {
+    key: "brazil",
+    name: "Amazonian Emerald Canopy",
+    place: "Brazil",
+    flag: "🇧🇷",
+    accent: "#10B981",
+    secondary: "#047857",
+    surface: "#ECFDF5",
+    cellA: "#D1FAE5",
+    cellB: "#A7F3D0",
+    snake: "#065F46",
+    ladder: "#10B981",
+    badge: "Vine Swings & Anaconda Slides",
+    mascot: "🦜",
+    image: "https://images.pexels.com/photos/9553184/pexels-photo-9553184.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+  },
+};
+
+export function rollPath(start, roll) {
+  const target = start + roll;
+  const path = [];
+  for (let i = start + 1; i <= Math.min(target, 100); i++) path.push(i);
+  if (target > 100) {
+    const back = 100 - (target - 100);
+    for (let i = 99; i >= back; i--) path.push(i);
+  }
+  return path;
+}
+
+export function applyRoll(players, idx, roll) {
+  const events = [];
+  const p = players[idx];
+  p.rolls = (p.rolls || 0) + 1;
+  const path = rollPath(p.pos, roll);
+  let landing = path.length ? path[path.length - 1] : p.pos;
+  if (p.pos + roll > 100) events.push({ type: "bounce", message: "Too big! Bounced back!" });
+  p.pos = landing;
+
+  const checkCell = (cell) => {
+    if (SNAKES[cell]) {
+      if (p.shield) {
+        p.shield = false;
+        events.push({ type: "shield_block", message: "Snake Shield saved you!" });
+        return cell;
+      }
+      events.push({ type: "snake", from: cell, to: SNAKES[cell], message: SNAKE_MSG });
+      return SNAKES[cell];
+    }
+    if (LADDERS[cell]) {
+      events.push({ type: "ladder", from: cell, to: LADDERS[cell], message: LADDER_MSG });
+      return LADDERS[cell];
+    }
+    return cell;
+  };
+
+  landing = checkCell(landing);
+  p.pos = landing;
+
+  if (MYSTERY[landing] && landing !== 100) {
+    const kind = MYSTERY[landing];
+    if (kind === "lucky") {
+      events.push({ type: "lucky", message: "Lucky Wind! +3 steps forward!" });
+      landing = Math.min(100, landing + 3);
+      landing = checkCell(landing);
+      p.pos = landing;
+    } else if (kind === "freeze") {
+      p.frozen = true;
+      events.push({ type: "freeze", message: "Freeze Breeze! Skip your next roll!" });
+    } else if (kind === "swap" && players.length > 1) {
+      const others = players.map((_, i) => i).filter((i) => i !== idx);
+      const j = others[Math.floor(Math.random() * others.length)];
+      const tmp = players[j].pos;
+      players[j].pos = p.pos;
+      p.pos = tmp;
+      events.push({ type: "swap", message: `Cosmic Tornado! Swapped spots with ${players[j].name}!` });
+    } else if (kind === "shield") {
+      p.shield = true;
+      events.push({ type: "shield", message: "Snake Shield! Protected from the next snake!" });
+    }
+  }
+
+  const winner = p.pos === 100;
+  if (winner) events.push({ type: "win", message: `${p.name} reached the Golden Trophy!` });
+
+  let next = idx;
+  if (!winner) {
+    next = (idx + 1) % players.length;
+    for (let k = 0; k < players.length; k++) {
+      if (players[next].frozen) {
+        players[next].frozen = false;
+        events.push({ type: "frozen_skip", message: `${players[next].name} is frozen and skips a turn!` });
+        next = (next + 1) % players.length;
+      } else break;
+    }
+  }
+  return { events, path, next, winner };
+}
+
+export const delay = (ms) => new Promise((r) => setTimeout(r, ms));

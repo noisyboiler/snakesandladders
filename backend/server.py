@@ -1,104 +1,378 @@
 import asyncio
+import logging
+import os
+import random
+import uuid
 from contextlib import suppress
-from fastapi import FastAPI, APIRouter, Query
+from datetime import datetime, timezone, timedelta
+from pathlib import Path
+from typing import Optional
+
+import httpx
 from dotenv import load_dotenv
+from fastapi import FastAPI, APIRouter, Request, Response, HTTPException, WebSocket, WebSocketDisconnect, Query
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 from pymongo import ASCENDING, DESCENDING, IndexModel
-import os
-import logging
-from pathlib import Path
-from pydantic import BaseModel, Field, ConfigDict
-from typing import List
-import uuid
-from datetime import datetime, timezone
-import boto3
+from pydantic import BaseModel
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
 
-# MongoDB connection
 mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ['DB_NAME']]
 
-# One entry per collection: every field a route filters, sorts or dedupes on. Add the index in the same edit as the query.
 INDEXES: dict[str, list[IndexModel]] = {
-    "status_checks": [
-        IndexModel([("id", ASCENDING)], name="id", unique=True),
-        IndexModel([("timestamp", DESCENDING)], name="timestamp_desc"),
+    "user_sessions": [
+        IndexModel([("session_token", ASCENDING)], name="session_token", unique=True),
+        IndexModel([("user_id", ASCENDING)], name="user_id"),
+        IndexModel([("expires_at", ASCENDING)], name="expires_ttl", expireAfterSeconds=0),
+    ],
+    "wins_log": [
+        IndexModel([("ts", DESCENDING)], name="ts_desc"),
+        IndexModel([("name_key", ASCENDING)], name="name_key"),
     ],
 }
 
 
 async def ensure_indexes() -> None:
+    info = await db.users.index_information()
+    if "email_1" in info and "partialFilterExpression" not in info["email_1"]:
+        await db.users.drop_index("email_1")
+    await db.users.create_index("email", unique=True, partialFilterExpression={"email": {"$type": "string"}})
+    await db.users.create_index("user_id", unique=True)
     for collection, models in INDEXES.items():
-        for model in models:  # one at a time so a bad spec skips only itself
+        for model in models:
             try:
                 await db[collection].create_indexes([model])
-            except Exception as exc:  # never block boot on an index; the log line names what to fix
+            except Exception as exc:
                 logging.getLogger(__name__).error("ensure_indexes(%s.%s): %s", collection, model.document["name"], exc)
 
-# Tigris S3-compatible client
-s3_client = boto3.client(
-    's3',
-    endpoint_url=os.environ.get('TIGRIS_ENDPOINT', 'http://localhost:8085'),
-    aws_access_key_id=os.environ.get('TIGRIS_ACCESS_KEY_ID', ''),
-    aws_secret_access_key=os.environ.get('TIGRIS_SECRET_ACCESS_KEY', ''),
-    region_name='auto',
-)
-TIGRIS_BUCKET = os.environ.get('TIGRIS_BUCKET', 'default-bucket')
 
-# Create the main app without a prefix
 app = FastAPI()
+api = APIRouter(prefix="/api")
 
-# Create a router with the /api prefix
-api_router = APIRouter(prefix="/api")
+# ---------------- Game rules (shared with frontend) ----------------
+SNAKES = {98: 78, 95: 56, 88: 24, 62: 18, 48: 26, 36: 6}
+LADDERS = {4: 14, 9: 31, 20: 38, 28: 84, 51: 67, 71: 91, 80: 100}
+MYSTERY = {15: "lucky", 44: "freeze", 65: "swap", 83: "shield"}
 
-
-# Define Models
-class StatusCheck(BaseModel):
-    model_config = ConfigDict(extra="ignore")
-
-    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    client_name: str
-    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
-
-class StatusCheckCreate(BaseModel):
-    client_name: str
+SNAKE_MSG = "Slippery snake! Sliding down..."
+LADDER_MSG = "Yay! Climbing a magic ladder!"
 
 
-# Add your routes to the router instead of directly to app
-@api_router.get("/")
-async def root():
-    return {"message": "Hello World"}
+def roll_path(start: int, roll: int) -> list[int]:
+    target = start + roll
+    path = list(range(start + 1, min(target, 100) + 1))
+    if target > 100:
+        back = 100 - (target - 100)
+        path += list(range(99, back - 1, -1))
+    return path
 
-@api_router.post("/status", response_model=StatusCheck)
-async def create_status_check(input: StatusCheckCreate):
-    status_dict = input.model_dump()
-    status_obj = StatusCheck(**status_dict)
 
-    # Convert to dict and serialize datetime to ISO string for MongoDB
-    doc = status_obj.model_dump()
-    doc['timestamp'] = doc['timestamp'].isoformat()
+def apply_roll(players: list[dict], idx: int, roll: int) -> dict:
+    events = []
+    p = players[idx]
+    p["rolls"] += 1
+    path = roll_path(p["pos"], roll)
+    landing = path[-1] if path else p["pos"]
+    if p["pos"] + roll > 100:
+        events.append({"type": "bounce", "message": "Too big! Bounced back!"})
+    p["pos"] = landing
 
-    _ = await db.status_checks.insert_one(doc)
-    return status_obj
+    def check_cell(cell: int) -> int:
+        if cell in SNAKES:
+            if p.get("shield"):
+                p["shield"] = False
+                events.append({"type": "shield_block", "message": "Snake Shield saved you!"})
+                return cell
+            events.append({"type": "snake", "from": cell, "to": SNAKES[cell], "message": SNAKE_MSG})
+            return SNAKES[cell]
+        if cell in LADDERS:
+            events.append({"type": "ladder", "from": cell, "to": LADDERS[cell], "message": LADDER_MSG})
+            return LADDERS[cell]
+        return cell
 
-@api_router.get("/status", response_model=List[StatusCheck])
-async def get_status_checks(limit: int = Query(20, ge=1, le=100)):
-    # Exclude MongoDB's _id field from the query results
-    status_checks = await db.status_checks.find({}, {"_id": 0}).sort("timestamp", -1).limit(limit).to_list(limit)
+    landing = check_cell(landing)
+    p["pos"] = landing
 
-    # Convert ISO string timestamps back to datetime objects
-    for check in status_checks:
-        if isinstance(check['timestamp'], str):
-            check['timestamp'] = datetime.fromisoformat(check['timestamp'])
+    if landing in MYSTERY and landing != 100:
+        kind = MYSTERY[landing]
+        if kind == "lucky":
+            events.append({"type": "lucky", "message": "Lucky Wind! +3 steps forward!"})
+            landing = min(100, landing + 3)
+            landing = check_cell(landing)
+            p["pos"] = landing
+        elif kind == "freeze":
+            p["frozen"] = True
+            events.append({"type": "freeze", "message": "Freeze Breeze! Skip your next roll!"})
+        elif kind == "swap" and len(players) > 1:
+            others = [i for i in range(len(players)) if i != idx]
+            j = random.choice(others)
+            players[j]["pos"], p["pos"] = p["pos"], players[j]["pos"]
+            events.append({"type": "swap", "with": players[j]["name"], "message": f"Cosmic Tornado! Swapped spots with {players[j]['name']}!"})
+        elif kind == "shield":
+            p["shield"] = True
+            events.append({"type": "shield", "message": "Snake Shield! Protected from the next snake!"})
 
-    return status_checks
+    winner = p["pos"] == 100
+    if winner:
+        events.append({"type": "win", "message": f"{p['name']} reached the Golden Trophy!"})
 
-# Include the router in the main app
-app.include_router(api_router)
+    nxt = idx
+    if not winner:
+        nxt = (idx + 1) % len(players)
+        for _ in range(len(players)):
+            if players[nxt].get("frozen"):
+                players[nxt]["frozen"] = False
+                events.append({"type": "frozen_skip", "message": f"{players[nxt]['name']} is frozen and skips a turn!"})
+                nxt = (nxt + 1) % len(players)
+            else:
+                break
+    return {"events": events, "path": path, "next": nxt, "winner": winner}
+
+
+# ---------------- Auth (Emergent-managed Google) ----------------
+class SessionRequest(BaseModel):
+    session_id: str
+
+
+@api.post("/auth/session")
+async def create_session(body: SessionRequest, response: Response):
+    async with httpx.AsyncClient(timeout=15) as http:
+        r = await http.get(
+            "https://api.emergent.sh/auth/v1/env/oauth/session-data",
+            headers={"X-Session-ID": body.session_id},
+        )
+    if r.status_code != 200:
+        raise HTTPException(status_code=401, detail="Invalid session")
+    data = r.json()
+    email = data.get("email")
+    existing = await db.users.find_one({"email": email}, {"_id": 0})
+    user_id = existing["user_id"] if existing else f"user_{uuid.uuid4().hex[:12]}"
+    user_doc = {
+        "user_id": user_id,
+        "email": email,
+        "name": data.get("name", "Explorer"),
+        "picture": data.get("picture", ""),
+    }
+    await db.users.update_one({"user_id": user_id}, {"$set": user_doc}, upsert=True)
+    token = data["session_token"]
+    await db.user_sessions.insert_one({
+        "session_token": token,
+        "user_id": user_id,
+        "expires_at": datetime.now(timezone.utc) + timedelta(days=7),
+        "created_at": datetime.now(timezone.utc),
+    })
+    response.set_cookie("session_token", token, httponly=True, secure=True, samesite="none", path="/", max_age=7 * 24 * 3600)
+    return {"session_token": token, "user": user_doc}
+
+
+async def current_user(request: Request) -> Optional[dict]:
+    token = request.cookies.get("session_token")
+    auth = request.headers.get("Authorization", "")
+    if not token and auth.startswith("Bearer "):
+        token = auth[7:]
+    if not token:
+        return None
+    session = await db.user_sessions.find_one({"session_token": token}, {"_id": 0})
+    if not session:
+        return None
+    expires_at = session["expires_at"]
+    if isinstance(expires_at, str):
+        expires_at = datetime.fromisoformat(expires_at)
+    if expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=timezone.utc)
+    if expires_at < datetime.now(timezone.utc):
+        return None
+    return await db.users.find_one({"user_id": session["user_id"]}, {"_id": 0})
+
+
+@api.get("/auth/me")
+async def auth_me(request: Request):
+    user = await current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Not signed in")
+    return user
+
+
+@api.post("/auth/logout")
+async def logout(request: Request, response: Response):
+    token = request.cookies.get("session_token")
+    if token:
+        await db.user_sessions.delete_one({"session_token": token})
+    response.delete_cookie("session_token", path="/")
+    return {"ok": True}
+
+
+# ---------------- Leaderboard ----------------
+class WinRecord(BaseModel):
+    name: str
+    avatar: str = "🦊"
+    country: str = "🌍"
+    theme: str = "egypt"
+    rolls: int = 0
+
+
+async def record_win(rec: WinRecord):
+    name_key = rec.name.strip().lower()[:30]
+    now = datetime.now(timezone.utc)
+    await db.wins_log.insert_one({
+        "name_key": name_key, "name": rec.name[:30], "avatar": rec.avatar,
+        "country": rec.country, "theme": rec.theme, "rolls": rec.rolls, "ts": now,
+    })
+    await db.player_stats.update_one(
+        {"name_key": name_key},
+        {
+            "$inc": {"wins": 1},
+            "$min": {"best_rolls": rec.rolls if rec.rolls > 0 else 999},
+            "$set": {"name": rec.name[:30], "avatar": rec.avatar, "country": rec.country, "last_win": now},
+            "$setOnInsert": {"name_key": name_key},
+        },
+        upsert=True,
+    )
+
+
+@api.post("/leaderboard/win")
+async def post_win(rec: WinRecord, request: Request):
+    user = await current_user(request)
+    if user:
+        rec.name = user.get("name", rec.name)
+        if user.get("picture"):
+            rec.avatar = user["picture"]
+    await record_win(rec)
+    return {"ok": True}
+
+
+@api.get("/leaderboard")
+async def get_leaderboard(period: str = Query("all", pattern="^(all|week|today)$")):
+    if period == "all":
+        docs = await db.player_stats.find({}, {"_id": 0}).sort([("wins", DESCENDING), ("best_rolls", ASCENDING)]).limit(50).to_list(50)
+        return {"entries": docs}
+    cutoff = datetime.now(timezone.utc) - (timedelta(days=7) if period == "week" else timedelta(days=1))
+    pipeline = [
+        {"$match": {"ts": {"$gte": cutoff}}},
+        {"$group": {
+            "_id": "$name_key", "name": {"$last": "$name"}, "avatar": {"$last": "$avatar"},
+            "country": {"$last": "$country"}, "wins": {"$sum": 1}, "best_rolls": {"$min": "$rolls"},
+        }},
+        {"$sort": {"wins": -1, "best_rolls": 1}},
+        {"$limit": 50},
+        {"$project": {"_id": 0}},
+    ]
+    docs = await db.wins_log.aggregate(pipeline).to_list(50)
+    return {"entries": docs}
+
+
+SEED_EXPLORERS = [
+    {"name_key": "samba bot", "name": "Samba Bot", "avatar": "🦁", "country": "🇧🇷", "wins": 12, "best_rolls": 18},
+    {"name_key": "ninja bot", "name": "Ninja Bot", "avatar": "🐼", "country": "🇯🇵", "wins": 10, "best_rolls": 15},
+    {"name_key": "pharaoh bot", "name": "Pharaoh Bot", "avatar": "🦊", "country": "🇪🇬", "wins": 9, "best_rolls": 21},
+    {"name_key": "toco the toucan", "name": "Toco Toucan", "avatar": "🦜", "country": "🇧🇷", "wins": 7, "best_rolls": 19},
+    {"name_key": "ryu the dragon", "name": "Ryu Dragon", "avatar": "🐉", "country": "🇯🇵", "wins": 5, "best_rolls": 24},
+    {"name_key": "cleo the cobra", "name": "Cleo Cobra", "avatar": "🐍", "country": "🇪🇬", "wins": 4, "best_rolls": 27},
+]
+
+
+async def seed_leaderboard():
+    if await db.player_stats.count_documents({}) == 0:
+        now = datetime.now(timezone.utc)
+        for s in SEED_EXPLORERS:
+            await db.player_stats.insert_one({**s, "last_win": now})
+
+
+# ---------------- Online matchmaking (WebSocket) ----------------
+waiting: list[dict] = []
+rooms: dict[str, dict] = {}
+
+
+async def broadcast(room: dict, msg: dict):
+    for s in list(room["sockets"]):
+        try:
+            await s.send_json(msg)
+        except Exception:
+            pass
+
+
+def public_room(room: dict) -> dict:
+    return {
+        "id": room["id"], "theme": room["theme"], "players": room["players"],
+        "turn": room["turn"], "over": room["over"],
+    }
+
+
+@app.websocket("/api/ws")
+async def game_ws(ws: WebSocket):
+    await ws.accept()
+    me: dict = {"ws": ws, "name": "Explorer", "avatar": "🦊", "country": "🌍", "theme": "egypt", "room": None}
+    try:
+        while True:
+            msg = await ws.receive_json()
+            mtype = msg.get("type")
+            if mtype == "find":
+                me.update({k: str(msg.get(k, me[k]))[:40] for k in ("name", "avatar", "country", "theme")})
+                partner = next((w for w in waiting if w["ws"] is not ws and w["ws"].client_state.name == "CONNECTED"), None)
+                if partner:
+                    waiting.remove(partner)
+                    room_id = uuid.uuid4().hex[:10]
+                    room = {
+                        "id": room_id,
+                        "theme": partner.get("theme", "egypt"),
+                        "sockets": [partner["ws"], ws],
+                        "players": [
+                            {"name": partner["name"], "avatar": partner["avatar"], "country": partner["country"], "pos": 0, "shield": False, "frozen": False, "rolls": 0},
+                            {"name": me["name"], "avatar": me["avatar"], "country": me["country"], "pos": 0, "shield": False, "frozen": False, "rolls": 0},
+                        ],
+                        "turn": 0, "over": False,
+                    }
+                    rooms[room_id] = room
+                    partner["room"] = room_id
+                    me["room"] = room_id
+                    await room["sockets"][0].send_json({"type": "matched", "you": 0, "room": public_room(room)})
+                    await ws.send_json({"type": "matched", "you": 1, "room": public_room(room)})
+                else:
+                    me["room"] = None
+                    waiting.append(me)
+                    await ws.send_json({"type": "searching"})
+            elif mtype == "cancel":
+                if me in waiting:
+                    waiting.remove(me)
+            elif mtype == "roll":
+                my_room = me.get("room")
+                if not my_room or my_room not in rooms:
+                    continue
+                room = rooms[my_room]
+                if room["over"]:
+                    continue
+                idx = room["turn"]
+                if room["sockets"][idx] is not ws:
+                    continue
+                roll = random.randint(1, 6)
+                result = apply_roll(room["players"], idx, roll)
+                room["turn"] = result["next"]
+                if result["winner"]:
+                    room["over"] = True
+                    w = room["players"][idx]
+                    asyncio.create_task(record_win(WinRecord(name=w["name"], avatar=w["avatar"], country=w["country"], theme=room["theme"], rolls=w["rolls"])))
+                await broadcast(room, {
+                    "type": "update", "roll": roll, "roller": idx, "path": result["path"],
+                    "events": result["events"], "room": public_room(room),
+                })
+    except WebSocketDisconnect:
+        pass
+    finally:
+        if me in waiting:
+            waiting.remove(me)
+        my_room = me.get("room")
+        if my_room and my_room in rooms:
+            room = rooms.pop(my_room)
+            if not room["over"]:
+                room["over"] = True
+                await broadcast(room, {"type": "opponent_left", "room": public_room(room)})
+
+
+app.include_router(api)
 
 app.add_middleware(
     CORSMiddleware,
@@ -108,20 +382,19 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Configure logging
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
-)
+logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
 logger = logging.getLogger(__name__)
 
+
 @app.on_event("startup")
-async def start_index_build():
-    app.state.index_task = asyncio.create_task(ensure_indexes())  # background: a big index build must not block boot
+async def startup():
+    app.state.index_task = asyncio.create_task(ensure_indexes())
+    await seed_leaderboard()
+
 
 @app.on_event("shutdown")
 async def shutdown_db_client():
-    app.state.index_task.cancel()  # stop a build still running before its client closes
+    app.state.index_task.cancel()
     with suppress(asyncio.CancelledError):
         await app.state.index_task
     client.close()

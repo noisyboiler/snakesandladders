@@ -1,0 +1,242 @@
+{
+  "project_name": "Serpentia: World Odyssey (Snakes & Ladders Adventure)",
+  "app_type": "hybrid_fullstack",
+  "archetype": "ARCHETYPE 6: VIBRANT PLAY + SWISS PRECISION (Crafted Neo-Toy Child Friendly)",
+  "target_audience": "Children (ages 6-12), family game nights, and casual board game lovers seeking high visual delight",
+  "core_aesthetic_philosophy": {
+    "anti_ai_signature": "Reject the flat purple SaaS gradient and generic AI slop. Instead, fuse vintage Swiss poster clarity (bold geometry, chunky borders, high readability) with warm handcrafted storybook toy aesthetics and arcade tactile tactile response.",
+    "emotional_arc": "Wonder of global expedition -> Anticipation and tension in the dice shaker -> Delightful surprise of mystery squares -> Celebratory triumph of crossing cell 100",
+    "theme_system": {
+      "egypt": {
+        "name": "Sunken Pharaoh Dunes (Egypt)",
+        "accent": "#F59E0B",
+        "secondary": "#D97706",
+        "surface": "#FFFBEB",
+        "border": "#B45309",
+        "badge": "Golden Scarab & Oasis Ladders",
+        "image": "https://images.unsplash.com/photo-1678038592327-c5730737f867?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzMjV8MHwxfHNlYXJjaHw0fHxlZ3lwdCUyMHB5cmFtaWRzJTIwZGVzZXJ0JTIwc3Vuc2V0fGVufDB8fHx8MTc5ODMxNTY3M3ww&ixlib=rb-4.1.0&q=85"
+      },
+      "japan": {
+        "name": "Sakura Torii Summit (Japan)",
+        "accent": "#F43F5E",
+        "secondary": "#BE123C",
+        "surface": "#FFF1F2",
+        "border": "#9F1239",
+        "badge": "Bonsai Ladders & Dragon Slides",
+        "image": "https://images.unsplash.com/photo-1617599137346-98e7c279ebe6?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1ODR8MHwxfHNlYXJjaHwyfHxqYXBhbiUyMGt5b3RvJTIwc2hyaW5lJTIwc2FrdXJhfGVufDB8fHx8MTc5ODMxNTY3M3ww&ixlib=rb-4.1.0&q=85"
+      },
+      "brazil": {
+        "name": "Amazonian Emerald Canopy (Brazil)",
+        "accent": "#10B981",
+        "secondary": "#047857",
+        "surface": "#ECFDF5",
+        "border": "#065F46",
+        "badge": "Vine Swings & Anaconda Slides",
+        "image": "https://images.pexels.com/photos/9553184/pexels-photo-9553184.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940"
+      }
+    }
+  },
+  "typography": {
+    "heading_font_family": "Cabinet Grotesk, Outfit, Fredoka, sans-serif",
+    "body_font_family": "Outfit, Quicksand, system-ui, sans-serif",
+    "mono_font_family": "JetBrains Mono, monospace",
+    "google_fonts_url": "https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700;800&family=Outfit:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700&display=swap",
+    "rules": {
+      "h1": "text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight leading-tight",
+      "h2": "text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight",
+      "h3": "text-xl sm:text-2xl font-bold tracking-snug",
+      "h4": "text-lg sm:text-xl font-semibold",
+      "body": "text-base leading-relaxed text-slate-700 dark:text-slate-200",
+      "label": "text-xs font-bold uppercase tracking-[0.2em] text-slate-500",
+      "anti_patterns": "NEVER use Inter, Roboto, or generic Arial for headings. Never exceed text-6xl for main heroes. Maintain max 2-step hierarchy gaps."
+    }
+  },
+  "colors": {
+    "palette": {
+      "sand_cream": "#FFFDF7",
+      "slate_navy": "#0F172A",
+      "sun_yellow": "#FBBF24",
+      "coral_punch": "#FF5964",
+      "jade_green": "#10B981",
+      "azure_sky": "#38BDF8",
+      "indigo_night": "#4338CA",
+      "border_dark": "#1E293B",
+      "token_p1": "#FF4757",
+      "token_p2": "#2ED573",
+      "token_p3": "#1E90FF",
+      "token_p4": "#FFA502"
+    },
+    "tokens": {
+      "p1": { "name": "Ruby Fox", "color": "#FF4757", "avatar": "🦊" },
+      "p2": { "name": "Panda Zen", "color": "#2ED573", "avatar": "🐼" },
+      "p3": { "name": "Aqua Otter", "color": "#1E90FF", "avatar": "🦦" },
+      "p4": { "name": "Sunny Lion", "color": "#FFA502", "avatar": "🦁" }
+    },
+    "rules": {
+      "forbidden_colors": ["#7351B7", "#1B93A4"],
+      "contrast_standard": "APCA & WCAG AA minimum 4.5:1. Explicit hover text colors required on all interactive elements (e.g. hover:bg-slate-900 hover:text-white).",
+      "borders": "Chunky neo-toy tactile 2px or 3px border (`border-2 border-slate-900/15` or `border-slate-800`), layered soft shadow + hard 3px edge shadow (`shadow-[0_6px_0_0_rgba(15,23,42,0.15)]`)."
+    }
+  },
+  "logo_mark": {
+    "svg_concept": "A golden dice wrapped by a friendly coiled serpent forming an infinity loop with a mini ladder leaning against it.",
+    "svg_code": "<svg width=\"44\" height=\"44\" viewBox=\"0 0 100 100\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" class=\"inline-block drop-shadow-md\"><rect x=\"24\" y=\"24\" width=\"52\" height=\"52\" rx=\"16\" fill=\"#FBBF24\" stroke=\"#1E293B\" stroke-width=\"6\"/><circle cx=\"38\" cy=\"38\" r=\"5\" fill=\"#1E293B\"/><circle cx=\"62\" cy=\"62\" r=\"5\" fill=\"#1E293B\"/><circle cx=\"50\" cy=\"50\" r=\"5\" fill=\"#1E293B\"/><path d=\"M16 76 C12 60 18 42 32 30 C46 18 68 18 80 32 C92 46 88 68 76 80 C64 92 36 94 22 84\" stroke=\"#10B981\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><circle cx=\"22\" cy=\"84\" r=\"6\" fill=\"#FF4757\" stroke=\"#1E293B\" stroke-width=\"2\"/><line x1=\"64\" y1=\"16\" x2=\"86\" y2=\"60\" stroke=\"#FB923C\" stroke-width=\"5\" stroke-linecap=\"round\"/><line x1=\"72\" y1=\"12\" x2=\"94\" y2=\"56\" stroke=\"#FB923C\" stroke-width=\"5\" stroke-linecap=\"round\"/><line x1=\"67\" y1=\"22\" x2=\"75\" y2=\"18\" stroke=\"#1E293B\" stroke-width=\"4\" stroke-linecap=\"round\"/><line x1=\"75\" y1=\"38\" x2=\"83\" y2=\"34\" stroke=\"#1E293B\" stroke-width=\"4\" stroke-linecap=\"round\"/><line x1=\"83\" y1=\"54\" x2=\"91\" y2=\"50\" stroke=\"#1E293B\" stroke-width=\"4\" stroke-linecap=\"round\"/></svg>"
+  },
+  "image_urls": {
+    "hero_backgrounds": [
+      {
+        "category": "egypt_theme",
+        "description": "Pyramids of Giza during warm golden sunset with desert dunes",
+        "url": "https://images.unsplash.com/photo-1678038592327-c5730737f867?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzMjV8MHwxfHNlYXJjaHw0fHxlZ3lwdCUyMHB5cmFtaWRzJTIwZGVzZXJ0JTIwc3Vuc2V0fGVufDB8fHx8MTc5ODMxNTY3M3ww&ixlib=rb-4.1.0&q=85"
+      },
+      {
+        "category": "japan_theme",
+        "description": "Traditional red bridge and Torii shrine surrounded by blooming cherry blossoms in Kyoto",
+        "url": "https://images.unsplash.com/photo-1617599137346-98e7c279ebe6?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1ODR8MHwxfHNlYXJjaHwyfHxqYXBhbiUyMGt5b3RvJTIwc2hyaW5lJTIwc2FrdXJhfGVufDB8fHx8MTc5ODMxNTY3M3ww&ixlib=rb-4.1.0&q=85"
+      },
+      {
+        "category": "brazil_theme",
+        "description": "Serene Brazilian rainforest stream with lush moss-covered rocks and vibrant emerald foliage",
+        "url": "https://images.pexels.com/photos/9553184/pexels-photo-9553184.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940"
+      }
+    ],
+    "avatars_and_animals": [
+      {
+        "category": "egypt_mascot",
+        "name": "Cleo the Cobra & Ra the Falcon",
+        "theme": "egypt"
+      },
+      {
+        "category": "japan_mascot",
+        "name": "Ryu the Dragon & Tanuki",
+        "theme": "japan"
+      },
+      {
+        "category": "brazil_mascot",
+        "name": "Toco the Toucan & Rio the Jaguar",
+        "theme": "brazil"
+      }
+    ]
+  },
+  "key_features_and_components": {
+    "kinetic_hero": {
+      "element": "Kinetic Hero Header with Masked Line-by-Line Reveal",
+      "design": "Editorial typography with playful badge 'WORLD ODYSSEY EDITION'. Slow editorial marquee with destination badges, game rules summary, and current active players.",
+      "marquee_ribbon": "Pale cream background with soft slate typography, featuring flags 🇪🇬 🇯🇵 🇧🇷, 'Mystery Stars Ahead', 'Safe Ladders', 'Slippery Snakes', and live world games counter."
+    },
+    "google_auth_modal": {
+      "element": "Google Sign-In integration + Guest Mode",
+      "design": "Child-safe, clean Google Auth badge with mock/real OAuth simulation, storing player profile (name, avatar, level, games won) in localStorage and syncing to world leaderboard. Clear 'Guest Quick Play' option."
+    },
+    "theme_picker": {
+      "element": "Interactive World Board Theme Picker",
+      "options": ["Egypt: Desert Pharaohs", "Japan: Sakura Temple", "Brazil: Amazon Canopy"],
+      "design": "3 large responsive cards featuring rich photography thumbnails, custom palette swatches, ambient sound badge, and bespoke snake/ladder styles (e.g. golden ladders in Egypt vs bamboo in Japan vs jungle vines in Brazil)."
+    },
+    "game_board_10x10": {
+      "element": "100-cell Boustrophedon (Zigzag) Grid (10x10)",
+      "specs": {
+        "layout": "Grid with 10 rows and 10 columns; Row 1: 1->10 (left to right), Row 2: 20<-11 (right to left), etc. Final winning cell: 100 with golden cup trophy.",
+        "snakes": [
+          { "from": 98, "to": 78, "reason": "Slipped on Cobra's Tail!" },
+          { "from": 95, "to": 56, "reason": "Giant Python Downhill!" },
+          { "from": 88, "to": 24, "reason": "Desert Sand Sinkhole Snake!" },
+          { "from": 62, "to": 18, "reason": "Rushing Water Snake Slide!" },
+          { "from": 48, "to": 26, "reason": "Vine Snap Snake Drop!" },
+          { "from": 36, "to": 6, "reason": "Ancient Temple Trap Slide!" }
+        ],
+        "ladders": [
+          { "from": 4, "to": 14, "reason": "Bamboo Ladder Boost!" },
+          { "from": 9, "to": 31, "reason": "Golden Pyramid Steps!" },
+          { "from": 20, "to": 38, "reason": "Jungle Vine Swing!" },
+          { "from": 28, "to": 84, "reason": "Sakura Breeze Skyrocket!" },
+          { "from": 51, "to": 67, "reason": "Temple Elevator Climb!" },
+          { "from": 71, "to": 91, "reason": "Rainbow Ladder Ascent!" },
+          { "from": 80, "to": 100, "reason": "Trophy Victory Ladder!" }
+        ],
+        "mystery_squares": [
+          { "cell": 15, "type": "surprise", "label": "🎁 Lucky Wind: +3 steps forward!" },
+          { "cell": 44, "type": "freeze", "label": "🧊 Freeze Breeze: Skip next roll!" },
+          { "cell": 65, "type": "swap", "label": "🌀 Cosmic Tornado: Swaps spot with rival!" },
+          { "cell": 83, "type": "shield", "label": "🛡️ Snake Shield: Protects from next snake!" }
+        ]
+      },
+      "cell_design": "Cell number in top-left with monospace micro-font, themed alternating light pastels, distinct snake icon/gradient connection, ladder rung accents, and dynamic animated token chips that stack cleanly when occupying the same tile."
+    },
+    "interactive_dice_shaker": {
+      "element": "Interactive Tap-and-Hold Dice Shaker with GO Indicator",
+      "interaction_flow": [
+        "1. Active turn shows pulsing neon-glow 'GO! SHAKE THE DICE' indicator banner above shaker with player avatar.",
+        "2. User presses and holds the massive tactile 3D-styled dice (or click & hold on desktop, touch & hold on mobile).",
+        "3. While holding: Shaker vibrates with CSS keyframe wobble (`shake-rotate`), power charge bar fills from 0% to 100% ('Charging Roll Force!'), and sound plays.",
+        "4. On release: Dice tumbles in 3D perspective with realistic rolling face animation for 600ms, settling on random value 1-6.",
+        "5. Dice banner flashes the rolled number with celebratory bounce, followed by step-by-step token movement sound and animation."
+      ]
+    },
+    "audio_sound_system": {
+      "element": "Web Audio Procedural Sound Engine (Zero external audio dependency)",
+      "specs": "Built-in synthesis using standard Web Audio API (AudioContext): dice rattle synth, climbing harp sweep, sliding whistle down, mystery fanfare, and victory arpeggio. Includes persistent mute/unmute toggle in header."
+    },
+    "game_modes": {
+      "player_count": "1 to 4 Players",
+      "options": "Pass-and-play human players OR Smart friendly AI bots (e.g. 'Pharaoh Bot', 'Ninja Bot', 'Samba Bot') with realistic thinking delays (600ms) and automatic shaking."
+    },
+    "worldwide_leaderboard": {
+      "element": "Global Adventurer Leaderboard",
+      "tabs": ["All-Time Top Explorers", "Weekly Pharaohs", "Today's Champions"],
+      "metrics": "Rank, Player/Avatar, Country Flag (🇪🇬, 🇯🇵, 🇧🇷, 🇺🇸, 🇬🇧, 🇮🇳, 🇦🇺, etc.), Score/Trophies, Shortest Rolls to Win.",
+      "live_updates": "Allows current signed-in player to register their victory directly to the leaderboard."
+    }
+  },
+  "testing_attributes": {
+    "mandatory_data_testids": [
+      "app-header",
+      "sound-toggle-button",
+      "google-signin-button",
+      "guest-play-button",
+      "user-profile-badge",
+      "theme-picker-egypt",
+      "theme-picker-japan",
+      "theme-picker-brazil",
+      "player-mode-select",
+      "player-count-select",
+      "start-game-button",
+      "game-board-container",
+      "game-board-cell-1",
+      "game-board-cell-100",
+      "go-indicator-banner",
+      "dice-shaker-container",
+      "dice-shaker-hold-button",
+      "dice-power-meter",
+      "dice-result-badge",
+      "current-player-turn-display",
+      "game-log-feed",
+      "mystery-surprise-modal",
+      "winner-celebration-dialog",
+      "play-again-button",
+      "leaderboard-section",
+      "leaderboard-tab-all",
+      "leaderboard-table"
+    ]
+  },
+  "instructions_to_main_agent": [
+    "Build the complete application inside /app/frontend using React (JavaScript .js/.jsx, NOT TypeScript .tsx).",
+    "Keep styling modular with Tailwind CSS and pre-existing Lucide icons.",
+    "Implement Web Audio API synthesized sound generator so all clicks, rolls, ladders, and snakes produce cheerful sounds without missing external MP3 assets.",
+    "Ensure 10x10 board renders perfectly responsive on both mobile (compact tiles with clean stacking) and desktop (spacious tactile board with visual ladders and snake indicators).",
+    "Create the Go Indicator with an unmissable animated badge that tells the child or player whose turn it is and prompts them to tap & hold.",
+    "The Tap-and-Hold dice shaker must support both mouse events (onMouseDown/onMouseUp/onMouseLeave) and touch events (onTouchStart/onTouchEnd) plus a keyboard spacebar trigger.",
+    "Include surprise mystery cells with colorful popover notifications (lucky forward steps, snake shield, tornado swap, freeze).",
+    "Implement smooth token movement with a step-by-step delay or clear visual travel so children can count the hops.",
+    "Persist high scores, user preferences (theme, sound), and game history in localStorage.",
+    "All key interactive elements MUST have explicit data-testid attributes matching the testing guidelines."
+  ],
+  "UNIVERSAL GUIDELINES FOR MAIN AGENT": {
+    "anti_ai_slop": "Avoid generic purple cards with boring standard rounded corners. Use custom tactile borders (border-2 border-slate-900/15 or border-slate-800), retro game card shadows, and warm earthy surfaces.",
+    "no_transparent_overlays": "Never use fully transparent backgrounds on headers, modals, or dropdowns. Always use solid or heavy frosted glass (backdrop-blur-xl bg-white/90 or bg-slate-900/90) with a 1px border.",
+    "typography": "Inject Google Font 'Outfit' and 'Fredoka' via index.html or font import to give a crafted neo-toy storybook charm without looking generic.",
+    "contrast": "Always set text colors explicitly on hover and focus states (e.g. hover:bg-slate-900 hover:text-white). APCA/WCAG AA compliant.",
+    "spacing": "Give generous padding (p-6, p-8) around board controls to prevent accidental taps on mobile.",
+    "toasts": "Use Sonner component for playful game event toasts."
+  }
+}

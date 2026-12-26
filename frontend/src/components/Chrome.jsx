@@ -1,0 +1,94 @@
+import { useState } from "react";
+import { LogoMark } from "./LogoMark";
+import { THEMES } from "../gameLogic";
+import { sfx } from "../sounds";
+import { Volume2, VolumeX, LogOut } from "lucide-react";
+
+export function Header({ user, muted, onToggleMute, onLogout }) {
+  return (
+    <header data-testid="app-header" className="sticky top-0 z-40 bg-[#FFFDF7]/95 backdrop-blur-xl border-b-[3px] border-slate-900">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
+        <a href="/" className="flex items-center gap-2.5" data-testid="brand-link">
+          <LogoMark size={40} />
+          <div className="leading-tight">
+            <div className="font-display font-bold text-lg sm:text-xl tracking-tight">SERPENTIA</div>
+            <div className="text-[10px] font-bold uppercase tracking-[0.25em] text-slate-500">World Odyssey</div>
+          </div>
+        </a>
+        <div className="flex items-center gap-2 sm:gap-3">
+          <button
+            data-testid="sound-toggle-button"
+            onClick={() => { onToggleMute(); }}
+            className="toy-btn rounded-xl p-2.5 bg-white text-slate-900 hover:bg-slate-900 hover:text-white"
+            aria-label={muted ? "Unmute sounds" : "Mute sounds"}
+          >
+            {muted ? <VolumeX size={18} /> : <Volume2 size={18} />}
+          </button>
+          {user && (
+            <div className="flex items-center gap-2" data-testid="user-profile-badge">
+              {user.picture ? (
+                <img src={user.picture} alt="" className="w-9 h-9 rounded-full border-[3px] border-slate-900" referrerPolicy="no-referrer" />
+              ) : (
+                <div className="w-9 h-9 rounded-full border-[3px] border-slate-900 bg-amber-300 flex items-center justify-center font-display font-bold">
+                  {(user.name || "E")[0].toUpperCase()}
+                </div>
+              )}
+              <span className="hidden sm:block font-semibold text-sm max-w-[120px] truncate">{user.name}</span>
+              <button data-testid="logout-button" onClick={onLogout} className="toy-btn rounded-xl p-2.5 bg-white text-slate-900 hover:bg-rose-500 hover:text-white" aria-label="Sign out">
+                <LogOut size={18} />
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+    </header>
+  );
+}
+
+export function Marquee({ items }) {
+  const row = items.concat(items);
+  return (
+    <div className="overflow-hidden border-y-[3px] border-slate-900 bg-amber-100 py-2.5" data-testid="editorial-marquee">
+      <div className="marquee-track flex whitespace-nowrap gap-10 w-max">
+        {row.map((it, i) => (
+          <span key={i} className="font-display font-semibold text-slate-800 text-sm sm:text-base flex items-center gap-2">
+            <span className="text-amber-500">✦</span> {it}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function ThemePicker({ value, onChange }) {
+  return (
+    <div className="grid sm:grid-cols-3 gap-4" data-testid="theme-picker">
+      {Object.values(THEMES).map((t) => {
+        const active = value === t.key;
+        return (
+          <button
+            key={t.key}
+            data-testid={`theme-picker-${t.key}`}
+            onClick={() => { sfx.click(); onChange(t.key); }}
+            className={`toy-card rounded-2xl overflow-hidden text-left bg-white ${active ? "ring-4 ring-amber-400" : ""}`}
+          >
+            <div className="h-28 sm:h-32 overflow-hidden relative">
+              <img src={t.image} alt={t.name} className="w-full h-full object-cover" loading="lazy" />
+              <span className="absolute top-2 left-2 text-2xl">{t.flag}</span>
+              <span className="absolute bottom-2 right-2 text-2xl">{t.mascot}</span>
+            </div>
+            <div className="p-3.5" style={{ background: t.surface }}>
+              <div className="font-display font-bold text-base leading-tight">{t.name}</div>
+              <div className="text-xs font-semibold text-slate-600 mt-1">{t.badge}</div>
+              <div className="flex gap-1.5 mt-2">
+                {[t.accent, t.secondary, t.cellB].map((c) => (
+                  <span key={c} className="w-4 h-4 rounded-full border-2 border-slate-900" style={{ background: c }} />
+                ))}
+              </div>
+            </div>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
