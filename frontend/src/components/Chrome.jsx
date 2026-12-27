@@ -2,7 +2,7 @@ import { useState } from "react";
 import { LogoMark } from "./LogoMark";
 import { THEMES } from "../gameLogic";
 import { sfx } from "../sounds";
-import { Volume2, VolumeX, LogOut, Trophy, Moon, Sun } from "lucide-react";
+import { Volume2, VolumeX, LogOut, Trophy, Moon, Sun, Globe } from "lucide-react";
 
 export function Header({ user, muted, onToggleMute, onLogout, onProfile, dark, onToggleDark, nameSlot }) {
   return (
@@ -17,6 +17,14 @@ export function Header({ user, muted, onToggleMute, onLogout, onProfile, dark, o
         </a>
         <div className="flex items-center gap-2 sm:gap-3">
           {user && nameSlot}
+          <a
+            href="/#leaderboard"
+            data-testid="header-leaderboard-link"
+            aria-label="World leaderboard"
+            className="rounded-xl px-3 py-2 font-display font-bold text-sm text-slate-600 hover:text-slate-900 hover:bg-amber-100 transition-colors flex items-center gap-1.5"
+          >
+            <Globe size={16} /> <span className="hidden sm:inline">Leaderboard</span>
+          </a>
           <button
             data-testid="dark-mode-toggle-button"
             onClick={() => { sfx.click(); onToggleDark(); }}

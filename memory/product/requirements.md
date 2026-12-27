@@ -174,3 +174,14 @@ Context: also confirm the real robot-count range of "Instant Game vs Robots" —
 ## Round 31 change (user, verbatim)
 "hide classroom features until i figure out how to do it safely"
 Context: Class Codes (Round 31) should not be visible to anyone on the site for now; keep the work so it can be switched on later.
+
+## Round 32 (user request, verbatim)
+"overlay players turn over board for 2 seconds
+hide "go shake the dice" once a player has done it twice"
+Context: the "GO! SHAKE THE DICE!" banner sits above the board (Round 29 also added glowing tokens and a "▶ ROLLING" name chip).
+
+## Round 33 (user request, verbatim)
+"put leaderboard in header and not so prominent. just two buttons for players to choose from."
+Context: the home page hero currently has three buttons — yellow "Play the World & Friends", green "Instant Game vs Robots", and white "Leaderboard". The user wants only the two play buttons in the hero, with Leaderboard moved to the header as a less prominent link/button.
+- (Round 33, user verbatim) "remove "One click — instant game against computer robots, not real humans""
+Context: this is the small green caption under the hero buttons. The in-game robots banner and the start toast still tell players they're facing robots.

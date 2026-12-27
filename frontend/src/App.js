@@ -280,13 +280,7 @@ function Hero({ onPlay, onQuickStart }) {
             <button data-testid="quick-start-button" onClick={onQuickStart} className="toy-btn rounded-2xl bg-emerald-400 px-7 py-4 font-display font-bold text-lg hover:bg-slate-900 hover:text-white flex items-center gap-2">
               <Bot size={20} /> Instant Game vs Robots
             </button>
-            <a href="#leaderboard" data-testid="hero-leaderboard-link" className="toy-btn rounded-2xl bg-white px-7 py-4 font-display font-bold text-lg hover:bg-slate-900 hover:text-white flex items-center gap-2">
-              <Globe size={20} /> Leaderboard
-            </a>
           </motion.div>
-          <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.1 }} className="mt-2.5 text-sm font-bold text-emerald-600" data-testid="quick-start-note">
-            🤖 One click — instant game against computer robots, not real humans
-          </motion.p>
         </div>
         <motion.div
           initial={{ opacity: 0, scale: 0.85, rotate: 6 }}
@@ -580,6 +574,8 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
   const winnerNameRef = useRef(null);
   const replayDone = useRef(false);
   const [showWinDialog, setShowWinDialog] = useState(true);
+  const [turnOverlay, setTurnOverlay] = useState(false);
+  const [localRolls, setLocalRolls] = useState({});
 
   const pushLog = useCallback((msg) => setLog((l) => [...l.slice(-30), msg]), []);
 
@@ -724,6 +720,7 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
   };
 
   const handleRemoteUpdate = async (msg) => {
+    setLocalRolls((lr) => ({ ...lr, [msg.roller]: (lr[msg.roller] || 0) + 1 }));
     setRolling(true);
     setTumbling(true);
     setDiceFace(msg.roll);
@@ -855,6 +852,18 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
     }).then(() => onWinRecorded()).catch(() => {});
   };
 
+  // Track rolls per player (local games count via applyRoll; online counts locally from updates)
+  const myRolls = mode === "online" ? (localRolls[youIdx ?? -1] || 0) : (players[0]?.rolls || 0);
+
+  // Turn overlay: flash whose turn it is over the board for 2 seconds on every turn change
+  useEffect(() => {
+    if (winner) return;
+    setTurnOverlay(true);
+    const id = setTimeout(() => setTurnOverlay(false), 2000);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [turn]);
+
   // Winning replay: when someone wins, rewind to square 90 and replay the final climb in slow motion
   useEffect(() => {
     if (!winner) { replayDone.current = false; winnerPosRef.current = null; setShowWinDialog(true); return; }
@@ -920,7 +929,7 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
         </button>
       </div>
 
-      {current && !winner && (
+      {current && !winner && (!canRoll || myRolls < 2) && (
         <div
           data-testid="go-indicator-banner"
           className={`mb-6 rounded-2xl border-[3px] border-slate-900 px-5 py-4 flex items-center gap-4 ${canRoll ? "go-pulse bg-amber-300" : "bg-slate-100"}`}
@@ -965,6 +974,21 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
         <div className="relative border-[3px] border-slate-900 rounded-3xl p-3 sm:p-5 shadow-[0_8px_0_0_rgba(15,23,42,0.9)]" style={{ background: t.surface }} data-testid="game-board-container">
           <BoardDecorations decorations={decorations} />
           <BoardSvg theme={theme} players={players} turn={winner ? undefined : turn} />
+          {turnOverlay && current && !winner && (
+            <div className="absolute inset-0 z-20 flex items-center justify-center pointer-events-none rounded-3xl" data-testid="turn-overlay">
+              <div className="turn-overlay-pop bg-slate-900/90 border-[3px] border-amber-400 rounded-3xl px-8 py-5 flex items-center gap-4 shadow-2xl">
+                <div className="w-14 h-14 rounded-full border-[3px] border-amber-400 flex items-center justify-center text-3xl" style={{ background: current.color }}>
+                  {current.avatar}
+                </div>
+                <div>
+                  <div className="font-display font-extrabold text-2xl text-amber-300">
+                    {canRoll ? "Your turn!" : `${current.name}'s turn`}
+                  </div>
+                  <div className="text-sm font-semibold text-amber-100/80">{canRoll ? "Shake the dice!" : isSpectator ? "You're watching live" : current.isBot ? "Your bot buddy is rolling..." : "Rolling next..."}</div>
+                </div>
+              </div>
+            </div>
+          )}
           <div className="flex flex-wrap gap-2 mt-4">
             {players.map((p, i) => (
               <div key={i} className={`flex items-center gap-2 rounded-xl border-[3px] px-3 py-1.5 text-sm font-bold ${i === turn && !winner ? "active-glow bg-amber-100" : "border-slate-900/20 bg-white/60"}`} data-testid={`player-chip-${i}`}>
@@ -1114,7 +1138,7 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
       <WinnerDialog
         winner={showWinDialog ? winner : null}
         rematchLabel={mode === "online" ? (rematchState === "waiting" ? "Waiting for rival..." : "Rematch!") : mode === "spectate" ? "Back to Home" : "Play Again"}
-        onPlayAgain={() => { if (mode === "online") { requestRematch(); } else if (mode === "spectate") { onExit(); } else { winSent.current = false; replayDone.current = false; winnerPosRef.current = null; setPlayers(buildPlayers(mode, config.count, user?.name)); setTurn(0); setWinner(null); setLastRoll(null); setDiceFace(1); setLog(["New game begins!"]); } }}
+        onPlayAgain={() => { if (mode === "online") { requestRematch(); } else if (mode === "spectate") { onExit(); } else { winSent.current = false; replayDone.current = false; winnerPosRef.current = null; setLocalRolls({}); setPlayers(buildPlayers(mode, config.count, user?.name)); setTurn(0); setWinner(null); setLastRoll(null); setDiceFace(1); setLog(["New game begins!"]); } }}
         onHome={onExit}
       />
     </section>

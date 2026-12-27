@@ -137,6 +137,17 @@
 - Randomise player name: GET /api/names/random?category=animals|film|book (adjective + themed noun + number); category chips (🦁 Animals, 🎬 Film, 📚 Book) + "Randomise!" button in the name editor
 - Trophy Case name input removed (top-of-page editor is now the single place)
 
+## Implemented (2026-12-27, Round 33 — leaderboard to header, hero trimmed)
+- Hero now has exactly two buttons: "Play the World & Friends" + "Instant Game vs Robots"; the white Leaderboard hero button is gone
+- Leaderboard moved to the header as a quiet text link (globe icon + "Leaderboard" on desktop, icon-only on phone) — clicking it scrolls to the leaderboard section; the leaderboard section itself stays at the bottom of the home page
+- Removed the green caption "🤖 One click — instant game against computer robots, not real humans" (the toast + in-game robots banner still cover this)
+- Verified: hero shows only the two buttons, no caption; header link scrolls to the leaderboard section; mobile header keeps the globe icon
+
+## Implemented (2026-12-27, Round 32 — turn overlay + GO banner self-hides)
+- Turn overlay: on every turn change a dark rounded card pops over the board for 2 seconds — big avatar disc in the player's colour, "Your turn! / Name's turn" and a subtitle ("Shake the dice!", "Your bot buddy is rolling...", "Rolling next..."); pointer-events none so the board stays usable; pop-in animation in index.css
+- GO banner self-hide: the "GO! SHAKE THE DICE!" banner now hides once you've rolled twice (local: players[0].rolls via applyRoll; online: per-player localRolls counted from server updates, reset on Play Again); other players' "Name's turn..." banners still show
+- Verified: overlay visible at game start ("Your turn! Shake the dice!"), gone after 2s, reappears on robot's turn; GO banner present for rolls 1 and 2, gone on the third turn (dice stays usable — banner just steps aside)
+
 ## Implemented (2026-12-27, Round 31 + change — online count, mega race, win replay; Class Codes hidden)
 - Online Count for guests: ws online_list now carries a "count"; signed-out Explorers panel shows "N explorers online right now!" with no names
 - Mega Robot Race: instant games give 1–3 robots normally, with a 20% chance of a MEGA race vs 5–9 robots (golden banner "🎉 MEGA ROBOT RACE! You vs N computer robots!"); the robots banner names the robot count
