@@ -106,3 +106,7 @@ Context: the team's contact email hasn't been provided yet — save contact mess
 ## Round 18 (user request, verbatim)
 "allow signed in users to customise their player name"
 Context: kids' site with names shown publicly on the leaderboard, online list, live games and Hall of Fame.
+
+## Round 19 (user request, verbatim)
+"replace "the world board game" with "uniting the world""
+Context: the header tagline under "SNAKES & LADDERS" currently reads "THE WORLD BOARD GAME"; replace that wording wherever it appears on the site.

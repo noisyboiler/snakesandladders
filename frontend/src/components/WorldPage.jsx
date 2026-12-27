@@ -170,7 +170,7 @@ export function WorldPage() {
       <Marquee items={["Roll The Dice", "Climb The Ladders", "Dodge The Snakes", `${theme.flag} ${theme.place} Board`, "Reach Square 100", "Win The Golden Trophy", "Free To Play", "Kids Playing Worldwide"]} />
       <footer className="border-t-[3px] border-slate-900 bg-slate-900 text-white py-8 mt-10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 text-center text-sm text-slate-400 font-semibold">
-          <Link to="/" className="text-amber-300 hover:text-amber-200 font-display font-bold">Snakes &amp; Ladders · The World Board Game</Link>
+          <Link to="/" className="text-amber-300 hover:text-amber-200 font-display font-bold">Snakes &amp; Ladders · Uniting The World</Link>
           <span className="mx-2">·</span> Seven worlds, one golden trophy
         </div>
       </footer>

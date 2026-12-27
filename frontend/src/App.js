@@ -1424,7 +1424,7 @@ function Home() {
               <div className="flex items-center gap-3">
                 <LogoMark size={36} />
                 <div>
-                  <div className="font-display font-bold">SNAKES &amp; LADDERS · The World Board Game</div>
+                  <div className="font-display font-bold">SNAKES &amp; LADDERS · Uniting The World</div>
                   <div className="text-xs text-slate-400 font-medium">Shake gently. The serpents are friendly. Mostly.</div>
                 </div>
               </div>

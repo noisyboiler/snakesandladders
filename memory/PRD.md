@@ -120,6 +120,9 @@
 - Server: POST /api/profile/update accepts name; on change it migrates player_stats (merges wins/best_rolls under new name_key) and rewrites wins_log entries, so leaderboard, Hall of Fame, online list and live games all show the new name
 - Name is also used for online matchmaking (server reads user.name from profile) and saved to localStorage
 
+## Implemented (2026-12-27, Round 19 — tagline)
+- Replaced "The World Board Game" with "Uniting The World" everywhere: header tagline, home footer, legal page footer, world page footer
+
 ## Verified
 - curl: leaderboard (all/week/today), win post, auth/me 401 unauthenticated
 - WS test script: matchmaking, turn enforcement, updates broadcast to both, opponent_left

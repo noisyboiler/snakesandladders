@@ -1,1 +1,2 @@
 - World game pages (SEO), weekly tournaments, safe chat, world badges, daily streak, parent premium pack (new worlds) / ads-free plan
+- Mission-fit ideas: flag passport (collect flags of kids played), "hello" in each language preset phrases, match with a new country
