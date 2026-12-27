@@ -38,3 +38,12 @@ Context: remove the word "Odyssey" from the site's name and text, and add the wo
 "seo optimise
 create sitemap"
 Context: live site is https://snake-dice-fun.emergent.host (use it for the sitemap URLs).
+
+## Round 5 (user request, verbatim — user pasted this snippet to add to the site)
+<script async src="https://www.googletagmanager.com/gtm.js?id=GTM-WKKGGQCJ"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+</script>
+Context: add this Google Tag Manager snippet (ID GTM-WKKGGQCJ) to every page exactly as given. Also, the live site is now on the custom domain https://snakesandladders.world — update the sitemap, robots, llms.txt, canonical and share URLs from snake-dice-fun.emergent.host to this domain.

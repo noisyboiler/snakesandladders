@@ -49,6 +49,11 @@
 - Real noscript fallback with page's own H1 + copy (was "enable JavaScript to play Serpentia")
 - Deploy-time handoff: user must redeploy + turn on "Enable Search Engine Crawling and Optimisation" toggle, then verify live
 
+## Implemented (2026-12-27, Round 5 — GTM + custom domain)
+- Added user's Google Tag Manager snippet (GTM-WKKGGQCJ) verbatim to the head of index.html (every page — SPA single page)
+- Migrated all absolute SEO URLs from snake-dice-fun.emergent.host to the custom domain https://snakesandladders.world: canonical, og:url, og:image, twitter:image, JSON-LD url/image, sitemap.xml loc, robots.txt Sitemap line
+- Deploy-time handoff: user must redeploy; the GTM script only fires once live on the custom domain
+
 ## Verified
 - curl: leaderboard (all/week/today), win post, auth/me 401 unauthenticated
 - WS test script: matchmaking, turn enforcement, updates broadcast to both, opponent_left

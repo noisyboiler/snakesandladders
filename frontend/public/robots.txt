@@ -21,4 +21,4 @@ User-agent: CCBot
 Allow: /
 Disallow: /api/
 
-Sitemap: https://snake-dice-fun.emergent.host/sitemap.xml
+Sitemap: https://snakesandladders.world/sitemap.xml
