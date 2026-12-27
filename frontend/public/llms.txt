@@ -26,4 +26,10 @@ Each world has its own colors and its own snake and ladder layout.
 
 ## Key pages
 - / — the whole game: hero, sign-in, board world picker, game mode setup, playable board, worldwide leaderboard.
+- /world/egypt — Egypt board page: Sunken Pharaoh Dunes snakes and ladders.
+- /world/japan — Japan board page: Sakura Torii Summit snakes and ladders.
+- /world/brazil — Brazil board page: Amazonian Emerald Canopy snakes and ladders.
+- /world/arctic — Arctic board page: Frozen Aurora Peaks snakes and ladders.
+- /world/space — Space board page: Cosmic Rocket Run snakes and ladders.
+- /world/safari — Safari board page: Savanna Sunset Trek snakes and ladders.
 - /robots.txt, /sitemap.xml — crawler guidance for search engines.

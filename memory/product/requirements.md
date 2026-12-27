@@ -47,3 +47,7 @@ Context: live site is https://snake-dice-fun.emergent.host (use it for the sitem
   gtag('js', new Date());
 </script>
 Context: add this Google Tag Manager snippet (ID GTM-WKKGGQCJ) to every page exactly as given. Also, the live site is now on the custom domain https://snakesandladders.world — update the sitemap, robots, llms.txt, canonical and share URLs from snake-dice-fun.emergent.host to this domain.
+
+## Round 6 (user request, verbatim)
+"World Game Pages: Add a page for each world board so more kids find the game on Google"
+Context: one page per world board (Egypt, Japan, Brazil, Arctic, Space, Safari). Goal is to be found on Google; include them in the sitemap on https://snakesandladders.world. Keep the GTM snippet on every page.

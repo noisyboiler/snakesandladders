@@ -13,7 +13,9 @@ import { MysteryModal, WinnerDialog } from "./components/Overlays";
 import { Leaderboard } from "./components/Leaderboard";
 import { LogoMark } from "./components/LogoMark";
 import { TrophyCase } from "./components/TrophyCase";
+import { WorldPage } from "./components/WorldPage";
 import { THEMES, TOKENS, BOT_NAMES, applyRoll, delay } from "./gameLogic";
+import { Link } from "react-router-dom";
 import { sfx, setMuted, isMuted } from "./sounds";
 import { Globe, Users, Bot, Sparkles, Play, X } from "lucide-react";
 
@@ -243,7 +245,16 @@ function Setup({ user, onGoogle, onStart, onOnline, onlineState, onCancelSearch 
 
         <div className="text-xs font-bold uppercase tracking-[0.25em] text-slate-500 mb-2">Step 2 · Pick your world</div>
         <h2 className="font-display font-extrabold text-2xl sm:text-3xl lg:text-4xl tracking-tight mb-6">Choose a Board Theme</h2>
-        <div className="mb-12"><ThemePicker value={theme} onChange={setTheme} /></div>
+        <div className="mb-12">
+          <ThemePicker value={theme} onChange={setTheme} />
+          <div className="flex flex-wrap gap-x-4 gap-y-2 mt-4">
+            {Object.values(THEMES).map((t) => (
+              <Link key={t.key} to={`/world/${t.key}`} className="text-xs font-bold text-slate-500 hover:text-slate-900 underline underline-offset-2" data-testid={`world-link-${t.key}`}>
+                {t.flag} {t.place} board page
+              </Link>
+            ))}
+          </div>
+        </div>
 
         <div className="text-xs font-bold uppercase tracking-[0.25em] text-slate-500 mb-2">Step 3 · Who's playing?</div>
         <h2 className="font-display font-extrabold text-2xl sm:text-3xl lg:text-4xl tracking-tight mb-6">Game Mode</h2>
@@ -804,6 +815,7 @@ function AppRouter() {
   return (
     <Routes>
       <Route path="/" element={<Home />} />
+      <Route path="/world/:key" element={<WorldPage />} />
     </Routes>
   );
 }

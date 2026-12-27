@@ -54,6 +54,10 @@
 - Migrated all absolute SEO URLs from snake-dice-fun.emergent.host to the custom domain https://snakesandladders.world: canonical, og:url, og:image, twitter:image, JSON-LD url/image, sitemap.xml loc, robots.txt Sitemap line
 - Deploy-time handoff: user must redeploy; the GTM script only fires once live on the custom domain
 
+## Implemented (2026-12-27, Round 6 — world pages)
+- One SEO page per world board at /world/:key (egypt, japan, brazil, arctic, space, safari): unique H1 "X Snakes and Ladders", per-world intro copy, real board preview (live SVG board with correct theme layout), ladder/snake/mystery counts, explorer tips, how-to-play, JSON-LD WebPage, runtime title/description/canonical/og per page, "Play the X Board" CTA back to game
+- sitemap.xml now lists all 7 URLs on snakesandladders.world; llms.txt lists the world pages; home theme section links to each world page; GTM snippet loads on every page (same index.html shell)
+
 ## Verified
 - curl: leaderboard (all/week/today), win post, auth/me 401 unauthenticated
 - WS test script: matchmaking, turn enforcement, updates broadcast to both, opponent_left
