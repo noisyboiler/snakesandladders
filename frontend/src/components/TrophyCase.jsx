@@ -90,17 +90,17 @@ export function TrophyCase({ onBack }) {
             <div className="font-display font-extrabold text-2xl sm:text-3xl">{data.user.name}</div>
             <div className="font-semibold text-slate-500">World Explorer {country}</div>
             <div className="flex gap-3 mt-3 justify-center sm:justify-start">
-              <div className="bg-amber-100 border-[3px] border-slate-900 rounded-2xl px-5 py-2 text-center">
+              <div className="bg-amber-100 border-[3px] border-slate-900 rounded-2xl px-5 py-2 text-center on-bright">
                 <div className="font-display font-extrabold text-2xl text-amber-600" data-testid="profile-wins-count">{wins}</div>
-                <div className="text-[11px] font-bold uppercase tracking-widest text-slate-500">Trophies</div>
+                <div className="text-[11px] font-bold uppercase tracking-widest on-bright-soft">Trophies</div>
               </div>
-              <div className="bg-emerald-100 border-[3px] border-slate-900 rounded-2xl px-5 py-2 text-center">
+              <div className="bg-emerald-100 border-[3px] border-slate-900 rounded-2xl px-5 py-2 text-center on-bright">
                 <div className="font-display font-extrabold text-2xl text-emerald-600" data-testid="profile-best-rolls">{best || "—"}</div>
-                <div className="text-[11px] font-bold uppercase tracking-widest text-slate-500">Best Rolls</div>
+                <div className="text-[11px] font-bold uppercase tracking-widest on-bright-soft">Best Rolls</div>
               </div>
-              <div className="bg-sky-100 border-[3px] border-slate-900 rounded-2xl px-5 py-2 text-center">
+              <div className="bg-sky-100 border-[3px] border-slate-900 rounded-2xl px-5 py-2 text-center on-bright">
                 <div className="font-display font-extrabold text-2xl text-sky-600" data-testid="profile-stars-count">{data.reward?.total_stars || 0} ⭐</div>
-                <div className="text-[11px] font-bold uppercase tracking-widest text-slate-500">Streak Stars</div>
+                <div className="text-[11px] font-bold uppercase tracking-widest on-bright-soft">Streak Stars</div>
               </div>
             </div>
           </div>

@@ -19,8 +19,8 @@ export function MysteryModal({ event, onClose }) {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="text-6xl mb-3">{meta.icon}</div>
-            <div className="font-display font-bold text-2xl mb-1">{meta.title}</div>
-            <p className="text-slate-600 font-semibold mb-5">{event.message || meta.body}</p>
+            <div className="font-display font-bold text-2xl mb-1 on-bright">{meta.title}</div>
+            <p className="font-semibold mb-5 on-bright-soft">{event.message || meta.body}</p>
             <button data-testid="mystery-close-button" onClick={onClose} className="toy-btn rounded-xl bg-amber-400 px-6 py-2.5 font-display font-bold hover:bg-slate-900 hover:text-white">
               Wow!
             </button>
@@ -60,10 +60,10 @@ export function WinnerDialog({ winner, onPlayAgain, onHome, rematchLabel = "Play
           >
             <div className="text-7xl mb-3">🏆</div>
             <div className="font-display font-extrabold text-3xl mb-1">Golden Trophy!</div>
-            <p className="font-semibold text-slate-700 mb-1">
+            <p className="font-semibold mb-1 on-bright">
               <span className="text-xl">{winner.avatar}</span> <strong>{winner.name}</strong> wins the game!
             </p>
-            <p className="text-sm text-slate-500 mb-6">Finished in {winner.rolls} rolls</p>
+            <p className="text-sm mb-6 on-bright-soft">Finished in {winner.rolls} rolls</p>
             <div className="flex gap-3 justify-center">
               <button data-testid="play-again-button" onClick={onPlayAgain} className="toy-btn rounded-xl bg-emerald-400 px-6 py-3 font-display font-bold hover:bg-slate-900 hover:text-white">
                 {rematchLabel}

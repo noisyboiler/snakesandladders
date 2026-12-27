@@ -79,6 +79,17 @@
 ## Implemented (2026-12-27, Round 11 — dark theme)
 - Site-wide dark mode: html.dark CSS-variable palette (deep navy bg, warm cream ink, remapped slate/amber/sky/violet utilities, dark tactile shadows, brighter board SVG strokes/text, dimmed photos), moon/sun toggle in header (localStorage slw-dark, persists across reloads), works on home, world pages, Hall of Fame, game screen; GO banner text forced readable; theme-color meta follows mode
 
+## Implemented (2026-12-27, Round 12 — dark boards)
+- Per-world night palettes for all 7 boards (themePalette + DARK_THEME_OVERRIDES in gameLogic.js): dark surfaces/cells with brighter snake/ladder accents; BoardSvg + GameScreen render palette live (MutationObserver on html.dark) so toggling dark mid-game recolors instantly; light mode unchanged
+- Fixed faint mini-board numbers: hero MiniBoard now uses dark cells + bright cream numbers in dark mode, dark amber frame
+
+## Bug Fix (2026-12-27) — world pages in dark mode
+- BoardSvg now re-renders on dark toggle via shared useDarkTick hook (world page previews use night palettes instantly)
+- WorldPage stat cards + board preview frame use themePalette (night surface in dark); labels/header use contrast-safe colors
+- Board cell numbers/strokes use inline dark-aware colors (removed blanket CSS override that recolored player tokens)
+- Amber/emerald/rose buttons force dark ink in dark mode (hover restores); added on-bright/on-bright-soft helpers applied to MysteryModal, WinnerDialog, DailyChest, TrophyCase stat cards, theme picker card names
+- Verified: arctic + egypt + space + home + game screen in both dark and light, light mode fully unchanged
+
 ## Verified
 - curl: leaderboard (all/week/today), win post, auth/me 401 unauthenticated
 - WS test script: matchmaking, turn enforcement, updates broadcast to both, opponent_left

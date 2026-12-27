@@ -95,7 +95,7 @@ export function ThemePicker({ value, onChange }) {
             </div>
             <div className="p-3.5" style={{ background: t.surface }}>
               <div className="font-display font-bold text-base leading-tight">{t.name}</div>
-              <div className="text-xs font-semibold text-slate-600 mt-1">{t.badge}</div>
+              <div className="text-xs font-semibold mt-1" style={{ color: "#475569" }}>{t.badge}</div>
               <div className="flex gap-1.5 mt-2">
                 {[t.accent, t.secondary, t.cellB].map((c) => (
                   <span key={c} className="w-4 h-4 rounded-full border-2 border-slate-900" style={{ background: c }} />

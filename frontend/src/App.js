@@ -17,7 +17,7 @@ import { LogoMark } from "./components/LogoMark";
 import { TrophyCase } from "./components/TrophyCase";
 import { WorldPage } from "./components/WorldPage";
 import { HallOfFame } from "./components/HallOfFame";
-import { THEMES, TOKENS, BOT_NAMES, applyRoll, delay } from "./gameLogic";
+import { THEMES, TOKENS, BOT_NAMES, applyRoll, delay, themePalette, isDarkMode } from "./gameLogic";
 import { Link } from "react-router-dom";
 import { sfx, setMuted, isMuted } from "./sounds";
 import { useDarkMode } from "./useDarkMode";
@@ -158,18 +158,22 @@ function useAuth() {
 const HERO_LINES = ["SNAKES &", "LADDERS", "WORLD"];
 
 function MiniBoard() {
+  const dark = isDarkMode();
   const cells = [];
   for (let r = 0; r < 5; r++) {
     for (let c = 0; c < 6; c++) {
       cells.push({ n: r * 6 + c + 1, x: c, y: 4 - r, alt: (c + r) % 2 === 0 });
     }
   }
+  const cellA = dark ? "#4A3810" : "#FEF3C7";
+  const cellB = dark ? "#5C4718" : "#FDE68A";
+  const numFill = dark ? "#F4F1E8" : "#0F172A";
   return (
     <svg viewBox="0 0 60 50" className="w-full h-full" data-testid="hero-mini-board">
       {cells.map(({ n, x, y, alt }) => (
         <g key={n}>
-          <rect x={x * 10} y={y * 10} width="10" height="10" fill={alt ? "#FEF3C7" : "#FDE68A"} stroke="#0F172A" strokeOpacity="0.3" strokeWidth="0.4" />
-          <text x={x * 10 + 1.2} y={y * 10 + 3.6} fontSize="3" fill="#0F172A" opacity="0.7" fontFamily="JetBrains Mono, monospace" fontWeight="700">{n}</text>
+          <rect x={x * 10} y={y * 10} width="10" height="10" fill={alt ? cellA : cellB} stroke={numFill} strokeOpacity="0.3" strokeWidth="0.4" />
+          <text x={x * 10 + 1.2} y={y * 10 + 3.6} fontSize="3" fill={numFill} opacity="0.9" fontFamily="JetBrains Mono, monospace" fontWeight="700">{n}</text>
         </g>
       ))}
       {/* ladder */}
@@ -251,7 +255,7 @@ function Hero({ onPlay }) {
           className="relative hidden lg:block"
         >
           <div className="float-slow mx-auto w-fit relative">
-            <div className="game-box rounded-3xl bg-amber-50 p-4 w-[380px] rotate-2">
+            <div className="game-box rounded-3xl p-4 w-[380px] rotate-2" style={{ background: isDarkMode() ? "#241A04" : "#FFFBEB" }}>
               <div className="flex items-center justify-between px-1 pb-2">
                 <span className="font-display font-bold text-xs tracking-widest uppercase text-slate-500">Game Board</span>
                 <span className="font-mono-micro text-[10px] text-slate-400">No. 001 · WORLD</span>
@@ -397,7 +401,14 @@ function buildPlayers(mode, count, userName) {
 
 function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinRecorded }) {
   const { theme, mode } = config;
-  const t = THEMES[theme];
+  const [darkTick, setDarkTick] = useState(0);
+  useEffect(() => {
+    const obs = new MutationObserver(() => setDarkTick((n) => n + 1));
+    obs.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+    return () => obs.disconnect();
+  }, []);
+  const t = themePalette(theme);
+  void darkTick;
   const [players, setPlayers] = useState(() =>
     mode === "online" ? [] : buildPlayers(mode, config.count, user?.name)
   );

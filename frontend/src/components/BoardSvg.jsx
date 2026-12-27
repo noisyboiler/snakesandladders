@@ -1,5 +1,6 @@
 import { useMemo } from "react";
-import { MYSTERY, THEMES, themeRules } from "../gameLogic";
+import { MYSTERY, themeRules, themePalette, isDarkMode } from "../gameLogic";
+import { useDarkTick } from "../useDarkMode";
 
 const MYSTERY_ICONS = { lucky: "🎁", freeze: "🧊", swap: "🌀", shield: "🛡️", double: "🎲", teleport: "🌟" };
 
@@ -11,7 +12,8 @@ function cellPos(n) {
 }
 
 export function BoardSvg({ theme, players }) {
-  const t = THEMES[theme] || THEMES.egypt;
+  useDarkTick();
+  const t = themePalette(theme);
   const { snakes: SNAKES, ladders: LADDERS } = themeRules(theme);
 
   const cells = useMemo(() => {
@@ -33,8 +35,8 @@ export function BoardSvg({ theme, players }) {
     <svg viewBox="0 0 100 100" className="w-full h-full select-none" data-testid="game-board-svg">
       {cells.map(({ n, x, y, alt }) => (
         <g key={n}>
-          <rect x={x * 10} y={y * 10} width="10" height="10" fill={alt ? t.cellA : t.cellB} stroke="#0F172A" strokeOpacity="0.25" strokeWidth="0.3" />
-          <text x={x * 10 + 0.9} y={y * 10 + 3.2} fontSize="2.6" fill="#0F172A" opacity="0.75" fontFamily="JetBrains Mono, monospace" fontWeight="700">
+          <rect x={x * 10} y={y * 10} width="10" height="10" fill={alt ? t.cellA : t.cellB} stroke={isDarkMode() ? "rgba(244,241,232,0.35)" : "#0F172A"} strokeOpacity={isDarkMode() ? 1 : 0.25} strokeWidth="0.3" />
+          <text x={x * 10 + 0.9} y={y * 10 + 3.2} fontSize="2.6" fill={isDarkMode() ? "#F4F1E8" : "#0F172A"} opacity={isDarkMode() ? 0.95 : 0.75} fontFamily="JetBrains Mono, monospace" fontWeight="700">
             {n}
           </text>
           {n === 100 && (

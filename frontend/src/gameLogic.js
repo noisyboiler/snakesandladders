@@ -32,6 +32,29 @@ export function themeRules(theme) {
   return THEME_RULES[theme] || THEME_RULES.default;
 }
 
+const DARK_THEME_OVERRIDES = {
+  egypt: { surface: "#241A04", cellA: "#4A3810", cellB: "#5C4718", snake: "#D97706", ladder: "#FBBF24" },
+  japan: { surface: "#2A0E16", cellA: "#521A28", cellB: "#64202F", snake: "#FB7185", ladder: "#F43F5E" },
+  brazil: { surface: "#03231A", cellA: "#0B4030", cellB: "#10503C", snake: "#34D399", ladder: "#10B981" },
+  arctic: { surface: "#041E2E", cellA: "#0B3850", cellB: "#104764", snake: "#38BDF8", ladder: "#7DD3FC" },
+  space: { surface: "#0E0B2E", cellA: "#1E1A50", cellB: "#2A2464", snake: "#A5B4FC", ladder: "#818CF8" },
+  safari: { surface: "#2A1503", cellA: "#4E290B", cellB: "#5F3410", snake: "#FB923C", ladder: "#FDBA74" },
+  underwater: { surface: "#02201C", cellA: "#093F38", cellB: "#0E5047", snake: "#2DD4BF", ladder: "#5EEAD4" },
+};
+
+export function isDarkMode() {
+  if (typeof document === "undefined") return false;
+  return document.documentElement.classList.contains("dark");
+}
+
+export function themePalette(theme, dark = isDarkMode()) {
+  const base = THEMES[theme] || THEMES.egypt;
+  if (dark && DARK_THEME_OVERRIDES[base.key]) {
+    return { ...base, ...DARK_THEME_OVERRIDES[base.key] };
+  }
+  return base;
+}
+
 export const MYSTERY_META = {
   lucky: { icon: "🎁", title: "Lucky Wind!", body: "+3 steps forward!" },
   freeze: { icon: "🧊", title: "Freeze Breeze!", body: "Skip your next roll!" },

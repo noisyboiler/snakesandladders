@@ -20,3 +20,14 @@ export function useDarkMode() {
 
   return [dark, () => setDark((d) => !d)];
 }
+
+// Re-renders the component whenever html.dark toggles (palette-aware components)
+export function useDarkTick() {
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    const obs = new MutationObserver(() => setTick((n) => n + 1));
+    obs.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+    return () => obs.disconnect();
+  }, []);
+  return tick;
+}

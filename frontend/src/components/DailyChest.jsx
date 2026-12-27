@@ -59,10 +59,10 @@ export function DailyChest({ user, compact = false }) {
           {status.claimed_today ? "⭐" : "🎁"}
         </button>
         <div className="flex-1">
-          <div className="font-display font-extrabold text-lg">
+          <div className="font-display font-extrabold text-lg on-bright">
             {status.claimed_today ? "Treasure claimed today!" : "Daily Treasure Chest!"}
           </div>
-          <div className="text-sm font-semibold text-slate-600">
+          <div className="text-sm font-semibold on-bright-soft">
             {status.claimed_today ? "Come back tomorrow for more stars." : "Open it to win streak stars!"}
           </div>
           <div className="flex items-center gap-1 mt-2" data-testid="streak-stars-row">
@@ -70,7 +70,7 @@ export function DailyChest({ user, compact = false }) {
               <Star key={i} size={18} className={i < streakDays ? "fill-amber-400 text-amber-500" : "text-slate-300"} />
             ))}
           </div>
-          <div className="text-xs font-bold text-slate-500 mt-1">
+          <div className="text-xs font-bold mt-1 on-bright-soft">
             {status.streak} day streak · {status.total_stars} ⭐ total
           </div>
         </div>

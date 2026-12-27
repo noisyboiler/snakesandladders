@@ -127,14 +127,27 @@ body {
 .dark [data-testid="dice-result-badge"] { background-color: #232E47 !important; color: #FBBF24 !important; }
 
 /* keep the dark slate buttons readable in dark mode */
-.dark .bg-slate-900.text-white:hover { background-color: var(--app-ink) !important; color: var(--app-bg) !important; }
+.dark .bg-slate-900.text-white:hover { background-color: var(--app-ink) !important; color: #0F172A !important; }
 .dark .bg-slate-900:not(.text-white) { background-color: #232E47 !important; }
 
-/* Board SVG contrast in dark mode */
-.dark [data-testid="game-board-svg"] rect,
-.dark [data-testid="hero-mini-board"] rect { stroke: rgba(244, 241, 232, 0.35); }
-.dark [data-testid="game-board-svg"] text,
-.dark [data-testid="hero-mini-board"] text { fill: rgba(244, 241, 232, 0.85); }
+/* Visibility helpers for elements on light/bright containers in dark mode */
+.dark .on-bright { color: #0F172A !important; }
+.dark .on-bright-soft { color: #475569 !important; }
+/* elements sitting on light theme-surface backgrounds must keep dark ink in dark mode */
+.dark [data-testid^="theme-picker-"] .font-display { color: #0F172A !important; }
+.dark [data-testid^="stat-card-"] .font-display,
+.dark [data-testid^="stat-card-"] .tracking-widest { color: #0F172A !important; }
+.dark [data-testid="world-board-preview"] .font-display,
+.dark [data-testid="world-board-preview"] .font-mono-micro { color: #F4F1E8 !important; }
+
+/* keep amber primary buttons readable in dark mode */
+.dark .bg-amber-400 { color: #0F172A !important; }
+.dark .bg-amber-400:hover { color: #F4F1E8 !important; }
+.dark .bg-emerald-400:not(.text-white):not(.text-slate-900),
+.dark .bg-emerald-300:not(.text-white):not(.text-slate-900),
+.dark .bg-rose-400:not(.text-white):not(.text-slate-900) { color: #0F172A !important; }
+
+/* Board photos slightly dimmed in dark mode */
 .dark [data-testid="game-board-container"] img,
 .dark .theme-thumb { filter: brightness(0.92) saturate(0.95); }
 
