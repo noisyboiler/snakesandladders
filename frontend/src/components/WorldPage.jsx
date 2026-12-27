@@ -42,8 +42,8 @@ const WORLD_COPY = {
     tips: ["The coral ladder on square 77 rises all the way to 96 — one roll from glory!", "Octopus tentacles guard squares 85, 91 and 99: the reef's trickiest stretch.", "Star Portal mystery squares can teleport you anywhere in the ocean!"],
   },
   classic: {
-    intro: "Play snakes and ladders just like the original family board game! The Classic Family Board keeps it timeless — warm cream squares, bright green snakes and honest wooden ladders, exactly how generations have played around the kitchen table. No tricks, just the classic race to square 100 and the Golden Trophy.",
-    tips: ["The famous square-28 ladder climbs all the way to 84 — the classic shortcut!", "Green snakes guard squares 95 and 98 just like the original board.", "This board uses the classic snake and ladder layout families have loved for decades."],
+    intro: "Play snakes and ladders just like the original family board game! The Classic Family Board keeps it timeless — warm cream squares, bright green snakes and honest wooden ladders, exactly how generations have played around the kitchen table. No mystery squares, no tricks — just the pure traditional race to square 100 and the Golden Trophy.",
+    tips: ["The famous square-28 ladder climbs all the way to 84 — the classic shortcut!", "Watch for the big green snakes on 99, 95 and 92 guarding the top rows.", "This board uses the traditional layout with no mystery squares — pure snakes and ladders."],
   },
 };
 
@@ -101,7 +101,7 @@ export function WorldPage() {
   const rules = themeRules(key);
   const snakeCount = Object.keys(rules.snakes).length;
   const ladderCount = Object.keys(rules.ladders).length;
-  const mysteryCount = Object.keys(MYSTERY).length;
+  const mysteryCount = key === "classic" ? 0 : Object.keys(MYSTERY).length;
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "WebPage",
@@ -156,7 +156,7 @@ export function WorldPage() {
             <div className="border-[3px] border-slate-900 rounded-2xl bg-amber-50 p-5 shadow-[0_6px_0_0_rgba(15,23,42,0.9)]">
               <h2 className="font-display font-bold text-lg mb-2">How to play</h2>
               <p className="font-medium text-slate-700 text-sm sm:text-base">
-                Tap and hold the big dice to charge your roll, then release when the GO banner lights up. Race to square 100 — climb {theme.badge.toLowerCase()}, dodge the slides, and grab mystery surprises like {Object.values(MYSTERY_META).slice(0, 2).map((m) => m.title).join(" and ")} on the way to the Golden Trophy. Play against friendly bots, pass-and-play with family, or match with a player worldwide!
+                Tap and hold the big dice to charge your roll, then release when the GO banner lights up. Race to square 100 — climb {theme.badge.toLowerCase()} and dodge the slides{key === "classic" ? " — no mystery squares, just the pure traditional race" : `, and grab mystery surprises like ${Object.values(MYSTERY_META).slice(0, 2).map((m) => m.title).join(" and ")}`} on the way to the Golden Trophy. Play against friendly bots, pass-and-play with family, or match with a player worldwide!
               </p>
             </div>
           </motion.div>

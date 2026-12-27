@@ -85,8 +85,8 @@ THEME_RULES = {
         "ladders": {6: 25, 12: 35, 21: 42, 29: 74, 50: 66, 69: 89, 77: 96},
     },
     "classic": {
-        "snakes": {98: 78, 95: 56, 88: 24, 62: 18, 48: 26, 36: 6},
-        "ladders": {4: 14, 9: 31, 20: 38, 28: 84, 51: 67, 71: 91, 80: 100},
+        "snakes": {99: 80, 95: 75, 92: 88, 74: 53, 64: 60, 62: 19, 49: 11, 46: 25, 16: 6},
+        "ladders": {2: 38, 4: 14, 9: 31, 21: 42, 28: 84, 36: 44, 51: 67, 71: 91, 80: 100},
     },
 }
 MYSTERY = {15: "lucky", 25: "double", 44: "freeze", 60: "teleport", 65: "swap", 83: "shield", 56: "reset"}
@@ -133,7 +133,7 @@ def apply_roll(players: list[dict], idx: int, roll: int, theme: str = "default")
     landing = check_cell(landing)
     p["pos"] = landing
 
-    if landing in MYSTERY and landing != 100:
+    if theme != "classic" and landing in MYSTERY and landing != 100:
         kind = MYSTERY[landing]
         if kind == "lucky":
             events.append({"type": "lucky", "message": "Lucky Wind! +3 steps forward!"})

@@ -975,6 +975,9 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
   useEffect(() => {
     if (winner) return;
     setTurnOverlay(true);
+    // friendly chime when it becomes YOUR turn (not for bots/rivals/spectators)
+    const mine = mode === "online" ? turn === youIdx : mode === "spectate" ? false : !(players[turn]?.isBot);
+    if (mine) sfx.turnChime();
     const id = setTimeout(() => setTurnOverlay(false), 2000);
     return () => clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps

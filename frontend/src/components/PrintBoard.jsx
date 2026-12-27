@@ -82,7 +82,7 @@ export default function PrintBoard() {
               <rect x={x * 10} y={y * 10} width="10" height="10" fill={alt ? palette.cellA : palette.cellB} stroke="#0F172A" strokeOpacity="0.35" strokeWidth="0.3" />
               <text x={x * 10 + 0.9} y={y * 10 + 3.4} fontSize="3" fill="#0F172A" fontWeight="800" fontFamily="monospace">{n}</text>
               {n === 100 && <text x={x * 10 + 5} y={y * 10 + 8} fontSize="5.5" textAnchor="middle">🏆</text>}
-              {MYSTERY[n] && <text x={x * 10 + 5} y={y * 10 + 7.6} fontSize="4.6" textAnchor="middle">{MYSTERY_ICONS[MYSTERY[n]]}</text>}
+              {key !== "classic" && MYSTERY[n] && <text x={x * 10 + 5} y={y * 10 + 7.6} fontSize="4.6" textAnchor="middle">{MYSTERY_ICONS[MYSTERY[n]]}</text>}
             </g>
           ))}
 
@@ -158,17 +158,28 @@ export default function PrintBoard() {
               <li>Roll the exact number to land on 100 and win the Golden Trophy!</li>
             </ol>
           </div>
-          <div className="border-[3px] border-slate-900 rounded-2xl bg-amber-50 p-4" data-testid="print-legend-card">
-            <h2 className="font-display font-bold text-lg mb-2">Surprise squares</h2>
-            <ul className="text-sm font-semibold text-slate-700 space-y-1.5">
-              {Object.entries(MYSTERY).map(([cell, kind]) => (
-                <li key={cell} className="flex items-center gap-2">
-                  <span className="text-lg">{MYSTERY_ICONS[kind]}</span>
-                  <span><strong>Square {cell}:</strong> {MYSTERY_META[kind].title} {MYSTERY_META[kind].body}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
+          {key === "classic" ? (
+            <div className="border-[3px] border-slate-900 rounded-2xl bg-amber-50 p-4" data-testid="print-legend-card">
+              <h2 className="font-display font-bold text-lg mb-2">The traditional game</h2>
+              <ul className="text-sm font-semibold text-slate-700 space-y-1.5">
+                <li className="flex items-center gap-2"><span className="text-lg">🐍</span><span><strong>Green snakes</strong> slide you down — the biggest ones guard the top rows!</span></li>
+                <li className="flex items-center gap-2"><span className="text-lg">🪜</span><span><strong>Wooden ladders</strong> lift you up — square 28 reaches all the way to 84!</span></li>
+                <li className="flex items-center gap-2"><span className="text-lg">🎲</span><span><strong>No surprise squares</strong> on this board — it's the pure, original race to 100.</span></li>
+              </ul>
+            </div>
+          ) : (
+            <div className="border-[3px] border-slate-900 rounded-2xl bg-amber-50 p-4" data-testid="print-legend-card">
+              <h2 className="font-display font-bold text-lg mb-2">Surprise squares</h2>
+              <ul className="text-sm font-semibold text-slate-700 space-y-1.5">
+                {Object.entries(MYSTERY).map(([cell, kind]) => (
+                  <li key={cell} className="flex items-center gap-2">
+                    <span className="text-lg">{MYSTERY_ICONS[kind]}</span>
+                    <span><strong>Square {cell}:</strong> {MYSTERY_META[kind].title} {MYSTERY_META[kind].body}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
 
         <p className="text-center text-xs font-bold text-slate-400 mt-5 mb-2">

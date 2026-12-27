@@ -43,6 +43,12 @@ const DARK_THEME_OVERRIDES = {
   classic: { surface: "#3F2D12", cellA: "#5C451C", cellB: "#6B5224", snake: "#4ADE80", ladder: "#FBBF24" },
 };
 
+// Traditional layout for the Classic board — based on the original 19th-century game
+THEME_RULES.classic = {
+  snakes: { 99: 80, 95: 75, 92: 88, 74: 53, 64: 60, 62: 19, 49: 11, 46: 25, 16: 6 },
+  ladders: { 2: 38, 4: 14, 9: 31, 21: 42, 28: 84, 36: 44, 51: 67, 71: 91, 80: 100 },
+};
+
 export function isDarkMode() {
   if (typeof document === "undefined") return false;
   return document.documentElement.classList.contains("dark");
@@ -279,7 +285,7 @@ export function applyRoll(players, idx, roll, theme = "default") {
   landing = checkCell(landing);
   p.pos = landing;
 
-  if (MYSTERY[landing] && landing !== 100) {
+  if (theme !== "classic" && MYSTERY[landing] && landing !== 100) {
     const kind = MYSTERY[landing];
     if (kind === "lucky") {
       events.push({ type: "lucky", message: "Lucky Wind! +3 steps forward!" });

@@ -70,4 +70,5 @@ export const sfx = {
   freeze() { tone(1200, 0.4, "sine", 0.12, 0, 500); },
   win() { [523, 659, 784, 1047, 1319, 1568].forEach((f, i) => tone(f, 0.25, "triangle", 0.16, i * 0.11)); },
   go() { tone(440, 0.1, "square", 0.1); tone(660, 0.14, "square", 0.12, 0.12); },
+  turnChime() { tone(784, 0.16, "triangle", 0.16); tone(988, 0.22, "triangle", 0.16, 0.12); },
 };

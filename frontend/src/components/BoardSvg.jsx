@@ -42,7 +42,7 @@ export function BoardSvg({ theme, players, turn }) {
           {n === 100 && (
             <text x={x * 10 + 5} y={y * 10 + 7.6} fontSize="5" textAnchor="middle">🏆</text>
           )}
-          {MYSTERY[n] && (
+          {theme !== "classic" && MYSTERY[n] && (
             <text x={x * 10 + 5} y={y * 10 + 7.4} fontSize="4.4" textAnchor="middle">{MYSTERY_ICONS[MYSTERY[n]]}</text>
           )}
         </g>

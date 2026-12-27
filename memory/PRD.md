@@ -137,6 +137,11 @@
 - Randomise player name: GET /api/names/random?category=animals|film|book (adjective + themed noun + number); category chips (🦁 Animals, 🎬 Film, 📚 Book) + "Randomise!" button in the name editor
 - Trophy Case name input removed (top-of-page editor is now the single place)
 
+## Implemented (2026-12-27, Round 39 — turn chime + traditional Classic)
+- Turn Chime: a short two-note friendly chime (sfx.turnChime, respects the header mute toggle) plays when it becomes YOUR turn — robots' and rivals' turns stay silent; works in bot games, pass & play, and online matches
+- Traditional Classic: the Classic board now has its own snake/ladder layout (9 snakes, 9 ladders based on the original 19th-century board — square 2→38, 28→84, 80→100; snakes at 99, 95, 92, 74...) and ZERO mystery squares — Double Roll, Star Portal, Time Twister etc. never fire on Classic (gameLogic + backend apply_roll both skip MYSTERY for theme "classic"); board renderer + printable board hide mystery icons; world page shows "0 Mystery Squares", "no mystery squares — pure traditional race" copy and updated tips; printable Classic shows "The traditional game" legend instead of surprise squares
+- Verified: applyRoll on classic square 56 → no events; classic world page stat card reads 0 mystery squares; board + printable board render 0 mystery icons; print legend shows the traditional copy
+
 ## Implemented (2026-12-27, Round 38 — spacebar dice roll)
 - Spacebar rolls the dice with the same press-and-hold charge-up as the mouse/touch: hold SPACE to charge the Roll Force bar (key-repeat ignored, typing in inputs doesn't trigger), release to roll; hint text under the dice now shows "Hold the dice (or the spacebar), charge it, release!" with a SPACE key chip
 - Verified: held spacebar → power charged to ~39% → released → "Rolled 4!" and the game advanced
