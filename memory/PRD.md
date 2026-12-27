@@ -101,6 +101,10 @@
 - Pick the World: challenge now opens a 7-theme picker modal before sending; invite + match play on the chosen theme
 - Fixed G1 email HTML (added cellspacing/cellpadding/border attrs)
 
+## Implemented (2026-12-27, Round 15 — invite timer)
+- Challenges auto-cancel after 60 seconds: server tracks pending_invite (challenger) + incoming_invite (target), expire_invite task sends challenge_expired to both, resets busy, target modal closes; accept/decline clears pending state; disconnect of either side expires the invite instantly
+- Invite modal now shows a live 60s countdown bar (InviteCountdown component)
+
 ## Verified
 - curl: leaderboard (all/week/today), win post, auth/me 401 unauthenticated
 - WS test script: matchmaking, turn enforcement, updates broadcast to both, opponent_left

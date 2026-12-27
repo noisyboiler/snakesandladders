@@ -692,6 +692,30 @@ def public_room(room: dict) -> dict:
     }
 
 
+async def expire_invite(challenger_key: str, target_key: str):
+    await asyncio.sleep(60)
+    challenger = online_users.get(challenger_key)
+    if not challenger:
+        return
+    pending = challenger.get("pending_invite")
+    if not pending or pending.get("to") != target_key or challenger.get("room"):
+        return
+    challenger["pending_invite"] = None
+    challenger["busy"] = False
+    target = online_users.get(target_key)
+    if target and target.get("incoming_invite", {}).get("from") == challenger_key:
+        target["incoming_invite"] = None
+        try:
+            await target["ws"].send_json({"type": "challenge_expired", "from": challenger.get("name", "Explorer")})
+        except Exception:
+            pass
+    try:
+        await challenger["ws"].send_json({"type": "challenge_expired", "to": target.get("name", "Explorer") if target else "Explorer"})
+    except Exception:
+        pass
+    await push_online_list()
+
+
 def make_room(a: dict, b: dict) -> dict:
     room_id = uuid.uuid4().hex[:10]
     room = {
@@ -775,6 +799,9 @@ async def game_ws(ws: WebSocket):
                     continue
                 me.update({k: str(msg.get(k, me[k]))[:40] for k in ("name", "avatar", "country", "theme")})
                 me["busy"] = True
+                me["pending_invite"] = {"to": online_key(target), "expires": asyncio.get_event_loop().time() + 60}
+                target["incoming_invite"] = {"from": online_key(me)}
+                asyncio.create_task(expire_invite(online_key(me), online_key(target)))
                 await push_online_list()
                 await target["ws"].send_json({
                     "type": "challenge_invite",
@@ -785,6 +812,8 @@ async def game_ws(ws: WebSocket):
                 challenger = online_users.get(str(msg.get("from_key", "")))
                 if not challenger or challenger.get("room") or me.get("room"):
                     continue
+                challenger["pending_invite"] = None
+                me["incoming_invite"] = None
                 me.update({k: str(msg.get(k, me[k]))[:40] for k in ("name", "avatar", "country")})
                 room = make_room(challenger, me)
                 await push_online_list()
@@ -795,6 +824,8 @@ async def game_ws(ws: WebSocket):
                 challenger = online_users.get(str(msg.get("from_key", "")))
                 if challenger:
                     challenger["busy"] = False
+                    challenger["pending_invite"] = None
+                    me["incoming_invite"] = None
                     await challenger["ws"].send_json({"type": "challenge_declined", "by": me["name"]})
                     await push_online_list()
             elif mtype == "find_friend":
@@ -913,6 +944,26 @@ async def game_ws(ws: WebSocket):
             await broadcast(spec_room, {"type": "spectator_count", "count": len(spec_room["spectators"])})
         if my_online_key and online_users.get(my_online_key) is me:
             online_users.pop(my_online_key, None)
+        # clean up a pending invite if the challenger or target disconnected
+        pending = me.get("pending_invite")
+        if pending:
+            tgt = online_users.get(pending.get("to"))
+            if tgt and tgt.get("incoming_invite", {}).get("from") == my_online_key:
+                tgt["incoming_invite"] = None
+                try:
+                    await tgt["ws"].send_json({"type": "challenge_expired", "from": me.get("name", "Explorer")})
+                except Exception:
+                    pass
+        incoming = me.get("incoming_invite")
+        if incoming:
+            ch = online_users.get(incoming.get("from"))
+            if ch and not ch.get("room"):
+                ch["pending_invite"] = None
+                ch["busy"] = False
+                try:
+                    await ch["ws"].send_json({"type": "challenge_expired", "to": me.get("name", "Explorer")})
+                except Exception:
+                    pass
         if online_users:
             await push_online_list()
             await push_live_games()

@@ -44,6 +44,22 @@ function readDecorations() {
   }
 }
 
+function InviteCountdown() {
+  const [left, setLeft] = useState(60);
+  useEffect(() => {
+    const id = setInterval(() => setLeft((s) => Math.max(0, s - 1)), 1000);
+    return () => clearInterval(id);
+  }, []);
+  return (
+    <div className="mb-5" data-testid="invite-countdown">
+      <div className="text-xs font-bold uppercase tracking-widest on-bright-soft mb-1.5">Answer within {left}s</div>
+      <div className="h-3 rounded-full border-[3px] border-slate-900 bg-white overflow-hidden">
+        <div className="h-full bg-emerald-400 transition-all duration-1000" style={{ width: `${(left / 60) * 100}%` }} />
+      </div>
+    </div>
+  );
+}
+
 const DECO_META = {
   confetti: { icon: "🎊", label: "Confetti Pop" },
   stars: { icon: "✨", label: "Star Sparkles" },
@@ -950,6 +966,13 @@ function Home() {
     } else if (msg.type === "challenge_declined") {
       setChallenging(null);
       toast.info(`${msg.by} can't play right now.`);
+    } else if (msg.type === "challenge_expired") {
+      setChallenging(null);
+      setInvite((inv) => {
+        if (inv) toast.info("The game invite timed out.");
+        return null;
+      });
+      toast.info(msg.to ? `No answer from ${msg.to} — invite cancelled.` : "The game invite timed out.");
     } else if (msg.type === "challenge_error") {
       setChallenging(null);
       toast.error(msg.reason || "That explorer is busy!");
@@ -1309,9 +1332,10 @@ function Home() {
                 <div className="mystery-pop bg-white border-[3px] border-slate-900 rounded-3xl p-8 max-w-sm w-full text-center shadow-[0_8px_0_0_rgba(15,23,42,0.9)]">
                   <div className="text-6xl mb-3">⚔️</div>
                   <div className="font-display font-bold text-2xl mb-1 on-bright">Game Invite!</div>
-                  <p className="font-semibold mb-6 on-bright-soft">
+                  <p className="font-semibold mb-4 on-bright-soft">
                     {invite.avatar} <strong>{invite.name}</strong> {invite.country} wants to play snakes and ladders with you!
                   </p>
+                  <InviteCountdown />
                   <div className="flex gap-3 justify-center">
                     <button data-testid="invite-accept-button" onClick={() => answerInvite(true)} className="toy-btn rounded-xl bg-emerald-400 px-6 py-3 font-display font-bold hover:bg-slate-900 hover:text-white">
                       Let's Play!

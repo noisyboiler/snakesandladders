@@ -89,3 +89,6 @@ Decisions:
 - "Watch Live Games: Let online players watch a live match and cheer with emojis"
 - "Friend Codes: Give each player a short code so they can find a specific friend online"
 - "Pick the World: Let the challenger choose which world board the match is played on"
+
+## Round 15 (user request, verbatim)
+"Invite Timer: Cancel challenges automatically when nobody answers within 60 seconds"
