@@ -121,6 +121,12 @@ body {
     linear-gradient(-45deg, transparent 75%, var(--app-checker) 75%);
 }
 /* GO banner text must stay dark on amber in dark mode */
+@media print {
+  [data-testid="app-header"], .print\:hidden { display: none !important; }
+  [data-testid="print-board-page"] { background: #fff !important; }
+  [data-testid="print-board-svg"] { max-height: 165mm; }
+}
+
 .dark [data-testid="go-indicator-banner"],
 .dark [data-testid="go-indicator-banner"] * { color: #0F172A !important; }
 /* dice result badge stays light-on-slate */

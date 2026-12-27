@@ -21,6 +21,8 @@ import { LegalPage } from "./components/LegalPage";
 import { ContactPage } from "./components/ContactPage";
 import { FairPlayPage } from "./components/FairPlayPage";
 import { NameBar } from "./components/NameBar";
+import PrintBoard from "./components/PrintBoard";
+import PrintIndex from "./components/PrintIndex";
 import { THEMES, TOKENS, BOT_NAMES, applyRoll, delay, themePalette, isDarkMode } from "./gameLogic";
 import { Link } from "react-router-dom";
 import { sfx, setMuted, isMuted } from "./sounds";
@@ -636,7 +638,18 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
     return basePlayers;
   };
 
-  const processEvents = async (events) => {
+  const animateRungTravel = async (idx, from, to) => {
+    const steps = Math.max(3, Math.min(12, Math.round(Math.abs(to - from) / 3)));
+    for (let s = 1; s <= steps; s++) {
+      setPlayers((ps) => ps.map((p, i) => (i === idx ? { ...p, pos: from, rungF: s / steps, rungTo: to } : p)));
+      if (s % 2 === 1) sfx.step();
+      await delay(110);
+    }
+    setPlayers((ps) => ps.map((p, i) => (i === idx ? { ...p, pos: to, rungF: undefined, rungTo: undefined } : p)));
+  };
+
+  const processEvents = async (events, extra) => {
+    let cursor = extra?.path?.length ? extra.path[extra.path.length - 1] : null;
     for (const ev of events) {
       if (ev.type === "snake") sfx.snake();
       else if (ev.type === "ladder") sfx.ladder();
@@ -645,7 +658,22 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
       else if (["lucky", "swap", "shield", "shield_block", "double", "teleport"].includes(ev.type)) { sfx.mystery(); setMystery(ev); }
       else if (ev.type === "win") sfx.win();
       pushLog(ev.message);
-      await delay(ev.type === "snake" || ev.type === "ladder" ? 650 : 500);
+      if ((ev.type === "snake" || ev.type === "ladder") && extra && ev.from === cursor) {
+        await delay(420);
+        await animateRungTravel(extra.roller, ev.from, ev.to);
+        cursor = ev.to;
+        await delay(180);
+      } else if (ev.type === "teleport" && extra && cursor !== null) {
+        await delay(420);
+        setPlayers((ps) => ps.map((p, i) => (i === extra.roller ? { ...p, pos: ev.to } : p)));
+        cursor = ev.to;
+        await delay(250);
+      } else if (ev.type === "lucky" && extra && cursor !== null) {
+        cursor = Math.min(100, cursor + 3);
+        setPlayers((ps) => ps.map((p, i) => (i === extra.roller ? { ...p, pos: cursor } : p)));
+      } else {
+        await delay(ev.type === "snake" || ev.type === "ladder" ? 650 : 500);
+      }
     }
   };
 
@@ -661,7 +689,7 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
       ...p, color: TOKENS[i].color,
       name: youIdx !== null && i === youIdx ? `${p.name.replace(" (You)", "")} (You)` : p.name.replace(" (You)", ""),
     })));
-    await processEvents(msg.events);
+    await processEvents(msg.events, { roller: msg.roller, path: msg.path || [] });
     setTurn(msg.room.turn);
     if (msg.room.over && msg.room.winner !== null && msg.room.winner !== undefined) {
       const w = msg.room.players[msg.room.winner];
@@ -715,7 +743,7 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
       (async () => {
         await animatePath(draft, turn, result.path);
         setPlayers(draft.map((p) => ({ ...p })));
-        await processEvents(result.events);
+        await processEvents(result.events, { roller: turn, path: result.path });
         if (result.winner) {
           setWinner({ ...draft[turn] });
           maybeRecordWin(draft[turn]);
@@ -1553,6 +1581,7 @@ function Home() {
                   <Link to="/data-protection" className="text-slate-400 hover:text-amber-300" data-testid="footer-data-protection-link">Data Protection</Link>
                   <Link to="/fair-play" className="text-slate-400 hover:text-amber-300" data-testid="footer-fair-play-link">Fair Play</Link>
                   <Link to="/contact" className="text-slate-400 hover:text-amber-300" data-testid="footer-contact-link">Contact</Link>
+                  <Link to="/print" className="text-slate-400 hover:text-amber-300" data-testid="footer-print-link">Printable Boards</Link>
                 </div>
               </div>
             </div>
@@ -1610,6 +1639,8 @@ function AppRouter() {
       <Route path="/" element={<Home />} />
       <Route path="/world/:key" element={<WorldPage />} />
       <Route path="/hall-of-fame" element={<HallOfFame />} />
+      <Route path="/print" element={<PrintIndex />} />
+      <Route path="/print/:key" element={<PrintBoard />} />
       <Route path="/privacy" element={<LegalPage kind="privacy" />} />
       <Route path="/data-protection" element={<LegalPage kind="data-protection" />} />
       <Route path="/contact" element={<ContactPage />} />

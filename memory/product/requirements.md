@@ -141,3 +141,7 @@ Context: Round 22 added a pencil next to the name in the header; the user is ask
 
 ## Round 25 (user decision)
 Avatar uploads: user chose "Drawings or cartoon pictures, not real faces". Uploads should guide kids to drawings/cartoons and not real faces.
+
+## Round 26 (user request, verbatim)
+- "Printable Boards: Let families print a themed board to play together away from screens"
+- "Climb Animation: Make pieces climb ladders rung by rung and slide down snakes"

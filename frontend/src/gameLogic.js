@@ -317,7 +317,22 @@ export function applyRoll(players, idx, roll, theme = "default") {
       } else break;
     }
   }
-  return { events, path, next, winner };
+
+  const idxPath = rollPath(path.length ? path[path.length - 1] : p.pos, 0);
+  const trace = [];
+  for (const ev of events) {
+    if (ev.type === "snake" || ev.type === "ladder") {
+      trace.push({ kind: ev.type, from: ev.from, to: ev.to });
+      idxPath.push(ev.to);
+    } else if (ev.type === "teleport") {
+      trace.push({ kind: "teleport", to: ev.to });
+      idxPath.push(ev.to);
+    } else if (ev.type === "lucky") {
+      const dest = idxPath[idxPath.length - 1];
+      trace.push({ kind: "walk", to: dest });
+    }
+  }
+  return { events, path, next, winner, idxPath, trace };
 }
 
 export const delay = (ms) => new Promise((r) => setTimeout(r, ms));

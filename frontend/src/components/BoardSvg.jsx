@@ -140,7 +140,12 @@ export function BoardSvg({ theme, players }) {
 
       {players.map((p, i) => {
         if (p.pos <= 0) return null;
-        const { cx, cy } = center(p.pos);
+        let { cx, cy } = center(p.pos);
+        if (p.rungF != null && p.rungTo != null) {
+          const b = center(p.rungTo);
+          cx = cx + (b.cx - cx) * p.rungF;
+          cy = cy + (b.cy - cy) * p.rungF;
+        }
         const offX = (i % 3) * 2.6 - 2.6;
         const offY = Math.floor((i % 9) / 3) * 2.6 - 2.6 + (i >= 9 ? 1.3 : 0);
         return (

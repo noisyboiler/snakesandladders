@@ -137,6 +137,11 @@
 - Randomise player name: GET /api/names/random?category=animals|film|book (adjective + themed noun + number); category chips (🦁 Animals, 🎬 Film, 📚 Book) + "Randomise!" button in the name editor
 - Trophy Case name input removed (top-of-page editor is now the single place)
 
+## Implemented (2026-12-27, Round 26 — printable boards + climb/slide animation)
+- Printable Boards: new /print index (all 7 worlds with photos) and /print/:key pages — full themed board SVG (light palette, open-rail ladders, wavy snakes, mystery icons), "How to play" rules card, surprise-square legend, footer branding, big "Print this board" button (window.print); @media print CSS hides header/buttons so the paper version is just board + rules; footer "Printable Boards" link added
+- Climb/slide animation: pieces now travel rung-by-rung up ladders and slide smoothly down snakes instead of teleporting — BoardSvg interpolates token position along the snake/ladder line (rungF/rungTo on the rolling player), driven by processEvents for both local applyRoll results and online WS updates (server events already carry from/to); teleport still hops instantly; applyRoll now also returns idxPath/trace for future use
+- Verified: /print index + Egypt print page screenshots, print-media emulation shows clean board-only layout; live robot game ladder events observed in Adventure Log ("Climbing a magic ladder") with climb animation frames captured; ladder message flow confirmed for local mode; online path uses the same animateRungTravel with server event from/to
+
 ## Implemented (2026-12-27, Round 25 — kid-safe avatar guidance + see-through ladder fix)
 - Avatar upload guidance updated to the user's Round 25 choice: kids should upload "a drawing or cartoon picture you love — not a photo of your face" (Trophy Case helper text + upload tooltip + preview caption now say "Your uploaded drawing"); upload UI itself unchanged (Emergent Object Storage)
 - Ladder rendering fixed (user-reported bug on /world/egypt): ladders were rendering as solid filled brown bars. Now classic see-through ladders in the shared BoardSvg — two thin separate wooden rails with open board space between them and clear horizontal rungs at even spacing, thin dark halo under wood for contrast; dark-mode ladder colour lifted to #FBBF24 so rungs pop on night boards; light stays wood-brown #92400E
