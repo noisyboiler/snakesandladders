@@ -137,6 +137,12 @@
 - Randomise player name: GET /api/names/random?category=animals|film|book (adjective + themed noun + number); category chips (🦁 Animals, 🎬 Film, 📚 Book) + "Randomise!" button in the name editor
 - Trophy Case name input removed (top-of-page editor is now the single place)
 
+## Bug fix (2026-12-27 — "Explorers Online Now" invisible + signed-out teaser)
+- Reported: the signed-in online players list didn't appear at all on preview/live; signed-out visitors saw nothing and didn't know the feature existed
+- Reproduced signed-out (no panel) and signed-in via real browser session (panel WAS present above Setup at y=871 vs setup y=1095 — the likely user-facing cause was the panel being conditional and positioned below a tall hero, easy to miss)
+- Fix: the panel now renders for signed-OUT visitors too — same heading + pulsing dot, a friendly "Sign in to see who's online right now and challenge them — or pick a few explorers for a group match!" prompt and a "Sign in to play together" button (goes through the grown-up gate, then Google sign-in); no player names shown to signed-out visitors. Signed-in rendering unchanged (list at top under hero)
+- Verified in browser: signed-out panel + prompt + zero player cards, button opens the grown-up gate; signed-in panel present above setup with friend code row; test account cleaned up
+
 ## Implemented (2026-12-27, Round 29 — active-player glow, clearer turns, Robot Champion badge)
 - Active player's board token now glows and bulges: bigger token with a pulsing golden halo ring (SVG animate) + amber fill glow; the player chip under the board gets an amber glow + scale bulge animation and a "▶ ROLLING" tag; existing GO banner already names the current player
 - Robot Champion badge: first time a signed-in kid wins vs Hard robots → POST /api/rewards/robot-champion (two-phase: ensure doc via $setOnInsert, then conditional set robot_champion only when not already true → awards exactly once, records theme+timestamp); golden celebration toast on award; trophy case shows an "EARNED!" golden card (or locked card explaining how to earn it) above World Badges

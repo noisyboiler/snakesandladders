@@ -1430,6 +1430,23 @@ function Home() {
       ) : (
         <>
           <Hero onPlay={scrollToPlay} onQuickStart={quickStart} />
+          {!user && checked && (
+            <section className="max-w-5xl mx-auto px-4 sm:px-6 pb-10" data-testid="online-players-section">
+              <div className="border-[3px] border-slate-900 rounded-3xl bg-white p-6 shadow-[0_8px_0_0_rgba(15,23,42,0.9)] text-center">
+                <div className="flex items-center justify-center gap-3 mb-3">
+                  <span className="relative flex h-3.5 w-3.5">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                    <span className="relative inline-flex rounded-full h-3.5 w-3.5 bg-emerald-500"></span>
+                  </span>
+                  <h3 className="font-display font-bold text-xl">Explorers Online Now</h3>
+                </div>
+                <p className="font-semibold text-slate-600 text-sm mb-4" data-testid="online-signin-prompt">Sign in to see who's online right now and challenge them to a game — or pick a few explorers for a group match!</p>
+                <button data-testid="online-signin-button" onClick={onGoogle} className="toy-btn rounded-xl bg-emerald-400 px-6 py-3 font-display font-bold hover:bg-slate-900 hover:text-white">
+                  Sign in to play together
+                </button>
+              </div>
+            </section>
+          )}
           {user && (
             <section className="max-w-5xl mx-auto px-4 sm:px-6 pb-10" data-testid="online-players-section">
               <div className="border-[3px] border-slate-900 rounded-3xl bg-white p-6 shadow-[0_8px_0_0_rgba(15,23,42,0.9)]">
