@@ -123,6 +123,10 @@
 ## Implemented (2026-12-27, Round 19 — tagline)
 - Replaced "The World Board Game" with "Uniting The World" everywhere: header tagline, home footer, legal page footer, world page footer
 
+## Implemented (2026-12-27, Round 20 — uniting the world)
+- Flag Passport: passports collection, GET /api/passport; stamps added server-side whenever two players match (find / challenge_accept / find_new_friend) — each player gets the other's country; Trophy Case shows stamp grid (15 flags, collected vs locked, home flag auto-stamped, "World Uniter" banner at 15/15)
+- New Friend Match: "🌍 New Friend Match" button in World Match mode → WS find_new_friend; matches waiting new-friend seekers from different countries first, else sends a direct invite to an idle online player from another country (never same country or 🌍); matched/invite toasts celebrate the new friend's flag
+
 ## Verified
 - curl: leaderboard (all/week/today), win post, auth/me 401 unauthenticated
 - WS test script: matchmaking, turn enforcement, updates broadcast to both, opponent_left

@@ -110,3 +110,8 @@ Context: kids' site with names shown publicly on the leaderboard, online list, l
 ## Round 19 (user request, verbatim)
 "replace "the world board game" with "uniting the world""
 Context: the header tagline under "SNAKES & LADDERS" currently reads "THE WORLD BOARD GAME"; replace that wording wherever it appears on the site.
+
+## Round 20 (user request, verbatim)
+- "Flag Passport: Give kids a passport that collects a stamp for every new country they play"
+- "New Friend Match: Let kids choose to be matched with a player from a new country"
+Context: the site's mission is "uniting the world" (user confirmed friendship across countries is the heart of the game). Countries come from the flag each player picks.

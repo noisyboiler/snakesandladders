@@ -427,7 +427,7 @@ function Setup({ user, onGoogle, onStart, onOnline, onlineState, onCancelSearch,
         )}
 
         {onlineState === "searching" ? (
-          <div className="flex items-center gap-4" data-testid="online-searching">
+          <div className="flex items-center gap-4 flex-wrap" data-testid="online-searching">
             <div className="toy-card rounded-2xl bg-sky-100 px-6 py-4 flex items-center gap-3">
               <div className="spin-slow"><Globe size={22} /></div>
               <span className="font-display font-bold">Searching the world for a rival explorer...</span>
@@ -437,13 +437,24 @@ function Setup({ user, onGoogle, onStart, onOnline, onlineState, onCancelSearch,
             </button>
           </div>
         ) : (
-          <button
-            data-testid="start-game-button"
-            onClick={() => (mode === "online" ? onOnline(theme, user) : onStart(theme, mode, count))}
-            className="toy-btn rounded-2xl bg-emerald-400 px-8 py-4 font-display font-bold text-xl hover:bg-slate-900 hover:text-white flex items-center gap-2"
-          >
-            <Sparkles size={22} /> {mode === "online" ? "Find a World Rival" : "Start Game!"}
-          </button>
+          <div className="flex flex-wrap gap-3">
+            <button
+              data-testid="start-game-button"
+              onClick={() => (mode === "online" ? onOnline(theme, user, false) : onStart(theme, mode, count))}
+              className="toy-btn rounded-2xl bg-emerald-400 px-8 py-4 font-display font-bold text-xl hover:bg-slate-900 hover:text-white flex items-center gap-2"
+            >
+              <Sparkles size={22} /> {mode === "online" ? "Find a World Rival" : "Start Game!"}
+            </button>
+            {mode === "online" && (
+              <button
+                data-testid="new-friend-match-button"
+                onClick={() => onOnline(theme, user, true)}
+                className="toy-btn rounded-2xl bg-violet-400 px-8 py-4 font-display font-bold text-xl hover:bg-slate-900 hover:text-white flex items-center gap-2"
+              >
+                🌍 New Friend Match
+              </button>
+            )}
+          </div>
         )}
       </motion.div>
     </section>
@@ -954,7 +965,8 @@ function Home() {
       setChallenging(null);
       gameRef.current = { theme: msg.room.theme, mode: "online", ws, room: msg.room, you: msg.you };
       setGame(gameRef.current);
-      toast.success(`Matched with ${msg.room.players[1 - msg.you].name}!`);
+      const opp = msg.room.players[1 - msg.you];
+      toast.success(msg.new_friend ? `New friend from ${opp.country}! Matched with ${opp.name}!` : `Matched with ${opp.name}!`);
       window.scrollTo({ top: 0, behavior: "instant" });
     } else if (msg.type === "challenge_invite") {
       sfx.mystery();
@@ -973,7 +985,9 @@ function Home() {
       setChallenging(null);
       toast.error(msg.reason || "That explorer is busy!");
     } else if (msg.type === "challenge_sent") {
-      toast.success(`Invite sent to ${msg.to}!`);
+      toast.success(msg.new_friend ? `New Friend invite sent to ${msg.to}!` : `Invite sent to ${msg.to}!`);
+    } else if (msg.type === "searching_new_friend") {
+      toast.info("Searching for a player from a new country...");
     }
   }, []);
 
@@ -1165,13 +1179,13 @@ function Home() {
     setOnlineState("idle");
   };
 
-  const startOnline = (theme, userObj) => {
+  const startOnline = (theme, userObj, newFriend = false) => {
     sfx.go();
     const ws = connectWs();
     const sendFind = () => {
       setOnlineState("searching");
       ws.send(JSON.stringify({
-        type: "find",
+        type: newFriend ? "find_new_friend" : "find",
         name: (userObj?.name || "Explorer").slice(0, 30),
         avatar: badge.avatar,
         country: badge.country,

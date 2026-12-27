@@ -3,6 +3,7 @@ import { motion } from "framer-motion";
 import { THEMES, COUNTRIES, AVATARS } from "../gameLogic";
 import { DailyChest } from "./DailyChest";
 import { ParentalControls } from "./ParentalControls";
+import { FlagPassport } from "./FlagPassport";
 import { sfx } from "../sounds";
 import { toast } from "sonner";
 import { ArrowLeft, Trophy } from "lucide-react";
@@ -141,6 +142,8 @@ export function TrophyCase({ onBack }) {
           </div>
         )}
       </div>
+
+      <FlagPassport homeCountry={country} />
 
       <div className="mb-8"><ParentalControls /></div>
 

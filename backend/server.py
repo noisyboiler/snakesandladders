@@ -706,6 +706,44 @@ async def push_online_list():
             pass
 
 
+# ---------------- Flag Passport ----------------
+@api.get("/passport")
+async def get_passport(request: Request):
+    user = await current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Not signed in")
+    doc = await db.passports.find_one({"user_id": user["user_id"]}, {"_id": 0})
+    return {
+        "stamps": doc.get("stamps", []) if doc else [],
+        "home_country": user.get("country", "🌍"),
+    }
+
+
+async def add_passport_stamp(user_id: Optional[str], country: str, date: datetime) -> None:
+    if not user_id or not country or country == "🌍":
+        return
+    await db.passports.update_one(
+        {"user_id": user_id},
+        {
+            "$addToSet": {"stamps": {"country": country, "first_played": date.isoformat()[:10]}},
+            "$setOnInsert": {"user_id": user_id},
+        },
+        upsert=True,
+    )
+
+
+def online_has_different_country(my_country: str, exclude_ws=None) -> bool:
+    for u in online_users.values():
+        if exclude_ws is not None and u["ws"] is exclude_ws:
+            continue
+        if u.get("busy") or u.get("room") or u.get("pending_invite"):
+            continue
+        c = u.get("country", "🌍")
+        if c and c != "🌍" and c != my_country:
+            return True
+    return False
+
+
 async def current_user_ws(ws: WebSocket) -> Optional[dict]:
     token = ws.cookies.get("session_token")
     if not token:
@@ -850,10 +888,59 @@ async def game_ws(ws: WebSocket):
                     await push_live_games()
                     await room["sockets"][0].send_json({"type": "matched", "you": 0, "room": public_room(room)})
                     await ws.send_json({"type": "matched", "you": 1, "room": public_room(room)})
+                    now = datetime.now(timezone.utc)
+                    asyncio.create_task(add_passport_stamp(partner.get("user_id"), me["country"], now))
+                    asyncio.create_task(add_passport_stamp(me.get("user_id"), partner["country"], now))
                 else:
                     me["room"] = None
                     waiting.append(me)
                     await ws.send_json({"type": "searching"})
+            elif mtype == "find_new_friend":
+                me.update({k: str(msg.get(k, me[k]))[:40] for k in ("name", "avatar", "country", "theme")})
+                my_country = me["country"]
+                partner = next((
+                    w for w in waiting
+                    if w.get("nf") and w["ws"].client_state.name == "CONNECTED"
+                    and w.get("country", "🌍") not in ("🌍", my_country)
+                ), None)
+                if not partner:
+                    partner = next((
+                        u for u in online_users.values()
+                        if u["ws"] is not ws and not u.get("busy") and not u.get("room") and not u.get("pending_invite")
+                        and u.get("country", "🌍") not in ("🌍", my_country)
+                    ), None)
+                    if partner:
+                        me["busy"] = True
+                        me["pending_invite"] = {"to": online_key(partner), "expires": asyncio.get_event_loop().time() + 60}
+                        partner["incoming_invite"] = {"from": online_key(me)}
+                        asyncio.create_task(expire_invite(online_key(me), online_key(partner)))
+                        await push_online_list()
+                        await partner["ws"].send_json({
+                            "type": "challenge_invite",
+                            "from": {"key": online_key(me), "name": me["name"], "avatar": me["avatar"], "country": me["country"], "theme": me["theme"], "new_friend": True},
+                        })
+                        await ws.send_json({"type": "challenge_sent", "to": partner["name"], "new_friend": True})
+                        continue
+                if partner and partner in waiting:
+                    waiting.remove(partner)
+                    partner["nf"] = False
+                    room = make_room(partner, me)
+                    await push_online_list()
+                    await push_live_games()
+                    await room["sockets"][0].send_json({"type": "matched", "you": 0, "room": public_room(room), "new_friend": True})
+                    await ws.send_json({"type": "matched", "you": 1, "room": public_room(room), "new_friend": True})
+                    now = datetime.now(timezone.utc)
+                    asyncio.create_task(add_passport_stamp(partner.get("user_id"), me["country"], now))
+                    asyncio.create_task(add_passport_stamp(me.get("user_id"), partner["country"], now))
+                else:
+                    me["room"] = None
+                    me["nf"] = True
+                    waiting.append(me)
+                    await ws.send_json({"type": "searching_new_friend"})
+            elif mtype == "cancel_new_friend":
+                if me in waiting:
+                    waiting.remove(me)
+                me["nf"] = False
             elif mtype == "challenge":
                 target = online_users.get(str(msg.get("target", "")))
                 if not target or target["ws"] is ws or target.get("busy") or target.get("room"):
@@ -882,6 +969,9 @@ async def game_ws(ws: WebSocket):
                 await push_live_games()
                 await challenger["ws"].send_json({"type": "matched", "you": 0, "room": public_room(room), "via": "challenge"})
                 await ws.send_json({"type": "matched", "you": 1, "room": public_room(room), "via": "challenge"})
+                now = datetime.now(timezone.utc)
+                asyncio.create_task(add_passport_stamp(challenger.get("user_id"), me["country"], now))
+                asyncio.create_task(add_passport_stamp(me.get("user_id"), challenger["country"], now))
             elif mtype == "challenge_decline":
                 challenger = online_users.get(str(msg.get("from_key", "")))
                 if challenger:
@@ -931,6 +1021,7 @@ async def game_ws(ws: WebSocket):
             elif mtype == "cancel":
                 if me in waiting:
                     waiting.remove(me)
+                me["nf"] = False
             elif mtype == "roll":
                 my_room = me.get("room")
                 if not my_room or my_room not in rooms:
