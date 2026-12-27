@@ -374,6 +374,29 @@ async def post_win(rec: WinRecord, request: Request):
     return {"ok": True}
 
 
+class RobotChampionClaim(BaseModel):
+    theme: str = "egypt"
+
+
+@api.post("/rewards/robot-champion")
+async def claim_robot_champion(body: RobotChampionClaim, request: Request):
+    user = await current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Sign in to collect badges")
+    now = datetime.now(timezone.utc)
+    await db.reward_stats.update_one(
+        {"user_id": user["user_id"]},
+        {"$setOnInsert": {"user_id": user["user_id"]}},
+        upsert=True,
+    )
+    res = await db.reward_stats.update_one(
+        {"user_id": user["user_id"], "robot_champion": {"$ne": True}},
+        {"$set": {"robot_champion": True, "robot_champion_theme": body.theme, "robot_champion_at": now}},
+    )
+    awarded = res.modified_count > 0
+    return {"ok": True, "awarded": awarded}
+
+
 @api.get("/leaderboard")
 async def get_leaderboard(period: str = Query("all", pattern="^(all|week|today)$")):
     if period == "all":
@@ -482,7 +505,9 @@ async def get_my_profile(request: Request):
             "total_stars": reward.get("total_stars", 0),
             "unlocked_avatars": reward.get("unlocked_avatars", []),
             "unlocked_decorations": reward.get("unlocked_decorations", []),
-        } if reward else {"streak": 0, "total_stars": 0, "unlocked_avatars": [], "unlocked_decorations": []},
+            "robot_champion": bool(reward.get("robot_champion")),
+            "robot_champion_theme": reward.get("robot_champion_theme"),
+        } if reward else {"streak": 0, "total_stars": 0, "unlocked_avatars": [], "unlocked_decorations": [], "robot_champion": False},
     }
 
 

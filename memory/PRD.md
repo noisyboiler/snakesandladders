@@ -137,6 +137,11 @@
 - Randomise player name: GET /api/names/random?category=animals|film|book (adjective + themed noun + number); category chips (🦁 Animals, 🎬 Film, 📚 Book) + "Randomise!" button in the name editor
 - Trophy Case name input removed (top-of-page editor is now the single place)
 
+## Implemented (2026-12-27, Round 29 — active-player glow, clearer turns, Robot Champion badge)
+- Active player's board token now glows and bulges: bigger token with a pulsing golden halo ring (SVG animate) + amber fill glow; the player chip under the board gets an amber glow + scale bulge animation and a "▶ ROLLING" tag; existing GO banner already names the current player
+- Robot Champion badge: first time a signed-in kid wins vs Hard robots → POST /api/rewards/robot-champion (two-phase: ensure doc via $setOnInsert, then conditional set robot_champion only when not already true → awards exactly once, records theme+timestamp); golden celebration toast on award; trophy case shows an "EARNED!" golden card (or locked card explaining how to earn it) above World Badges
+- Verified: award endpoint first call awarded:true, second awarded:false (fixed an initial always-true upsert bug); trophy case card shows earned state with theme; live robot game confirmed exactly one active-glow chip with ROLLING tag, glow moves with the turn (idx 0 → 1 after roll); token halo verified in code + chip-level screenshots; test account cleaned up
+
 ## Implemented (2026-12-27, Round 28 — group challenges + busy players at bottom)
 - Explorers Online list moved above the game setup (top of page under the hero)
 - Multi-select: every ready explorer gets a checkbox; picking 1–4 shows a "Challenge them all!" bar → theme picker → ONE group invite to all selected; busy explorers are greyed out, marked "🎮 in a game — not selectable", have no checkbox/Play button, and sort to the bottom

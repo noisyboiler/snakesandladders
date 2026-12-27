@@ -819,6 +819,22 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
     if (mode === "online") return; // server records online wins
     if (mode === "bots" && w.isBot) return;
     winSent.current = true;
+    if (mode === "bots" && config.difficulty === "hard" && user) {
+      fetch(`${API}/rewards/robot-champion`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ theme }),
+      })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (d?.awarded) {
+            sfx.win();
+            toast.success("🏆🤖 Robot Champion! You beat the Hard robots for the first time!", { duration: 6000 });
+          }
+        })
+        .catch(() => {});
+    }
     fetch(`${API}/leaderboard/win`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -905,11 +921,12 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
       <div className="grid lg:grid-cols-[1fr_360px] gap-8 items-start">
         <div className="relative border-[3px] border-slate-900 rounded-3xl p-3 sm:p-5 shadow-[0_8px_0_0_rgba(15,23,42,0.9)]" style={{ background: t.surface }} data-testid="game-board-container">
           <BoardDecorations decorations={decorations} />
-          <BoardSvg theme={theme} players={players} />
+          <BoardSvg theme={theme} players={players} turn={winner ? undefined : turn} />
           <div className="flex flex-wrap gap-2 mt-4">
             {players.map((p, i) => (
-              <div key={i} className={`flex items-center gap-2 rounded-xl border-[3px] px-3 py-1.5 text-sm font-bold ${i === turn ? "border-slate-900 bg-white" : "border-slate-900/20 bg-white/60"}`} data-testid={`player-chip-${i}`}>
+              <div key={i} className={`flex items-center gap-2 rounded-xl border-[3px] px-3 py-1.5 text-sm font-bold ${i === turn && !winner ? "active-glow bg-amber-100" : "border-slate-900/20 bg-white/60"}`} data-testid={`player-chip-${i}`}>
                 <span>{p.avatar}</span> {p.name} <span>{p.country}</span>
+                {i === turn && !winner && <span className="text-[10px] font-extrabold uppercase tracking-widest bg-slate-900 text-amber-300 rounded-md px-1.5 py-0.5" data-testid={`rolling-tag-${i}`}>▶ Rolling</span>}
                 {crownKey && p.name.replace(" (You)", "").trim().toLowerCase() === crownKey && <span title="World Cup leader" data-testid={`crown-chip-${i}`}>👑</span>}
                 <span className="font-mono-micro text-xs text-slate-500">cell {p.pos}</span>
                 {p.shield && <span title="Snake Shield">🛡️</span>}

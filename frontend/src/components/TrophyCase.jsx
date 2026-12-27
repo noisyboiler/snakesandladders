@@ -141,6 +141,19 @@ export function TrophyCase({ onBack }) {
 
       <div className="mb-8"><DailyChest user={data.user} /></div>
 
+      <div className={`border-[3px] border-slate-900 rounded-3xl p-5 sm:p-6 shadow-[0_8px_0_0_rgba(15,23,42,0.9)] my-8 flex items-center gap-4 ${data.reward?.robot_champion ? "bg-gradient-to-r from-amber-300 to-yellow-200" : "bg-white opacity-70"}`} data-testid="robot-champion-badge">
+        <div className={`text-5xl ${data.reward?.robot_champion ? "float-slow" : "grayscale"}`}>🤖🏆</div>
+        <div className="flex-1">
+          <div className="font-display font-extrabold text-lg">Robot Champion Badge</div>
+          <div className="text-sm font-semibold on-bright-soft">
+            {data.reward?.robot_champion
+              ? `Earned! You beat the 🦁 Hard robots${data.reward.robot_champion_theme ? ` in ${data.reward.robot_champion_theme}` : ""} — the robots salute you!`
+              : "Locked — beat the 🦁 Hard robots once to earn this badge!"}
+          </div>
+        </div>
+        {data.reward?.robot_champion && <span className="bg-slate-900 text-amber-300 font-display font-bold text-xs uppercase tracking-widest rounded-lg px-3 py-1.5" data-testid="robot-champion-earned-tag">Earned!</span>}
+      </div>
+
       <div className="border-[3px] border-slate-900 rounded-3xl bg-white p-6 sm:p-8 shadow-[0_8px_0_0_rgba(15,23,42,0.9)] my-8" data-testid="world-badges-grid">
         <h3 className="font-display font-bold text-xl mb-1">World Badges</h3>
         <p className="text-sm font-semibold text-slate-500 mb-4">Win a game on each world to collect all seven badges!</p>

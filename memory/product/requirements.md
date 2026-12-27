@@ -153,3 +153,8 @@ Avatar uploads: user chose "Drawings or cartoon pictures, not real faces". Uploa
 ## Round 28 (user request, verbatim)
 "list online players at top of page and allow multiple select and challenge for a game. flag players that are already in a game so they are not selectable. put them at the bottom of the list."
 Context: an "Explorers Online Now" panel and one-to-one challenge invites already exist (Rounds 13–15: invite accept/decline, 60-second expiry, pick the world, friend codes). This round moves the list to the top of the page and lets a player select several online players at once and challenge them to one game together.
+
+## Round 29 (user request, verbatim)
+- "make your players icon glow and bulge"
+- "make it much clearer whose turn it is"
+- "Robot Champion Badge: Award a special badge the first time a kid beats the Hard robots"

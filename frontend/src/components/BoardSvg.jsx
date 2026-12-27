@@ -11,7 +11,7 @@ function cellPos(n) {
   return { x: col, y: 9 - row };
 }
 
-export function BoardSvg({ theme, players }) {
+export function BoardSvg({ theme, players, turn }) {
   useDarkTick();
   const t = themePalette(theme);
   const { snakes: SNAKES, ladders: LADDERS } = themeRules(theme);
@@ -148,11 +148,22 @@ export function BoardSvg({ theme, players }) {
         }
         const offX = (i % 3) * 2.6 - 2.6;
         const offY = Math.floor((i % 9) / 3) * 2.6 - 2.6 + (i >= 9 ? 1.3 : 0);
+        const isTurn = turn === i;
+        const r = isTurn ? 2.2 : 1.7;
         return (
           <g key={`p${i}`} data-testid={`board-token-${i}`}>
-            <circle cx={cx + offX} cy={cy + offY} r="1.7" fill={p.color} stroke="#0F172A" strokeWidth="0.45" />
-            <text x={cx + offX} y={cy + offY + 1.1} fontSize="2.2" textAnchor="middle">{p.avatar}</text>
-            {p.shield && <circle cx={cx + offX} cy={cy + offY} r="2.3" fill="none" stroke="#38BDF8" strokeWidth="0.55" strokeDasharray="1.1 0.8" />}
+            {isTurn && (
+              <>
+                <circle cx={cx + offX} cy={cy + offY} r={r + 0.9} fill="none" stroke="#FBBF24" strokeWidth="0.55" opacity="0.9">
+                  <animate attributeName="r" values={`${r + 0.6};${r + 1.4};${r + 0.6}`} dur="1.2s" repeatCount="indefinite" />
+                  <animate attributeName="opacity" values="0.9;0.25;0.9" dur="1.2s" repeatCount="indefinite" />
+                </circle>
+                <circle cx={cx + offX} cy={cy + offY} r={r + 0.4} fill="#FBBF24" opacity="0.35" />
+              </>
+            )}
+            <circle cx={cx + offX} cy={cy + offY} r={r} fill={p.color} stroke={isTurn ? "#B45309" : "#0F172A"} strokeWidth={isTurn ? 0.6 : 0.45} />
+            <text x={cx + offX} y={cy + offY + 1.1} fontSize={isTurn ? 2.7 : 2.2} textAnchor="middle">{p.avatar}</text>
+            {p.shield && <circle cx={cx + offX} cy={cy + offY} r={r + 0.6} fill="none" stroke="#38BDF8" strokeWidth="0.55" strokeDasharray="1.1 0.8" />}
           </g>
         );
       })}
