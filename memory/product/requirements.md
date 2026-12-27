@@ -84,3 +84,8 @@ add different sign in options other than google"
 Decisions:
 - Extra sign-in: Email magic link, no password (keep Google login too). Send emails with Resend (Emergent-managed).
 - Challenge flow: "Tap a player, they get an invite to accept or decline"
+
+## Round 14 (user request, verbatim)
+- "Watch Live Games: Let online players watch a live match and cheer with emojis"
+- "Friend Codes: Give each player a short code so they can find a specific friend online"
+- "Pick the World: Let the challenger choose which world board the match is played on"

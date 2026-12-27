@@ -275,7 +275,7 @@ async def magic_request(body: MagicRequest, request: Request):
     })
     link = f"{app_base_url()}/auth/magic?token={token}"
     html = (
-        f'<table role="presentation" width="100%"><tr><td style="padding:24px;font-family:Arial,sans-serif">'
+        f'<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0"><tr><td style="padding:24px;font-family:Arial,sans-serif">'
         f'<h2 style="margin:0 0 12px">Your magic sign-in link</h2>'
         f'<p>Hello explorer! Tap the button below to sign in to {escape(EMAIL_FROM_NAME)}. '
         f'This link works once and expires in 15 minutes.</p>'
@@ -654,10 +654,32 @@ async def current_user_ws(ws: WebSocket) -> Optional[dict]:
     return await db.users.find_one({"user_id": session["user_id"]}, {"_id": 0})
 
 
+CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
+
+
+def friend_code_of(user_id: str) -> str:
+    import hashlib
+    digest = hashlib.sha256(user_id.encode()).digest()
+    return "".join(CODE_CHARS[digest[i] % len(CODE_CHARS)] for i in range(6))
+
+
+@api.get("/friends/my-code")
+async def my_friend_code(request: Request):
+    user = await current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Not signed in")
+    return {"code": friend_code_of(user["user_id"])}
+
+
 async def broadcast(room: dict, msg: dict):
     for s in list(room["sockets"]):
         try:
             await s.send_json(msg)
+        except Exception:
+            pass
+    for spec in list(room.get("spectators", [])):
+        try:
+            await spec["ws"].send_json(msg)
         except Exception:
             pass
 
@@ -676,6 +698,7 @@ def make_room(a: dict, b: dict) -> dict:
         "id": room_id,
         "theme": a.get("theme", "egypt"),
         "sockets": [a["ws"], b["ws"]],
+        "spectators": [],
         "players": [
             {"name": a["name"], "avatar": a["avatar"], "country": a["country"], "pos": 0, "shield": False, "frozen": False, "rolls": 0},
             {"name": b["name"], "avatar": b["avatar"], "country": b["country"], "pos": 0, "shield": False, "frozen": False, "rolls": 0},
@@ -685,7 +708,27 @@ def make_room(a: dict, b: dict) -> dict:
     rooms[room_id] = room
     a["room"] = room_id
     b["room"] = room_id
+    a["busy"] = True
+    b["busy"] = True
     return room
+
+
+async def push_live_games():
+    games = []
+    for r in rooms.values():
+        if r["over"]:
+            continue
+        games.append({
+            "room_id": r["id"],
+            "theme": r["theme"],
+            "players": [{"name": p["name"], "avatar": p["avatar"], "country": p["country"], "pos": p["pos"]} for p in r["players"]],
+            "spectators": len(r.get("spectators", [])),
+        })
+    for u in list(online_users.values()):
+        try:
+            await u["ws"].send_json({"type": "live_games", "games": games})
+        except Exception:
+            pass
 
 
 @app.websocket("/api/ws")
@@ -710,15 +753,15 @@ async def game_ws(ws: WebSocket):
                     my_online_key = online_key(me)
                     online_users[my_online_key] = me
                     await push_online_list()
+                    await push_live_games()
             elif mtype == "find":
                 me.update({k: str(msg.get(k, me[k]))[:40] for k in ("name", "avatar", "country", "theme")})
                 partner = next((w for w in waiting if w["ws"] is not ws and w["ws"].client_state.name == "CONNECTED"), None)
                 if partner:
                     waiting.remove(partner)
                     room = make_room(partner, me)
-                    for p in (partner, me):
-                        p["busy"] = True
                     await push_online_list()
+                    await push_live_games()
                     await room["sockets"][0].send_json({"type": "matched", "you": 0, "room": public_room(room)})
                     await ws.send_json({"type": "matched", "you": 1, "room": public_room(room)})
                 else:
@@ -744,9 +787,8 @@ async def game_ws(ws: WebSocket):
                     continue
                 me.update({k: str(msg.get(k, me[k]))[:40] for k in ("name", "avatar", "country")})
                 room = make_room(challenger, me)
-                challenger["busy"] = True
-                me["busy"] = True
                 await push_online_list()
+                await push_live_games()
                 await challenger["ws"].send_json({"type": "matched", "you": 0, "room": public_room(room), "via": "challenge"})
                 await ws.send_json({"type": "matched", "you": 1, "room": public_room(room), "via": "challenge"})
             elif mtype == "challenge_decline":
@@ -755,6 +797,44 @@ async def game_ws(ws: WebSocket):
                     challenger["busy"] = False
                     await challenger["ws"].send_json({"type": "challenge_declined", "by": me["name"]})
                     await push_online_list()
+            elif mtype == "find_friend":
+                code = str(msg.get("code", "")).strip().upper()[:6]
+                target = None
+                if code:
+                    for key, cand in online_users.items():
+                        uid = cand.get("user_id")
+                        if uid and friend_code_of(uid) == code:
+                            target = cand
+                            break
+                if target and target["ws"] is not ws and not target.get("busy"):
+                    await ws.send_json({"type": "friend_found", "key": online_key(target), "name": target["name"], "avatar": target["avatar"], "country": target["country"]})
+                else:
+                    await ws.send_json({"type": "friend_not_found"})
+            elif mtype == "spectate":
+                room = rooms.get(str(msg.get("room_id", "")))
+                if not room or room["over"]:
+                    await ws.send_json({"type": "spectate_error", "reason": "That game has ended!"})
+                    continue
+                if ws in room["sockets"]:
+                    continue
+                me["spectating"] = room["id"]
+                room.setdefault("spectators", []).append(me)
+                await ws.send_json({"type": "spectating", "room": public_room(room), "spectator_count": len(room["spectators"])})
+                await broadcast(room, {"type": "spectator_count", "count": len(room["spectators"])})
+                await push_live_games()
+            elif mtype == "stop_spectate":
+                room = rooms.get(me.get("spectating") or "")
+                if room and me in room.get("spectators", []):
+                    room["spectators"].remove(me)
+                    me["spectating"] = None
+                    await broadcast(room, {"type": "spectator_count", "count": len(room["spectators"])})
+                    await push_live_games()
+            elif mtype == "cheer":
+                room = rooms.get(me.get("spectating") or "")
+                if room:
+                    emoji = str(msg.get("emoji", ""))[:8]
+                    if emoji:
+                        await broadcast(room, {"type": "cheer", "emoji": emoji, "from": me.get("name", "Explorer")})
             elif mtype == "cancel":
                 if me in waiting:
                     waiting.remove(me)
@@ -780,6 +860,8 @@ async def game_ws(ws: WebSocket):
                     "type": "update", "roll": roll, "roller": idx, "path": result["path"],
                     "events": result["events"], "room": public_room(room),
                 })
+                if room["over"]:
+                    await push_live_games()
             elif mtype == "reaction":
                 my_room = me.get("room")
                 if my_room and my_room in rooms:
@@ -825,10 +907,15 @@ async def game_ws(ws: WebSocket):
             if not room["over"]:
                 room["over"] = True
                 await broadcast(room, {"type": "opponent_left", "room": public_room(room)})
+        spec_room = rooms.get(me.get("spectating") or "")
+        if spec_room and me in spec_room.get("spectators", []):
+            spec_room["spectators"].remove(me)
+            await broadcast(spec_room, {"type": "spectator_count", "count": len(spec_room["spectators"])})
         if my_online_key and online_users.get(my_online_key) is me:
             online_users.pop(my_online_key, None)
         if online_users:
             await push_online_list()
+            await push_live_games()
 
 
 app.include_router(api)

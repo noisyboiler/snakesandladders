@@ -480,6 +480,7 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
   const [opponentLeft, setOpponentLeft] = useState(false);
   const [reactions, setReactions] = useState([]);
   const [rematchState, setRematchState] = useState("idle"); // idle | waiting
+  const [spectatorCount, setSpectatorCount] = useState(0);
   const wsRef = useRef(null);
   const logRef = useRef(null);
   const winSent = useRef(false);
@@ -500,22 +501,29 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
 
   // online setup
   useEffect(() => {
-    if (mode !== "online" || !config.room) return;
+    if ((mode !== "online" && mode !== "spectate") || !config.room) return;
     const room = config.room;
-    setYouIdx(config.you);
-    setPlayers(room.players.map((p, i) => ({
-      ...p,
-      color: TOKENS[i].color,
-      isBot: false,
-      name: i === config.you ? `${p.name} (You)` : p.name,
-      country: p.country || "🌍",
-    })));
+    if (mode === "online") {
+      setYouIdx(config.you);
+      setPlayers(room.players.map((p, i) => ({
+        ...p,
+        color: TOKENS[i].color,
+        isBot: false,
+        name: i === config.you ? `${p.name} (You)` : p.name,
+        country: p.country || "🌍",
+      })));
+      pushLog(`Matched with ${room.players[1 - config.you].name} ${room.players[1 - config.you].country || ""}! You are ${TOKENS[config.you].avatar} ${TOKENS[config.you].name}.`);
+    } else {
+      setYouIdx(null);
+      setPlayers(room.players.map((p, i) => ({ ...p, color: TOKENS[i].color, isBot: false, country: p.country || "🌍" })));
+      pushLog(`👀 Watching ${room.players[0].name} vs ${room.players[1].name} live! Cheer with emojis below.`);
+    }
     setTurn(room.turn);
-    pushLog(`Matched with ${room.players[1 - config.you].name} ${room.players[1 - config.you].country || ""}! You are ${TOKENS[config.you].avatar} ${TOKENS[config.you].name}.`);
   }, [mode, config, pushLog]);
 
   useEffect(() => {
-    if (mode !== "online" || !config.ws) return;
+    if (mode !== "online" && mode !== "spectate") return;
+    if (!config.ws) return;
     const ws = config.ws;
     wsRef.current = ws;
     const handler = (e) => {
@@ -524,8 +532,13 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
         handleRemoteUpdate(msg);
       } else if (msg.type === "opponent_left") {
         setOpponentLeft(true);
-        pushLog("Your rival left the expedition.");
+        pushLog(mode === "spectate" ? "The game ended — a player left." : "Your rival left the expedition.");
         toast.info("Opponent left the game");
+      } else if (msg.type === "spectator_count") {
+        setSpectatorCount(msg.count);
+      } else if (msg.type === "cheer") {
+        pushReaction(msg.emoji, false);
+        pushLog(`${msg.from || "A fan"} cheers ${msg.emoji}`);
       } else if (msg.type === "reaction") {
         pushReaction(msg.emoji, false);
       } else if (msg.type === "chat") {
@@ -595,6 +608,13 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
       setWinner({ ...w, avatar: TOKENS[msg.room.winner].avatar });
     }
     setRolling(false);
+  };
+
+  const sendCheer = (emoji) => {
+    if (!wsRef.current) return;
+    sfx.click();
+    pushReaction(emoji, true);
+    wsRef.current.send(JSON.stringify({ type: "cheer", emoji }));
   };
 
   const sendReaction = (emoji) => {
@@ -685,8 +705,9 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
   }, [turn, winner, rolling, players, mode]);
 
   const current = players[turn];
-  const isMyTurn = mode === "online" ? turn === youIdx && !opponentLeft : current && !current.isBot;
-  const canRoll = !rolling && !winner && isMyTurn;
+  const isSpectator = mode === "spectate";
+  const isMyTurn = isSpectator ? false : (mode === "online" ? turn === youIdx && !opponentLeft : current && !current.isBot);
+  const canRoll = !rolling && !winner && isMyTurn && !isSpectator;
 
   return (
     <section className="max-w-7xl mx-auto px-4 sm:px-6 py-10" data-testid="game-screen">
@@ -713,9 +734,21 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
               {canRoll ? "GO! SHAKE THE DICE!" : `${current.name}'s turn...`}
             </div>
             <div className="text-sm font-semibold text-slate-700">
-              {canRoll ? "Tap & hold the big dice, then release!" : current.isBot ? "Your bot buddy is thinking..." : "Waiting for your rival to roll..."}
+              {canRoll ? "Tap & hold the big dice, then release!" : isSpectator ? "You're watching live!" : current.isBot ? "Your bot buddy is thinking..." : "Waiting for your rival to roll..."}
             </div>
           </div>
+          {mode === "online" && spectatorCount > 0 && (
+            <div className="ml-auto bg-white border-[3px] border-slate-900 rounded-xl px-3 py-1.5 font-display font-bold text-sm on-bright" data-testid="spectator-count">
+              👀 {spectatorCount} watching
+            </div>
+          )}
+        </div>
+      )}
+
+      {isSpectator && (
+        <div className="mb-6 rounded-2xl border-[3px] border-slate-900 bg-rose-100 px-5 py-4" data-testid="spectator-banner">
+          <div className="font-display font-extrabold text-lg on-bright">👀 Watching Live</div>
+          <div className="text-sm font-semibold on-bright-soft">Cheer the players with emojis — they'll feel the love!</div>
         </div>
       )}
 
@@ -738,6 +771,13 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
 
         <div className="flex flex-col gap-6">
           <div className="border-[3px] border-slate-900 rounded-3xl bg-white p-6 shadow-[0_8px_0_0_rgba(15,23,42,0.9)] flex flex-col items-center">
+            {isSpectator ? (
+              <div className="flex flex-col items-center gap-3 py-4" data-testid="spectator-panel">
+                <div className="text-5xl float-slow">📺</div>
+                <div className="font-display font-bold text-lg">Live Broadcast</div>
+                <p className="text-sm font-semibold text-slate-500 text-center">Sit back and enjoy — the players roll the dice here.</p>
+              </div>
+            ) : (
             <DiceShaker
               canRoll={canRoll}
               label="Shake the dice"
@@ -745,12 +785,38 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
               externalFace={diceFace}
               tumbling={tumbling}
             />
+            )}
             {lastRoll && (
               <div className="result-bounce mt-4 bg-slate-900 text-amber-300 font-display font-extrabold text-xl rounded-2xl px-6 py-2" data-testid="dice-result-badge">
                 Rolled {lastRoll}!
               </div>
             )}
           </div>
+
+          {isSpectator && !opponentLeft && (
+            <div className="border-[3px] border-slate-900 rounded-3xl bg-white p-5 shadow-[0_8px_0_0_rgba(15,23,42,0.9)] relative" data-testid="cheer-panel">
+              <div className="font-display font-bold mb-2">Cheer them on!</div>
+              <div className="flex gap-2 flex-wrap">
+                {REACTION_EMOJIS.map((e) => (
+                  <button
+                    key={e}
+                    data-testid={`cheer-${e}`}
+                    onClick={() => sendCheer(e)}
+                    className="toy-btn w-11 h-11 rounded-xl text-xl bg-rose-100 hover:bg-rose-300"
+                  >
+                    {e}
+                  </button>
+                ))}
+              </div>
+              <div className="pointer-events-none absolute -top-2 right-3 flex flex-col items-end gap-1" data-testid="reaction-bubbles">
+                {reactions.map((r) => (
+                  <div key={r.id} className="result-bounce text-3xl bg-white border-[3px] border-slate-900 rounded-full w-12 h-12 flex items-center justify-center shadow-[0_4px_0_0_rgba(15,23,42,0.9)]">
+                    {r.emoji}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           {mode === "online" && !opponentLeft && (
             <div className="border-[3px] border-slate-900 rounded-3xl bg-white p-5 shadow-[0_8px_0_0_rgba(15,23,42,0.9)] relative" data-testid="reaction-panel">
@@ -810,8 +876,8 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
       <MysteryModal event={mystery} onClose={() => setMystery(null)} />
       <WinnerDialog
         winner={winner}
-        rematchLabel={mode === "online" ? (rematchState === "waiting" ? "Waiting for rival..." : "Rematch!") : "Play Again"}
-        onPlayAgain={() => { if (mode === "online") { requestRematch(); } else { winSent.current = false; setPlayers(buildPlayers(mode, config.count, user?.name)); setTurn(0); setWinner(null); setLastRoll(null); setDiceFace(1); setLog(["New game begins!"]); } }}
+        rematchLabel={mode === "online" ? (rematchState === "waiting" ? "Waiting for rival..." : "Rematch!") : mode === "spectate" ? "Back to Home" : "Play Again"}
+        onPlayAgain={() => { if (mode === "online") { requestRematch(); } else if (mode === "spectate") { onExit(); } else { winSent.current = false; setPlayers(buildPlayers(mode, config.count, user?.name)); setTurn(0); setWinner(null); setLastRoll(null); setDiceFace(1); setLog(["New game begins!"]); } }}
         onHome={onExit}
       />
     </section>
@@ -833,16 +899,44 @@ function Home() {
   const [onlineUsers, setOnlineUsers] = useState([]);
   const [invite, setInvite] = useState(null); // {key,name,avatar,country,theme}
   const [challenging, setChallenging] = useState(null);
+  const [liveGames, setLiveGames] = useState([]);
+  const [friendCode, setFriendCode] = useState("");
+  const [friendQuery, setFriendQuery] = useState("");
+  const [foundFriend, setFoundFriend] = useState(null);
+  const [challengeTarget, setChallengeTarget] = useState(null); // {key,name,avatar,country} | opens theme picker modal
   const wsRef = useRef(null);
   const gameRef = useRef(null);
   const badgeRef = useRef(badge);
   badgeRef.current = badge;
   const navigate = useNavigate();
 
+  useEffect(() => {
+    if (!user) return;
+    fetch(`${API}/friends/my-code`, { credentials: "include" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (d) setFriendCode(d.code); })
+      .catch(() => {});
+  }, [user]);
+
   const handleWsMessage = useCallback((e, ws) => {
     const msg = JSON.parse(e.data);
     if (msg.type === "online_list") {
       setOnlineUsers(msg.users || []);
+    } else if (msg.type === "live_games") {
+      setLiveGames(msg.games || []);
+    } else if (msg.type === "friend_found") {
+      setFoundFriend(msg);
+      sfx.mystery();
+    } else if (msg.type === "friend_not_found") {
+      setFoundFriend(null);
+      toast.error("No online explorer with that code right now.");
+    } else if (msg.type === "spectating") {
+      gameRef.current = { theme: msg.room.theme, mode: "spectate", ws, room: msg.room };
+      setGame(gameRef.current);
+      toast.success("You're watching live! Cheer them on!");
+      window.scrollTo({ top: 0, behavior: "instant" });
+    } else if (msg.type === "spectate_error") {
+      toast.error(msg.reason || "Can't watch that game.");
     } else if (msg.type === "matched") {
       setOnlineState("idle");
       setChallenging(null);
@@ -888,12 +982,35 @@ function Home() {
     if (user) connectWs();
   }, [user, connectWs]);
 
-  const sendChallenge = (target) => {
+  const openChallengePicker = (target) => {
+    sfx.click();
+    setChallengeTarget(target);
+  };
+
+  const sendChallenge = (theme) => {
     const ws = connectWs();
+    const target = challengeTarget;
+    setChallengeTarget(null);
+    if (!target) return;
     if (!ws || ws.readyState !== WebSocket.OPEN) { toast.error("Still connecting... try again!"); return; }
     sfx.go();
     setChallenging(target.key);
-    ws.send(JSON.stringify({ type: "challenge", target: target.key, theme: "egypt" }));
+    ws.send(JSON.stringify({ type: "challenge", target: target.key, theme }));
+  };
+
+  const startSpectate = (roomId) => {
+    const ws = connectWs();
+    if (!ws || ws.readyState !== WebSocket.OPEN) { toast.error("Still connecting... try again!"); return; }
+    sfx.go();
+    ws.send(JSON.stringify({ type: "spectate", room_id: roomId }));
+  };
+
+  const findFriend = () => {
+    const ws = connectWs();
+    if (!ws || ws.readyState !== WebSocket.OPEN) { toast.error("Still connecting... try again!"); return; }
+    if (!friendQuery.trim()) return;
+    sfx.click();
+    ws.send(JSON.stringify({ type: "find_friend", code: friendQuery.trim() }));
   };
 
   const answerInvite = (accept) => {
@@ -999,7 +1116,17 @@ function Home() {
   };
 
   const exitGame = () => {
-    if (wsRef.current) { try { wsRef.current.close(); } catch (e) {} wsRef.current = null; }
+    if (wsRef.current) {
+      try {
+        if (gameRef.current?.mode === "spectate") {
+          wsRef.current.send(JSON.stringify({ type: "stop_spectate" }));
+        } else {
+          wsRef.current.close();
+        }
+      } catch (e) {}
+      if (gameRef.current?.mode !== "spectate") wsRef.current = null;
+    }
+    gameRef.current = null;
     setGame(null);
     setLbKey((k) => k + 1);
   };
@@ -1039,6 +1166,36 @@ function Home() {
                   <h3 className="font-display font-bold text-xl">Explorers Online Now</h3>
                   <span className="text-sm font-bold text-slate-500" data-testid="online-count">{onlineUsers.length} online</span>
                 </div>
+                {friendCode && (
+                  <div className="mb-4 flex flex-col sm:flex-row sm:items-center gap-3" data-testid="friend-code-section">
+                    <div className="flex items-center gap-2 bg-amber-100 border-[3px] border-slate-900 rounded-xl px-4 py-2">
+                      <span className="text-xs font-bold uppercase tracking-widest on-bright-soft">Your friend code</span>
+                      <span className="font-mono-micro font-bold text-lg on-bright" data-testid="my-friend-code">{friendCode}</span>
+                      <button data-testid="copy-friend-code" onClick={() => { navigator.clipboard?.writeText(friendCode); toast.success("Code copied!"); }} className="text-xs font-bold underline on-bright-soft hover:opacity-70">copy</button>
+                    </div>
+                    <div className="flex gap-2 flex-1">
+                      <input
+                        data-testid="friend-code-input"
+                        value={friendQuery}
+                        onChange={(e) => { setFriendQuery(e.target.value.toUpperCase().slice(0, 6)); setFoundFriend(null); }}
+                        placeholder="Friend's code (e.g. A1B2C3)"
+                        className="flex-1 min-w-0 border-[3px] border-slate-900 rounded-xl px-4 py-2 font-mono-micro font-bold text-sm bg-white text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-4 focus:ring-emerald-300"
+                      />
+                      <button data-testid="find-friend-button" onClick={findFriend} className="toy-btn rounded-xl bg-sky-300 px-4 py-2 font-display font-bold text-sm hover:bg-slate-900 hover:text-white shrink-0">
+                        Find
+                      </button>
+                    </div>
+                    {foundFriend && (
+                      <div className="flex items-center gap-2 bg-emerald-100 border-[3px] border-slate-900 rounded-xl px-3 py-2" data-testid="friend-found-card">
+                        <span className="text-xl">{foundFriend.avatar}</span>
+                        <span className="font-display font-bold on-bright">{foundFriend.name} {foundFriend.country}</span>
+                        <button data-testid="challenge-friend-button" onClick={() => openChallengePicker(foundFriend)} className="toy-btn rounded-lg bg-emerald-400 px-3 py-1.5 font-display font-bold text-xs hover:bg-slate-900 hover:text-white">
+                          ⚔️ Play!
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
                 {onlineUsers.length <= 1 ? (
                   <p className="font-semibold text-slate-500 text-sm">You're the only explorer here right now — invite a friend or start a World Match!</p>
                 ) : (
@@ -1055,7 +1212,7 @@ function Home() {
                           {!isMe && !u.busy && (
                             <button
                               data-testid={`challenge-button-${i}`}
-                              onClick={() => sendChallenge(u)}
+                              onClick={() => openChallengePicker(u)}
                               disabled={challenging === u.key}
                               className="toy-btn rounded-xl bg-emerald-400 px-3.5 py-2 font-display font-bold text-sm hover:bg-slate-900 hover:text-white shrink-0"
                             >
@@ -1070,11 +1227,78 @@ function Home() {
               </div>
             </section>
           )}
+          {user && liveGames.length > 0 && (
+            <section className="max-w-5xl mx-auto px-4 sm:px-6 pb-14" data-testid="live-games-section">
+              <div className="border-[3px] border-slate-900 rounded-3xl bg-white p-6 shadow-[0_8px_0_0_rgba(15,23,42,0.9)]">
+                <div className="flex items-center gap-3 mb-4">
+                  <span className="relative flex h-3.5 w-3.5">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
+                    <span className="relative inline-flex rounded-full h-3.5 w-3.5 bg-rose-500"></span>
+                  </span>
+                  <h3 className="font-display font-bold text-xl">Live Games Now</h3>
+                </div>
+                <div className="grid sm:grid-cols-2 gap-3">
+                  {liveGames.map((g, i) => {
+                    const gt = THEMES[g.theme] || THEMES.egypt;
+                    return (
+                      <div key={g.room_id} className="border-[3px] border-slate-900 rounded-2xl px-4 py-3 flex items-center gap-3" style={{ background: gt.surface }} data-testid={`live-game-${i}`}>
+                        <span className="text-2xl">{gt.flag}</span>
+                        <div className="flex-1 min-w-0">
+                          <div className="font-display font-bold text-sm on-bright truncate">
+                            {g.players.map((p) => `${p.avatar} ${p.name}`).join(" vs ")}
+                          </div>
+                          <div className="text-xs font-semibold on-bright-soft">{gt.name} · {g.spectators} watching</div>
+                        </div>
+                        <button
+                          data-testid={`watch-button-${i}`}
+                          onClick={() => startSpectate(g.room_id)}
+                          className="toy-btn rounded-xl bg-rose-400 px-3.5 py-2 font-display font-bold text-sm hover:bg-slate-900 hover:text-white shrink-0"
+                        >
+                          👀 Watch
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </section>
+          )}
           {user && (
             <section className="max-w-5xl mx-auto px-4 sm:px-6 pb-14" data-testid="home-daily-rewards">
               <DailyChest user={user} />
             </section>
           )}
+          <AnimatePresence>
+            {challengeTarget && (
+              <motion.div
+                className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4"
+                initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+                onClick={() => setChallengeTarget(null)}
+                data-testid="challenge-theme-modal"
+              >
+                <div className="mystery-pop bg-white border-[3px] border-slate-900 rounded-3xl p-6 max-w-lg w-full shadow-[0_8px_0_0_rgba(15,23,42,0.9)]" onClick={(e) => e.stopPropagation()}>
+                  <div className="font-display font-bold text-xl mb-1 on-bright">Pick the World Board</div>
+                  <p className="font-semibold mb-4 on-bright-soft text-sm">Challenge {challengeTarget.avatar} {challengeTarget.name} — which world will you play on?</p>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 mb-4">
+                    {Object.values(THEMES).map((t) => (
+                      <button
+                        key={t.key}
+                        data-testid={`challenge-theme-${t.key}`}
+                        onClick={() => sendChallenge(t.key)}
+                        className="toy-btn rounded-xl px-3 py-3 font-display font-bold text-sm hover:bg-slate-900 hover:text-white"
+                        style={{ background: t.surface, color: "#0F172A" }}
+                      >
+                        {t.flag} {t.place}
+                      </button>
+                    ))}
+                  </div>
+                  <button data-testid="challenge-theme-cancel" onClick={() => setChallengeTarget(null)} className="toy-btn rounded-xl bg-white px-5 py-2 font-display font-bold hover:bg-rose-500 hover:text-white w-full">
+                    Cancel
+                  </button>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
           <AnimatePresence>
             {invite && (
               <motion.div

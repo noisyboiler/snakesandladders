@@ -95,6 +95,12 @@
 - Live signed-in users: persistent WS "hello" identifies user (cookie auth), online_users registry, online_list broadcast on join/leave/busy changes; "Explorers Online Now" panel (signed-in only) with live count, avatars, flags, busy state
 - Player challenges: WS challenge / challenge_invite / challenge_accept / challenge_decline / challenge_sent / challenge_error; tap "⚔️ Play!" on a player → they get an accept/decline modal; accept creates a room via shared make_room and both enter the game
 
+## Implemented (2026-12-27, Round 14 — spectate, friend codes, themed challenges)
+- Watch Live Games: rooms track spectators; live_games broadcast to online users on match start/end and spectator joins; "Live Games Now" panel (signed-in) with "👀 Watch" buttons; spectator view = live board + updates, cheer emojis broadcast to players + spectators (floating bubbles + log), spectator count badge on players' GO banner; stop_spectate and disconnect cleanup
+- Friend Codes: 6-char stable code per user (sha256-based CODE_CHARS, GET /api/friends/my-code); online panel shows your code with copy button + friend-code lookup input (WS find_friend → friend_found card with Play! button, or friend_not_found)
+- Pick the World: challenge now opens a 7-theme picker modal before sending; invite + match play on the chosen theme
+- Fixed G1 email HTML (added cellspacing/cellpadding/border attrs)
+
 ## Verified
 - curl: leaderboard (all/week/today), win post, auth/me 401 unauthenticated
 - WS test script: matchmaking, turn enforcement, updates broadcast to both, opponent_left
