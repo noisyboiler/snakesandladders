@@ -66,3 +66,10 @@ Context: one page per world board (Egypt, Japan, Brazil, Arctic, Space, Safari).
 - "New Surprises: Add double-roll and teleport mystery squares to keep every game surprising"
 - "Board Decorations: Show unlocked confetti, stars and balloons on the board during games"
 - "Champion Crown: Show a crown next to this week's World Cup leader wherever their name appears"
+
+## Round 10 (user request, verbatim)
+"Underwater World: Add an Underwater Reef board with octopus slides and coral ladders"
+Context: like the other worlds, it should also get its own world page, sitemap entry and world badge.
+
+## Round 11 (user request, verbatim)
+"add a "dark theme" option to site"

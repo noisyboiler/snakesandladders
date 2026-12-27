@@ -22,6 +22,10 @@ export const THEME_RULES = {
     snakes: { 96: 65, 94: 58, 89: 37, 61: 17, 46: 28, 38: 12 },
     ladders: { 5: 15, 13: 34, 23: 45, 30: 82, 54: 73, 68: 88, 79: 98 },
   },
+  underwater: {
+    snakes: { 99: 77, 91: 52, 85: 31, 63: 19, 45: 27, 33: 7 },
+    ladders: { 6: 25, 12: 35, 21: 42, 29: 74, 50: 66, 69: 89, 77: 96 },
+  },
 };
 
 export function themeRules(theme) {
@@ -149,6 +153,23 @@ THEMES.safari = {
   badge: "Giraffe Heights & Python Slides",
   mascot: "🦒",
   image: "https://images.unsplash.com/photo-1523805009345-7448845a9e53?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjY2NjV8MHwxfHNlYXJjaHw0fHxzYWZhcmklMjBzYXZhbm5hJTIwc3Vuc2V0JTIwd2lsZGxpZmV8ZW58MHx8fHwxNzk4MzE5OTEwfDA&ixlib=rb-4.1.0&q=85",
+};
+
+THEMES.underwater = {
+  key: "underwater",
+  name: "Underwater Reef Kingdom",
+  place: "Underwater",
+  flag: "🌊",
+  accent: "#14B8A6",
+  secondary: "#0D9488",
+  surface: "#F0FDFA",
+  cellA: "#CCFBF1",
+  cellB: "#99F6E4",
+  snake: "#0F766E",
+  ladder: "#14B8A6",
+  badge: "Coral Ladders & Octopus Slides",
+  mascot: "🐙",
+  image: "https://images.pexels.com/photos/20443161/pexels-photo-20443161.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
 };
 
 export const COUNTRIES = ["🌍", "🇪🇬", "🇯🇵", "🇧🇷", "🇺🇸", "🇬🇧", "🇮🇳", "🇦🇺", "🇨🇦", "🇫🇷", "🇩🇪", "🇪🇸", "🇲🇽", "🇰🇷", "🇿🇦", "🇳🇴"];

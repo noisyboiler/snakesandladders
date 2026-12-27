@@ -73,6 +73,12 @@
 - Board Decorations: unlocked chest decorations now visibly animate on the game board (falling confetti, floating stars, rising balloons); synced via profile fetch + localStorage (slw-decorations)
 - Champion Crown: this week's World Cup leader gets a 👑 next to their name on the leaderboard rows and on in-game player chips (crownKey from /api/tournament top[0])
 
+## Implemented (2026-12-27, Round 10 — Underwater world)
+- 7th board theme: Underwater Reef Kingdom (teal/aqua, octopus mascot 🐙) with its own snake/ladder map (frontend + backend THEME_RULES in sync), theme picker card, own world page /world/underwater (copy, tips, coral ladders/octopus slides naming), sitemap + llms.txt entries, 7th world badge in Trophy Case (grid auto-grows), marquee/footer "seven worlds" copy updates
+
+## Implemented (2026-12-27, Round 11 — dark theme)
+- Site-wide dark mode: html.dark CSS-variable palette (deep navy bg, warm cream ink, remapped slate/amber/sky/violet utilities, dark tactile shadows, brighter board SVG strokes/text, dimmed photos), moon/sun toggle in header (localStorage slw-dark, persists across reloads), works on home, world pages, Hall of Fame, game screen; GO banner text forced readable; theme-color meta follows mode
+
 ## Verified
 - curl: leaderboard (all/week/today), win post, auth/me 401 unauthenticated
 - WS test script: matchmaking, turn enforcement, updates broadcast to both, opponent_left

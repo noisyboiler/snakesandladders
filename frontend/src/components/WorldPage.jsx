@@ -5,6 +5,7 @@ import { THEMES, themeRules, MYSTERY, MYSTERY_META } from "../gameLogic";
 import { Header, Marquee } from "./Chrome";
 import { BoardSvg } from "./BoardSvg";
 import { sfx, setMuted, isMuted } from "../sounds";
+import { useDarkMode } from "../useDarkMode";
 import { useState } from "react";
 import { Play, ArrowLeft } from "lucide-react";
 
@@ -35,6 +36,10 @@ const WORLD_COPY = {
     intro: "Play snakes and ladders on an African safari! The Savanna Sunset Trek board takes you past giraffe heights and python slides as the sun sets over the savanna. The lions are watching — can you reach the Golden Trophy first?",
     tips: ["Giraffe heights on square 30 stretch all the way to 82!", "Pythons near squares 89, 94 and 96 guard the finish line.", "Tornado swap mystery squares can trade your spot with the leader!"],
   },
+  underwater: {
+    intro: "Play snakes and ladders under the sea! Dive into the Underwater Reef Kingdom board where coral ladders carry you past clownfish and sea turtles, and slippery octopus tentacles slide you back into the deep. Swim square by square to the sunken Golden Trophy!",
+    tips: ["The coral ladder on square 77 rises all the way to 96 — one roll from glory!", "Octopus tentacles guard squares 85, 91 and 99: the reef's trickiest stretch.", "Star Portal mystery squares can teleport you anywhere in the ocean!"],
+  },
 };
 
 function setMeta(name, content, attr = "name") {
@@ -51,6 +56,7 @@ export function WorldPage() {
   const { key } = useParams();
   const theme = THEMES[key];
   const [muted, setMutedState] = useState(isMuted());
+  const [dark, toggleDark] = useDarkMode();
   const copy = WORLD_COPY[key];
 
   useEffect(() => {
@@ -102,7 +108,7 @@ export function WorldPage() {
   return (
     <div className="min-h-screen bg-[#FFFDF7]">
       <script type="application/ld+json">{JSON.stringify(jsonLd)}</script>
-      <Header user={null} muted={muted} onToggleMute={() => { const m = !muted; setMutedState(m); setMuted(m); if (!m) sfx.click(); }} onLogout={() => {}} onProfile={() => { window.location.href = "/"; }} />
+      <Header user={null} muted={muted} onToggleMute={() => { const m = !muted; setMutedState(m); setMuted(m); if (!m) sfx.click(); }} onLogout={() => {}} onProfile={() => { window.location.href = "/"; }} dark={dark} onToggleDark={toggleDark} />
       <main className="max-w-7xl mx-auto px-4 sm:px-6 py-12" data-testid="world-page">
         <Link to="/" className="inline-flex items-center gap-2 font-display font-bold text-slate-600 hover:text-slate-900 mb-8" data-testid="world-back-link">
           <ArrowLeft size={18} /> All worlds
@@ -124,7 +130,7 @@ export function WorldPage() {
             <div className="grid grid-cols-3 gap-3 mb-8">
               {[
                 { n: ladderCount, label: "Magic Ladders" },
-                { n: snakeCount, label: theme.key === "space" ? "Comet Slides" : theme.key === "arctic" ? "Polar Slides" : "Snakes" },
+                { n: snakeCount, label: theme.key === "space" ? "Comet Slides" : theme.key === "arctic" ? "Polar Slides" : theme.key === "underwater" ? "Octopus Slides" : theme.key === "safari" ? "Python Slides" : "Snakes" },
                 { n: mysteryCount, label: "Mystery Squares" },
               ].map((s) => (
                 <div key={s.label} className="border-[3px] border-slate-900 rounded-2xl p-4 text-center" style={{ background: theme.surface }}>
@@ -163,7 +169,7 @@ export function WorldPage() {
       <footer className="border-t-[3px] border-slate-900 bg-slate-900 text-white py-8 mt-10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 text-center text-sm text-slate-400 font-semibold">
           <Link to="/" className="text-amber-300 hover:text-amber-200 font-display font-bold">Snakes &amp; Ladders · The World Board Game</Link>
-          <span className="mx-2">·</span> Six worlds, one golden trophy
+          <span className="mx-2">·</span> Seven worlds, one golden trophy
         </div>
       </footer>
     </div>

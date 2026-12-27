@@ -111,7 +111,7 @@ export function TrophyCase({ onBack }) {
 
       <div className="border-[3px] border-slate-900 rounded-3xl bg-white p-6 sm:p-8 shadow-[0_8px_0_0_rgba(15,23,42,0.9)] my-8" data-testid="world-badges-grid">
         <h3 className="font-display font-bold text-xl mb-1">World Badges</h3>
-        <p className="text-sm font-semibold text-slate-500 mb-4">Win a game on each world to collect all six badges!</p>
+        <p className="text-sm font-semibold text-slate-500 mb-4">Win a game on each world to collect all seven badges!</p>
         <div className="grid grid-cols-3 sm:grid-cols-6 gap-3">
           {allWorlds.map((t) => {
             const won = wonThemes.has(t.key);

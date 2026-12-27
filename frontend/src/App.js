@@ -20,6 +20,7 @@ import { HallOfFame } from "./components/HallOfFame";
 import { THEMES, TOKENS, BOT_NAMES, applyRoll, delay } from "./gameLogic";
 import { Link } from "react-router-dom";
 import { sfx, setMuted, isMuted } from "./sounds";
+import { useDarkMode } from "./useDarkMode";
 import { Globe, Users, Bot, Sparkles, Play, X } from "lucide-react";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
@@ -266,7 +267,7 @@ function Hero({ onPlay }) {
           <div className="absolute top-1/3 -right-8 bg-amber-300 border-[3px] border-slate-900 rounded-2xl px-4 py-2 font-display font-bold shadow-[0_4px_0_0_rgba(15,23,42,0.9)] rotate-6">🎁 Mystery Squares</div>
         </motion.div>
       </div>
-      <Marquee items={["Roll The Dice", "Climb The Ladders", "Dodge The Snakes", "Reach Square 100", "Win The Golden Trophy", "🇪🇬 Egypt", "🇯🇵 Japan", "🇧🇷 Brazil", "❄️ Arctic", "🚀 Space", "🦒 Safari", "Mystery Squares Ahead", "Kids Playing Worldwide"]} />
+      <Marquee items={["Roll The Dice", "Climb The Ladders", "Dodge The Snakes", "Reach Square 100", "Win The Golden Trophy", "🇪🇬 Egypt", "🇯🇵 Japan", "🇧🇷 Brazil", "❄️ Arctic", "🚀 Space", "🦒 Safari", "🌊 Underwater", "Mystery Squares Ahead", "Kids Playing Worldwide"]} />
     </section>
   );
 }
@@ -754,6 +755,7 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
 function Home() {
   const { user, checked, logout } = useAuth();
   const [muted, setMutedState] = useState(isMuted());
+  const [dark, toggleDark] = useDarkMode();
   const [game, setGame] = useState(null);
   const [onlineState, setOnlineState] = useState("idle");
   const [lbKey, setLbKey] = useState(0);
@@ -886,7 +888,7 @@ function Home() {
 
   return (
     <div className="min-h-screen bg-[#FFFDF7]">
-      <Header user={user} muted={muted} onToggleMute={() => { const m = !muted; setMutedState(m); setMuted(m); if (!m) sfx.click(); }} onLogout={logout} onProfile={openProfile} />
+      <Header user={user} muted={muted} onToggleMute={() => { const m = !muted; setMutedState(m); setMuted(m); if (!m) sfx.click(); }} onLogout={logout} onProfile={openProfile} dark={dark} onToggleDark={toggleDark} />
       {game ? (
         <GameScreen config={game} user={user} badge={badge} crownKey={crownKey} decorations={decorations} onExit={exitGame} onWinRecorded={() => setLbKey((k) => k + 1)} />
       ) : view === "profile" ? (
@@ -911,7 +913,7 @@ function Home() {
                   <div className="text-xs text-slate-400 font-medium">Shake gently. The serpents are friendly. Mostly.</div>
                 </div>
               </div>
-              <div className="text-sm text-slate-400 font-semibold">🇪🇬 🇯🇵 🇧🇷 ❄️ 🚀 🦒 Six worlds, one golden trophy</div>
+              <div className="text-sm text-slate-400 font-semibold">🇪🇬 🇯🇵 🇧🇷 ❄️ 🚀 🦒 🌊 Seven worlds, one golden trophy</div>
             </div>
           </footer>
         </>

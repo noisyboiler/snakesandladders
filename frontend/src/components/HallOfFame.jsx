@@ -3,6 +3,7 @@ import { motion } from "framer-motion";
 import { Link } from "react-router-dom";
 import { Header, Marquee } from "./Chrome";
 import { sfx, setMuted, isMuted } from "../sounds";
+import { useDarkMode } from "../useDarkMode";
 import { ArrowLeft, Crown } from "lucide-react";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
@@ -17,6 +18,7 @@ function formatWeek(iso) {
 export function HallOfFame() {
   const [champions, setChampions] = useState(null);
   const [muted, setMutedState] = useState(isMuted());
+  const [dark, toggleDark] = useDarkMode();
 
   useEffect(() => {
     document.title = "Hall of Fame — Past Weekly World Cup Champions | Snakes & Ladders World Game";
@@ -31,7 +33,7 @@ export function HallOfFame() {
 
   return (
     <div className="min-h-screen bg-[#FFFDF7]">
-      <Header user={null} muted={muted} onToggleMute={() => { const m = !muted; setMutedState(m); setMuted(m); if (!m) sfx.click(); }} onLogout={() => {}} onProfile={() => { window.location.href = "/"; }} />
+      <Header user={null} muted={muted} onToggleMute={() => { const m = !muted; setMutedState(m); setMuted(m); if (!m) sfx.click(); }} onLogout={() => {}} onProfile={() => { window.location.href = "/"; }} dark={dark} onToggleDark={toggleDark} />
       <main className="max-w-4xl mx-auto px-4 sm:px-6 py-12" data-testid="hall-of-fame-page">
         <Link to="/" className="inline-flex items-center gap-2 font-display font-bold text-slate-600 hover:text-slate-900 mb-8" data-testid="hall-back-link">
           <ArrowLeft size={18} /> Back to the game
@@ -86,7 +88,7 @@ export function HallOfFame() {
           </div>
         </motion.div>
       </main>
-      <Marquee items={["Weekly World Cup", "Win The Golden Trophy", "Champions Forever", "Reach Square 100", "Kids Playing Worldwide", "Free To Play"]} />
+      <Marquee items={["Weekly World Cup", "Win The Golden Trophy", "Champions Forever", "Reach Square 100", "Kids Playing Worldwide", "Free To Play", "🌊 Seven Worlds To Explore"]} />
     </div>
   );
 }

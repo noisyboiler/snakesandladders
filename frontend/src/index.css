@@ -23,7 +23,120 @@
   --input: 217 33% 17%;
   --ring: 43 96% 56%;
   --radius: 0.75rem;
+
+  /* App palette (light) */
+  --app-bg: #FFFDF7;
+  --app-ink: #0F172A;
+  --app-ink-soft: #334155;
+  --app-ink-faint: #64748B;
+  --app-card: #FFFFFF;
+  --app-border: #0F172A;
+  --app-border-alpha: 0.9;
+  --app-header-bg: rgba(255, 253, 247, 0.95);
+  --app-checker: rgba(15, 23, 42, 0.05);
+  --app-accent: #FBBF24;
+  --app-cell-tint: 255 255 255;
+  --app-log-bg: #FFFBEB;
+  --app-footer-bg: #0F172A;
+  --app-footer-ink: #FFFFFF;
 }
+
+html.dark {
+  --background: 224 40% 8%;
+  --foreground: 45 100% 96%;
+  --card: 224 32% 12%;
+  --card-foreground: 45 100% 96%;
+  --popover: 224 32% 12%;
+  --popover-foreground: 45 100% 96%;
+  --primary: 43 96% 56%;
+  --primary-foreground: 222 47% 11%;
+  --muted: 224 25% 18%;
+  --muted-foreground: 217 15% 70%;
+
+  --app-bg: #0A0F1E;
+  --app-ink: #F4F1E8;
+  --app-ink-soft: #CBD5E1;
+  --app-ink-faint: #94A3B8;
+  --app-card: #131B2E;
+  --app-border: #F4F1E8;
+  --app-border-alpha: 0.85;
+  --app-header-bg: rgba(10, 15, 30, 0.95);
+  --app-checker: rgba(244, 241, 232, 0.06);
+  --app-accent: #FBBF24;
+  --app-cell-tint: 19 27 46;
+  --app-log-bg: #1A2438;
+  --app-footer-bg: #060A14;
+  --app-footer-ink: #F4F1E8;
+}
+
+body {
+  background: var(--app-bg);
+  color: var(--app-ink);
+  transition: background-color 0.3s ease, color 0.3s ease;
+}
+
+/* Dark mode class overrides for hardcoded palette utilities */
+.dark .app-bg { background-color: var(--app-bg) !important; }
+.dark .app-card { background-color: var(--app-card) !important; }
+.dark .app-header-bg { background: var(--app-header-bg) !important; }
+.dark .app-ink { color: var(--app-ink) !important; }
+.dark .app-ink-soft { color: var(--app-ink-soft) !important; }
+.dark .app-ink-faint { color: var(--app-ink-faint) !important; }
+.dark .app-log-bg { background-color: var(--app-log-bg) !important; }
+
+/* Remap the most common hardcoded light utilities in dark mode */
+.dark .bg-\[\#FFFDF7\] { background-color: var(--app-bg) !important; }
+.dark .bg-white { background-color: var(--app-card) !important; }
+.dark .bg-slate-100 { background-color: #1A2438 !important; }
+.dark .bg-slate-50 { background-color: #1A2438 !important; }
+.dark .bg-amber-50 { background-color: #231A08 !important; }
+.dark .bg-amber-100 { background-color: #2E2209 !important; }
+.dark .bg-emerald-100 { background-color: #06281F !important; }
+.dark .bg-emerald-50 { background-color: #06281F !important; }
+.dark .bg-sky-100 { background-color: #0A2033 !important; }
+.dark .bg-sky-200 { background-color: #0E2C46 !important; }
+.dark .bg-violet-100 { background-color: #1E1240 !important; }
+.dark .bg-rose-100 { background-color: #2E0E16 !important; }
+.dark .text-slate-900 { color: var(--app-ink) !important; }
+.dark .text-slate-800 { color: var(--app-ink) !important; }
+.dark .text-slate-700 { color: var(--app-ink-soft) !important; }
+.dark .text-slate-600 { color: var(--app-ink-soft) !important; }
+.dark .text-slate-500 { color: var(--app-ink-faint) !important; }
+.dark .text-slate-400 { color: var(--app-ink-faint) !important; }
+.dark .border-slate-900 { border-color: var(--app-border) !important; }
+.dark .border-slate-900\/10 { border-color: rgba(244, 241, 232, 0.15) !important; }
+.dark .border-slate-900\/20 { border-color: rgba(244, 241, 232, 0.25) !important; }
+.dark [class*="shadow-[0_"] { box-shadow: 0 8px 0 0 rgba(0, 0, 0, 0.55) !important; }
+.dark .toy-card { border-color: rgba(244,241,232,var(--app-border-alpha)); box-shadow: 0 6px 0 0 rgba(0,0,0,0.55); }
+.dark .toy-card:hover { box-shadow: 0 8px 0 0 rgba(0,0,0,0.55); }
+.dark .toy-card:active { box-shadow: 0 2px 0 0 rgba(0,0,0,0.55); }
+.dark .toy-btn { border-color: rgba(244,241,232,var(--app-border-alpha)); box-shadow: 0 5px 0 0 rgba(0,0,0,0.55); }
+.dark .toy-btn:hover:not(:disabled) { box-shadow: 0 7px 0 0 rgba(0,0,0,0.55); }
+.dark .toy-btn:active:not(:disabled) { box-shadow: 0 1px 0 0 rgba(0,0,0,0.55); }
+.dark .checker-bg {
+  background-image:
+    linear-gradient(45deg, var(--app-checker) 25%, transparent 25%),
+    linear-gradient(-45deg, var(--app-checker) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, var(--app-checker) 75%),
+    linear-gradient(-45deg, transparent 75%, var(--app-checker) 75%);
+}
+/* GO banner text must stay dark on amber in dark mode */
+.dark [data-testid="go-indicator-banner"],
+.dark [data-testid="go-indicator-banner"] * { color: #0F172A !important; }
+/* dice result badge stays light-on-slate */
+.dark [data-testid="dice-result-badge"] { background-color: #232E47 !important; color: #FBBF24 !important; }
+
+/* keep the dark slate buttons readable in dark mode */
+.dark .bg-slate-900.text-white:hover { background-color: var(--app-ink) !important; color: var(--app-bg) !important; }
+.dark .bg-slate-900:not(.text-white) { background-color: #232E47 !important; }
+
+/* Board SVG contrast in dark mode */
+.dark [data-testid="game-board-svg"] rect,
+.dark [data-testid="hero-mini-board"] rect { stroke: rgba(244, 241, 232, 0.35); }
+.dark [data-testid="game-board-svg"] text,
+.dark [data-testid="hero-mini-board"] text { fill: rgba(244, 241, 232, 0.85); }
+.dark [data-testid="game-board-container"] img,
+.dark .theme-thumb { filter: brightness(0.92) saturate(0.95); }
 
 * {
   border-color: hsl(var(--border));
@@ -34,8 +147,6 @@ html.lenis, html.lenis body { height: auto; }
 
 body {
   margin: 0;
-  background: #FFFDF7;
-  color: #0F172A;
   font-family: "Outfit", "Quicksand", system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;

@@ -60,6 +60,15 @@
         "border": "#C2410C",
         "badge": "Giraffe Heights & Python Slides",
         "image": "https://images.unsplash.com/photo-1523805009345-7448845a9e53?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjY2NjV8MHwxfHNlYXJjaHw0fHxzYWZhcmklMjBzYXZhbm5hJTIwc3Vuc2V0JTIwd2lsZGxpZmV8ZW58MHx8fHwxNzk4MzE5OTEwfDA&ixlib=rb-4.1.0&q=85"
+      },
+      "underwater": {
+        "name": "Underwater Reef Kingdom (Ocean)",
+        "accent": "#14B8A6",
+        "secondary": "#0D9488",
+        "surface": "#F0FDFA",
+        "border": "#0F766E",
+        "badge": "Sea Turtle Climbs & Octopus Tentacle Slides",
+        "image": "https://images.pexels.com/photos/20443161/pexels-photo-20443161.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940"
       }
     }
   },
@@ -94,13 +103,32 @@
       "token_p4": "#FFA502"
     },
     "tokens": {
-      "p1": { "name": "Ruby Fox", "color": "#FF4757", "avatar": "🦊" },
-      "p2": { "name": "Panda Zen", "color": "#2ED573", "avatar": "🐼" },
-      "p3": { "name": "Aqua Otter", "color": "#1E90FF", "avatar": "🦦" },
-      "p4": { "name": "Sunny Lion", "color": "#FFA502", "avatar": "🦁" }
+      "p1": {
+        "name": "Ruby Fox",
+        "color": "#FF4757",
+        "avatar": "🦊"
+      },
+      "p2": {
+        "name": "Panda Zen",
+        "color": "#2ED573",
+        "avatar": "🐼"
+      },
+      "p3": {
+        "name": "Aqua Otter",
+        "color": "#1E90FF",
+        "avatar": "🦦"
+      },
+      "p4": {
+        "name": "Sunny Lion",
+        "color": "#FFA502",
+        "avatar": "🦁"
+      }
     },
     "rules": {
-      "forbidden_colors": ["#7351B7", "#1B93A4"],
+      "forbidden_colors": [
+        "#7351B7",
+        "#1B93A4"
+      ],
       "contrast_standard": "APCA & WCAG AA minimum 4.5:1. Explicit hover text colors required on all interactive elements (e.g. hover:bg-slate-900 hover:text-white).",
       "borders": "Chunky neo-toy tactile 2px or 3px border (`border-2 border-slate-900/15` or `border-slate-800`), layered soft shadow + hard 3px edge shadow (`shadow-[0_6px_0_0_rgba(15,23,42,0.15)]`)."
     }
@@ -140,6 +168,11 @@
         "category": "safari_theme",
         "description": "A giraffe standing gracefully beside an acacia tree on the golden African savanna at sunset",
         "url": "https://images.unsplash.com/photo-1523805009345-7448845a9e53?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjY2NjV8MHwxfHNlYXJjaHw0fHxzYWZhcmklMjBzYXZhbm5hJTIwc3Vuc2V0JTIwd2lsZGxpZmV8ZW58MHx8fHwxNzk4MzE5OTEwfDA&ixlib=rb-4.1.0&q=85"
+      },
+      {
+        "category": "underwater_theme",
+        "description": "A sea turtle gracefully swimming through a sunlit tropical coral reef kingdom with vibrant sea life",
+        "url": "https://images.pexels.com/photos/20443161/pexels-photo-20443161.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940"
       }
     ],
     "avatars_and_animals": [
@@ -172,7 +205,11 @@
     },
     "theme_picker": {
       "element": "Interactive World Board Theme Picker",
-      "options": ["Egypt: Desert Pharaohs", "Japan: Sakura Temple", "Brazil: Amazon Canopy"],
+      "options": [
+        "Egypt: Desert Pharaohs",
+        "Japan: Sakura Temple",
+        "Brazil: Amazon Canopy"
+      ],
       "design": "3 large responsive cards featuring rich photography thumbnails, custom palette swatches, ambient sound badge, and bespoke snake/ladder styles (e.g. golden ladders in Egypt vs bamboo in Japan vs jungle vines in Brazil)."
     },
     "game_board_10x10": {
@@ -180,27 +217,95 @@
       "specs": {
         "layout": "Grid with 10 rows and 10 columns; Row 1: 1->10 (left to right), Row 2: 20<-11 (right to left), etc. Final winning cell: 100 with golden cup trophy.",
         "snakes": [
-          { "from": 98, "to": 78, "reason": "Slipped on Cobra's Tail!" },
-          { "from": 95, "to": 56, "reason": "Giant Python Downhill!" },
-          { "from": 88, "to": 24, "reason": "Desert Sand Sinkhole Snake!" },
-          { "from": 62, "to": 18, "reason": "Rushing Water Snake Slide!" },
-          { "from": 48, "to": 26, "reason": "Vine Snap Snake Drop!" },
-          { "from": 36, "to": 6, "reason": "Ancient Temple Trap Slide!" }
+          {
+            "from": 98,
+            "to": 78,
+            "reason": "Slipped on Cobra's Tail!"
+          },
+          {
+            "from": 95,
+            "to": 56,
+            "reason": "Giant Python Downhill!"
+          },
+          {
+            "from": 88,
+            "to": 24,
+            "reason": "Desert Sand Sinkhole Snake!"
+          },
+          {
+            "from": 62,
+            "to": 18,
+            "reason": "Rushing Water Snake Slide!"
+          },
+          {
+            "from": 48,
+            "to": 26,
+            "reason": "Vine Snap Snake Drop!"
+          },
+          {
+            "from": 36,
+            "to": 6,
+            "reason": "Ancient Temple Trap Slide!"
+          }
         ],
         "ladders": [
-          { "from": 4, "to": 14, "reason": "Bamboo Ladder Boost!" },
-          { "from": 9, "to": 31, "reason": "Golden Pyramid Steps!" },
-          { "from": 20, "to": 38, "reason": "Jungle Vine Swing!" },
-          { "from": 28, "to": 84, "reason": "Sakura Breeze Skyrocket!" },
-          { "from": 51, "to": 67, "reason": "Temple Elevator Climb!" },
-          { "from": 71, "to": 91, "reason": "Rainbow Ladder Ascent!" },
-          { "from": 80, "to": 100, "reason": "Trophy Victory Ladder!" }
+          {
+            "from": 4,
+            "to": 14,
+            "reason": "Bamboo Ladder Boost!"
+          },
+          {
+            "from": 9,
+            "to": 31,
+            "reason": "Golden Pyramid Steps!"
+          },
+          {
+            "from": 20,
+            "to": 38,
+            "reason": "Jungle Vine Swing!"
+          },
+          {
+            "from": 28,
+            "to": 84,
+            "reason": "Sakura Breeze Skyrocket!"
+          },
+          {
+            "from": 51,
+            "to": 67,
+            "reason": "Temple Elevator Climb!"
+          },
+          {
+            "from": 71,
+            "to": 91,
+            "reason": "Rainbow Ladder Ascent!"
+          },
+          {
+            "from": 80,
+            "to": 100,
+            "reason": "Trophy Victory Ladder!"
+          }
         ],
         "mystery_squares": [
-          { "cell": 15, "type": "surprise", "label": "🎁 Lucky Wind: +3 steps forward!" },
-          { "cell": 44, "type": "freeze", "label": "🧊 Freeze Breeze: Skip next roll!" },
-          { "cell": 65, "type": "swap", "label": "🌀 Cosmic Tornado: Swaps spot with rival!" },
-          { "cell": 83, "type": "shield", "label": "🛡️ Snake Shield: Protects from next snake!" }
+          {
+            "cell": 15,
+            "type": "surprise",
+            "label": "🎁 Lucky Wind: +3 steps forward!"
+          },
+          {
+            "cell": 44,
+            "type": "freeze",
+            "label": "🧊 Freeze Breeze: Skip next roll!"
+          },
+          {
+            "cell": 65,
+            "type": "swap",
+            "label": "🌀 Cosmic Tornado: Swaps spot with rival!"
+          },
+          {
+            "cell": 83,
+            "type": "shield",
+            "label": "🛡️ Snake Shield: Protects from next snake!"
+          }
         ]
       },
       "cell_design": "Cell number in top-left with monospace micro-font, themed alternating light pastels, distinct snake icon/gradient connection, ladder rung accents, and dynamic animated token chips that stack cleanly when occupying the same tile."
@@ -225,7 +330,11 @@
     },
     "worldwide_leaderboard": {
       "element": "Global Adventurer Leaderboard",
-      "tabs": ["All-Time Top Explorers", "Weekly Pharaohs", "Today's Champions"],
+      "tabs": [
+        "All-Time Top Explorers",
+        "Weekly Pharaohs",
+        "Today's Champions"
+      ],
       "metrics": "Rank, Player/Avatar, Country Flag (🇪🇬, 🇯🇵, 🇧🇷, 🇺🇸, 🇬🇧, 🇮🇳, 🇦🇺, etc.), Score/Trophies, Shortest Rolls to Win.",
       "live_updates": "Allows current signed-in player to register their victory directly to the leaderboard."
     }

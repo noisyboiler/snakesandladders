@@ -2,11 +2,11 @@ import { useState } from "react";
 import { LogoMark } from "./LogoMark";
 import { THEMES } from "../gameLogic";
 import { sfx } from "../sounds";
-import { Volume2, VolumeX, LogOut, Trophy } from "lucide-react";
+import { Volume2, VolumeX, LogOut, Trophy, Moon, Sun } from "lucide-react";
 
-export function Header({ user, muted, onToggleMute, onLogout, onProfile }) {
+export function Header({ user, muted, onToggleMute, onLogout, onProfile, dark, onToggleDark }) {
   return (
-    <header data-testid="app-header" className="sticky top-0 z-40 bg-[#FFFDF7]/95 backdrop-blur-xl border-b-[3px] border-slate-900">
+    <header data-testid="app-header" className="sticky top-0 z-40 app-header-bg backdrop-blur-xl border-b-[3px] border-slate-900">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
         <a href="/" className="flex items-center gap-2.5" data-testid="brand-link">
           <LogoMark size={40} />
@@ -16,6 +16,14 @@ export function Header({ user, muted, onToggleMute, onLogout, onProfile }) {
           </div>
         </a>
         <div className="flex items-center gap-2 sm:gap-3">
+          <button
+            data-testid="dark-mode-toggle-button"
+            onClick={() => { sfx.click(); onToggleDark(); }}
+            className="toy-btn rounded-xl p-2.5 bg-white text-slate-900 hover:bg-slate-900 hover:text-white"
+            aria-label={dark ? "Switch to light theme" : "Switch to dark theme"}
+          >
+            {dark ? <Sun size={18} /> : <Moon size={18} />}
+          </button>
           <button
             data-testid="sound-toggle-button"
             onClick={() => { onToggleMute(); }}
