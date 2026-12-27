@@ -51,3 +51,8 @@ Context: add this Google Tag Manager snippet (ID GTM-WKKGGQCJ) to every page exa
 ## Round 6 (user request, verbatim)
 "World Game Pages: Add a page for each world board so more kids find the game on Google"
 Context: one page per world board (Egypt, Japan, Brazil, Arctic, Space, Safari). Goal is to be found on Google; include them in the sitemap on https://snakesandladders.world. Keep the GTM snippet on every page.
+
+## Round 7 (user request, verbatim)
+- "World Badges: Award a collectible badge for winning on each world, to fill the trophy case"
+- "Weekly Tournaments: Run a weekly world cup with a special golden trophy for the top player"
+- "Daily Rewards: Give kids a daily treasure chest and streak stars so they come back every day"

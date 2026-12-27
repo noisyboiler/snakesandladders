@@ -1,0 +1,85 @@
+import { useEffect, useState } from "react";
+import { motion } from "framer-motion";
+import { toast } from "sonner";
+import { sfx } from "../sounds";
+import { Star } from "lucide-react";
+
+const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
+
+export function DailyChest({ user, compact = false }) {
+  const [status, setStatus] = useState(null);
+  const [opening, setOpening] = useState(false);
+  const [result, setResult] = useState(null);
+
+  const load = () => {
+    fetch(`${API}/rewards/status`, { credentials: "include" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then(setStatus)
+      .catch(() => setStatus(null));
+  };
+
+  useEffect(() => {
+    if (user) load();
+    else setStatus(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user]);
+
+  const claim = async () => {
+    if (opening) return;
+    setOpening(true);
+    sfx.mystery();
+    const res = await fetch(`${API}/rewards/claim`, { method: "POST", credentials: "include" }).catch(() => null);
+    if (res && res.ok) {
+      const d = await res.json();
+      sfx.win();
+      setResult(d);
+      load();
+      if (d.bonus) toast.success(d.bonus);
+    } else {
+      toast.error("The chest is stuck! Try again.");
+    }
+    setOpening(false);
+  };
+
+  if (!user) return null;
+  if (!status) return null;
+
+  const streakDays = Math.min(status.streak, 7);
+
+  return (
+    <div className={`border-[3px] border-slate-900 rounded-3xl bg-gradient-to-b from-amber-50 to-amber-100 p-5 shadow-[0_8px_0_0_rgba(15,23,42,0.9)] ${compact ? "" : "max-w-md"}`} data-testid="daily-chest-card">
+      <div className="flex items-center gap-4">
+        <button
+          data-testid="daily-chest-button"
+          onClick={status.claimed_today ? undefined : claim}
+          disabled={status.claimed_today}
+          className={`w-20 h-20 rounded-2xl border-[3px] border-slate-900 bg-amber-300 flex items-center justify-center text-4xl shrink-0 ${status.claimed_today ? "opacity-60" : "toy-btn hover:bg-amber-400"} ${opening ? "dice-shaking" : ""}`}
+          aria-label="Open daily treasure chest"
+        >
+          {status.claimed_today ? "⭐" : "🎁"}
+        </button>
+        <div className="flex-1">
+          <div className="font-display font-extrabold text-lg">
+            {status.claimed_today ? "Treasure claimed today!" : "Daily Treasure Chest!"}
+          </div>
+          <div className="text-sm font-semibold text-slate-600">
+            {status.claimed_today ? "Come back tomorrow for more stars." : "Open it to win streak stars!"}
+          </div>
+          <div className="flex items-center gap-1 mt-2" data-testid="streak-stars-row">
+            {Array.from({ length: 7 }).map((_, i) => (
+              <Star key={i} size={18} className={i < streakDays ? "fill-amber-400 text-amber-500" : "text-slate-300"} />
+            ))}
+          </div>
+          <div className="text-xs font-bold text-slate-500 mt-1">
+            {status.streak} day streak · {status.total_stars} ⭐ total
+          </div>
+        </div>
+      </div>
+      {result && (
+        <motion.div initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="mt-4 bg-slate-900 text-amber-300 font-display font-bold rounded-2xl px-4 py-2.5 text-center" data-testid="daily-chest-result">
+          +{result.stars} ⭐ streak stars! {result.bonus || ""}
+        </motion.div>
+      )}
+    </div>
+  );
+}

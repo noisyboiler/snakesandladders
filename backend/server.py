@@ -301,12 +301,14 @@ async def get_my_profile(request: Request):
     for r in recent:
         if isinstance(r.get("ts"), datetime):
             r["ts"] = r["ts"].isoformat()
+    reward = await db.reward_stats.find_one({"user_id": user["user_id"]}, {"_id": 0})
     return {
         "user": {"name": user.get("name"), "email": user.get("email"), "picture": user.get("picture")},
         "avatar": user.get("avatar", "🦊"),
         "country": user.get("country", "🌍"),
         "stats": stats or {"wins": 0, "best_rolls": None},
         "recent_wins": recent,
+        "reward": {"streak": reward.get("streak", 0), "total_stars": reward.get("total_stars", 0)} if reward else {"streak": 0, "total_stars": 0},
     }
 
 
@@ -321,6 +323,78 @@ async def update_profile(body: ProfileUpdate, request: Request):
     name_key = user.get("name", "").strip().lower()[:30]
     await db.player_stats.update_one({"name_key": name_key}, {"$set": {"avatar": avatar, "country": country}})
     return {"ok": True, "avatar": avatar, "country": country}
+
+
+# ---------------- Daily rewards ----------------
+@api.get("/rewards/status")
+async def rewards_status(request: Request):
+    user = await current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Not signed in")
+    stats = await db.reward_stats.find_one({"user_id": user["user_id"]}, {"_id": 0})
+    today = datetime.now(timezone.utc).date().isoformat()
+    return {
+        "claimed_today": bool(stats and stats.get("last_claim_date") == today),
+        "streak": stats.get("streak", 0) if stats else 0,
+        "total_stars": stats.get("total_stars", 0) if stats else 0,
+    }
+
+
+@api.post("/rewards/claim")
+async def rewards_claim(request: Request):
+    user = await current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Not signed in")
+    today = datetime.now(timezone.utc).date()
+    yesterday = (today - timedelta(days=1)).isoformat()
+    stats = await db.reward_stats.find_one({"user_id": user["user_id"]}, {"_id": 0})
+    if stats and stats.get("last_claim_date") == today.isoformat():
+        raise HTTPException(status_code=409, detail="Already claimed today")
+    streak = (stats.get("streak", 0) + 1) if (stats and stats.get("last_claim_date") == yesterday) else 1
+    stars = random.randint(1, 3)
+    bonus = None
+    if streak % 7 == 0:
+        stars += 5
+        bonus = f"Golden Week Star! {streak} days in a row!"
+    total = (stats.get("total_stars", 0) if stats else 0) + stars
+    await db.reward_stats.update_one(
+        {"user_id": user["user_id"]},
+        {"$set": {"user_id": user["user_id"], "last_claim_date": today.isoformat(), "streak": streak, "total_stars": total}},
+        upsert=True,
+    )
+    return {"stars": stars, "streak": streak, "total_stars": total, "bonus": bonus}
+
+
+# ---------------- Weekly World Cup ----------------
+async def week_top(start: datetime, end: Optional[datetime], limit: int) -> list[dict]:
+    match = {"ts": {"$gte": start}}
+    if end:
+        match["ts"]["$lt"] = end
+    pipeline = [
+        {"$match": match},
+        {"$group": {
+            "_id": "$name_key", "name": {"$last": "$name"}, "avatar": {"$last": "$avatar"},
+            "country": {"$last": "$country"}, "wins": {"$sum": 1}, "best_rolls": {"$min": "$rolls"},
+        }},
+        {"$sort": {"wins": -1, "best_rolls": 1}},
+        {"$limit": limit},
+        {"$project": {"_id": 0}},
+    ]
+    return await db.wins_log.aggregate(pipeline).to_list(limit)
+
+
+@api.get("/tournament")
+async def get_tournament():
+    now = datetime.now(timezone.utc)
+    week_start = (now - timedelta(days=now.weekday())).replace(hour=0, minute=0, second=0, microsecond=0)
+    top = await week_top(week_start, None, 5)
+    prev = await week_top(week_start - timedelta(days=7), week_start, 1)
+    return {
+        "top": top,
+        "last_champion": prev[0] if prev else None,
+        "days_left": 7 - now.weekday(),
+        "week_start": week_start.isoformat(),
+    }
 
 
 SEED_EXPLORERS = [

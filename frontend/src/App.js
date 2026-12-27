@@ -11,6 +11,8 @@ import { DiceShaker } from "./components/DiceShaker";
 import { DiceFace } from "./components/DiceFace";
 import { MysteryModal, WinnerDialog } from "./components/Overlays";
 import { Leaderboard } from "./components/Leaderboard";
+import { WorldCup } from "./components/WorldCup";
+import { DailyChest } from "./components/DailyChest";
 import { LogoMark } from "./components/LogoMark";
 import { TrophyCase } from "./components/TrophyCase";
 import { WorldPage } from "./components/WorldPage";
@@ -789,6 +791,12 @@ function Home() {
         <>
           <Hero onPlay={scrollToPlay} />
           <Setup user={user} onGoogle={onGoogle} onStart={startLocal} onOnline={startOnline} onlineState={onlineState} onCancelSearch={cleanupWs} />
+          {user && (
+            <section className="max-w-5xl mx-auto px-4 sm:px-6 pb-14" data-testid="home-daily-rewards">
+              <DailyChest user={user} />
+            </section>
+          )}
+          <WorldCup refreshKey={lbKey} />
           <Leaderboard refreshKey={lbKey} />
           <footer className="border-t-[3px] border-slate-900 bg-slate-900 text-white py-10">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-4">

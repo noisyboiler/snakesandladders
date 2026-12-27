@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { THEMES, COUNTRIES, AVATARS } from "../gameLogic";
+import { DailyChest } from "./DailyChest";
 import { sfx } from "../sounds";
 import { toast } from "sonner";
 import { ArrowLeft, Trophy } from "lucide-react";
@@ -67,6 +68,8 @@ export function TrophyCase({ onBack }) {
 
   const wins = data.stats?.wins || 0;
   const best = data.stats?.best_rolls;
+  const wonThemes = new Set((data.recent_wins || []).map((w) => w.theme));
+  const allWorlds = Object.values(THEMES);
 
   return (
     <section className="max-w-4xl mx-auto px-4 sm:px-6 py-12" data-testid="trophy-case">
@@ -91,10 +94,43 @@ export function TrophyCase({ onBack }) {
                 <div className="font-display font-extrabold text-2xl text-emerald-600" data-testid="profile-best-rolls">{best || "—"}</div>
                 <div className="text-[11px] font-bold uppercase tracking-widest text-slate-500">Best Rolls</div>
               </div>
+              <div className="bg-sky-100 border-[3px] border-slate-900 rounded-2xl px-5 py-2 text-center">
+                <div className="font-display font-extrabold text-2xl text-sky-600" data-testid="profile-stars-count">{data.reward?.total_stars || 0} ⭐</div>
+                <div className="text-[11px] font-bold uppercase tracking-widest text-slate-500">Streak Stars</div>
+              </div>
             </div>
           </div>
         </div>
       </motion.div>
+
+      <div className="mb-8"><DailyChest user={data.user} /></div>
+
+      <div className="border-[3px] border-slate-900 rounded-3xl bg-white p-6 sm:p-8 shadow-[0_8px_0_0_rgba(15,23,42,0.9)] my-8" data-testid="world-badges-grid">
+        <h3 className="font-display font-bold text-xl mb-1">World Badges</h3>
+        <p className="text-sm font-semibold text-slate-500 mb-4">Win a game on each world to collect all six badges!</p>
+        <div className="grid grid-cols-3 sm:grid-cols-6 gap-3">
+          {allWorlds.map((t) => {
+            const won = wonThemes.has(t.key);
+            return (
+              <div
+                key={t.key}
+                data-testid={`world-badge-${t.key}`}
+                className={`border-[3px] border-slate-900 rounded-2xl p-3 text-center transition-transform ${won ? "shadow-[0_4px_0_0_rgba(15,23,42,0.9)]" : "opacity-45 grayscale"}`}
+                style={{ background: won ? t.surface : "#F1F5F9" }}
+              >
+                <div className="text-3xl mb-1">{won ? t.mascot : "❓"}</div>
+                <div className="font-display font-bold text-xs leading-tight">{t.place}</div>
+                <div className="text-[10px] font-bold uppercase tracking-widest text-slate-500 mt-0.5">{won ? "Collected!" : "Locked"}</div>
+              </div>
+            );
+          })}
+        </div>
+        {wonThemes.size === allWorlds.length && (
+          <div className="mt-4 bg-amber-400 border-[3px] border-slate-900 rounded-2xl px-4 py-2.5 font-display font-bold text-center" data-testid="all-badges-banner">
+            🏅 World Master! You conquered every world!
+          </div>
+        )}
+      </div>
 
       <div className="border-[3px] border-slate-900 rounded-3xl bg-white p-6 sm:p-8 shadow-[0_8px_0_0_rgba(15,23,42,0.9)] mb-8" data-testid="badge-picker">
         <h3 className="font-display font-bold text-xl mb-4">Pick your explorer badge</h3>

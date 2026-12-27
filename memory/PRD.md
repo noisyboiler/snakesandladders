@@ -58,6 +58,11 @@
 - One SEO page per world board at /world/:key (egypt, japan, brazil, arctic, space, safari): unique H1 "X Snakes and Ladders", per-world intro copy, real board preview (live SVG board with correct theme layout), ladder/snake/mystery counts, explorer tips, how-to-play, JSON-LD WebPage, runtime title/description/canonical/og per page, "Play the X Board" CTA back to game
 - sitemap.xml now lists all 7 URLs on snakesandladders.world; llms.txt lists the world pages; home theme section links to each world page; GTM snippet loads on every page (same index.html shell)
 
+## Implemented (2026-12-27, Round 7 — retention)
+- World Badges: Trophy Case shows 6 collectible world badges (lit when signed-in player has a win on that world, from wins_log); "World Master" banner when all 6 collected
+- Weekly World Cup: GET /api/tournament aggregates this week's wins (Mon-start) into top-5 standings, days-left countdown, last week's champion banner; section on home above leaderboard; seeded a few bot wins so standings aren't empty
+- Daily Rewards: reward_stats collection, GET /api/rewards/status + POST /api/rewards/claim (one per UTC day per signed-in user, 1-3 random stars, streak increments on consecutive days, +5 bonus stars every 7th day); DailyChest component on home (signed-in) and in Trophy Case, streak star row + totals
+
 ## Verified
 - curl: leaderboard (all/week/today), win post, auth/me 401 unauthenticated
 - WS test script: matchmaking, turn enforcement, updates broadcast to both, opponent_left
