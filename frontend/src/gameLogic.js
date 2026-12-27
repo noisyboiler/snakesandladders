@@ -1,6 +1,6 @@
 export const SNAKES = { 98: 78, 95: 56, 88: 24, 62: 18, 48: 26, 36: 6 };
 export const LADDERS = { 4: 14, 9: 31, 20: 38, 28: 84, 51: 67, 71: 91, 80: 100 };
-export const MYSTERY = { 15: "lucky", 44: "freeze", 65: "swap", 83: "shield" };
+export const MYSTERY = { 15: "lucky", 25: "double", 44: "freeze", 60: "teleport", 65: "swap", 83: "shield" };
 
 export const SNAKE_MSG = "Slippery snake! Sliding down...";
 export const LADDER_MSG = "Yay! Climbing a magic ladder!";
@@ -34,6 +34,8 @@ export const MYSTERY_META = {
   swap: { icon: "🌀", title: "Cosmic Tornado!", body: "Swap spots with a rival!" },
   shield: { icon: "🛡️", title: "Snake Shield!", body: "Safe from the next snake!" },
   shield_block: { icon: "🛡️", title: "Shield Saved You!", body: "The snake bounced off your shield!" },
+  double: { icon: "🎲", title: "Double Roll!", body: "Roll again right away!" },
+  teleport: { icon: "🌟", title: "Star Portal!", body: "Teleport to a random square!" },
 };
 
 export const TOKENS = [
@@ -213,14 +215,34 @@ export function applyRoll(players, idx, roll, theme = "default") {
     } else if (kind === "shield") {
       p.shield = true;
       events.push({ type: "shield", message: "Snake Shield! Protected from the next snake!" });
+    } else if (kind === "double") {
+      events.push({ type: "double", message: "Double Roll! Roll again right away!" });
+    } else if (kind === "teleport") {
+      const dest = 1 + Math.floor(Math.random() * 99);
+      let final = dest;
+      if (snakes[dest]) {
+        if (p.shield) {
+          p.shield = false;
+          events.push({ type: "shield_block", message: "Snake Shield saved you from a snake at the portal exit!" });
+        } else {
+          events.push({ type: "snake", from: dest, to: snakes[dest], message: SNAKE_MSG });
+          final = snakes[dest];
+        }
+      } else if (ladders[dest]) {
+        events.push({ type: "ladder", from: dest, to: ladders[dest], message: LADDER_MSG });
+        final = ladders[dest];
+      }
+      events.push({ type: "teleport", to: final, message: `Star Portal! Teleported to square ${final}!` });
+      p.pos = final;
     }
   }
 
   const winner = p.pos === 100;
   if (winner) events.push({ type: "win", message: `${p.name} reached the Golden Trophy!` });
 
+  const doubleTurn = events.some((e) => e.type === "double");
   let next = idx;
-  if (!winner) {
+  if (!winner && !doubleTurn) {
     next = (idx + 1) % players.length;
     for (let k = 0; k < players.length; k++) {
       if (players[next].frozen) {

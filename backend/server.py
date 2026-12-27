@@ -72,7 +72,7 @@ THEME_RULES = {
         "ladders": {5: 15, 13: 34, 23: 45, 30: 82, 54: 73, 68: 88, 79: 98},
     },
 }
-MYSTERY = {15: "lucky", 44: "freeze", 65: "swap", 83: "shield"}
+MYSTERY = {15: "lucky", 25: "double", 44: "freeze", 60: "teleport", 65: "swap", 83: "shield"}
 
 SNAKE_MSG = "Slippery snake! Sliding down..."
 LADDER_MSG = "Yay! Climbing a magic ladder!"
@@ -134,13 +134,31 @@ def apply_roll(players: list[dict], idx: int, roll: int, theme: str = "default")
         elif kind == "shield":
             p["shield"] = True
             events.append({"type": "shield", "message": "Snake Shield! Protected from the next snake!"})
+        elif kind == "double":
+            events.append({"type": "double", "message": "Double Roll! Roll again right away!"})
+        elif kind == "teleport":
+            dest = random.randint(1, 99)
+            final = dest
+            if dest in snakes:
+                if p.get("shield"):
+                    p["shield"] = False
+                    events.append({"type": "shield_block", "message": "Snake Shield saved you from a snake at the portal exit!"})
+                else:
+                    events.append({"type": "snake", "from": dest, "to": snakes[dest], "message": SNAKE_MSG})
+                    final = snakes[dest]
+            elif dest in ladders:
+                events.append({"type": "ladder", "from": dest, "to": ladders[dest], "message": LADDER_MSG})
+                final = ladders[dest]
+            events.append({"type": "teleport", "to": final, "message": f"Star Portal! Teleported to square {final}!"})
+            p["pos"] = final
 
     winner = p["pos"] == 100
     if winner:
         events.append({"type": "win", "message": f"{p['name']} reached the Golden Trophy!"})
 
+    double_turn = any(e["type"] == "double" for e in events)
     nxt = idx
-    if not winner:
+    if not winner and not double_turn:
         nxt = (idx + 1) % len(players)
         for _ in range(len(players)):
             if players[nxt].get("frozen"):

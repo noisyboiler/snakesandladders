@@ -35,6 +35,52 @@ function readChatEnabled() {
   }
 }
 
+function readDecorations() {
+  try {
+    return JSON.parse(localStorage.getItem("slw-decorations") || "[]");
+  } catch (e) {
+    return [];
+  }
+}
+
+const DECO_META = {
+  confetti: { icon: "🎊", label: "Confetti Pop" },
+  stars: { icon: "✨", label: "Star Sparkles" },
+  balloons: { icon: "🎈", label: "Party Balloons" },
+};
+
+function BoardDecorations({ decorations }) {
+  if (!decorations || decorations.length === 0) return null;
+  return (
+    <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-3xl" data-testid="board-decorations">
+      {decorations.includes("confetti") && Array.from({ length: 14 }).map((_, i) => (
+        <span key={`c${i}`} className="absolute w-2 h-3 rounded-sm" style={{
+          left: `${(i * 71) % 100}%`,
+          top: "-4%",
+          background: ["#FF4757", "#2ED573", "#1E90FF", "#FFA502", "#A855F7"][i % 5],
+          animation: `confettiFall ${3 + (i % 4)}s linear ${(i % 5) * 0.5}s infinite`,
+        }} />
+      ))}
+      {decorations.includes("stars") && ["✨", "⭐", "✨", "🌟", "✨", "⭐"].map((s, i) => (
+        <span key={`s${i}`} className="absolute text-lg float-slow" style={{
+          left: `${8 + (i * 17) % 84}%`,
+          top: `${10 + (i * 23) % 75}%`,
+          animationDelay: `${i * 0.6}s`,
+          animationDuration: `${3.5 + i * 0.4}s`,
+        }}>{s}</span>
+      ))}
+      {decorations.includes("balloons") && ["🎈", "🎈", "🎈"].map((b, i) => (
+        <span key={`b${i}`} className="absolute text-2xl float-slow" style={{
+          left: `${12 + i * 36}%`,
+          top: "-6%",
+          animationDuration: `${4 + i}s`,
+          animationDelay: `${i * 0.8}s`,
+        }}>{b}</span>
+      ))}
+    </div>
+  );
+}
+
 function readBadge() {
   try {
     return {
@@ -348,7 +394,7 @@ function buildPlayers(mode, count, userName) {
   return players;
 }
 
-function GameScreen({ config, user, badge, onExit, onWinRecorded }) {
+function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinRecorded }) {
   const { theme, mode } = config;
   const t = THEMES[theme];
   const [players, setPlayers] = useState(() =>
@@ -455,7 +501,7 @@ function GameScreen({ config, user, badge, onExit, onWinRecorded }) {
       else if (ev.type === "ladder") sfx.ladder();
       else if (ev.type === "bounce") sfx.snake();
       else if (ev.type === "freeze") { sfx.freeze(); setMystery(ev); }
-      else if (["lucky", "swap", "shield", "shield_block"].includes(ev.type)) { sfx.mystery(); setMystery(ev); }
+      else if (["lucky", "swap", "shield", "shield_block", "double", "teleport"].includes(ev.type)) { sfx.mystery(); setMystery(ev); }
       else if (ev.type === "win") sfx.win();
       pushLog(ev.message);
       await delay(ev.type === "snake" || ev.type === "ladder" ? 650 : 500);
@@ -606,12 +652,14 @@ function GameScreen({ config, user, badge, onExit, onWinRecorded }) {
       )}
 
       <div className="grid lg:grid-cols-[1fr_360px] gap-8 items-start">
-        <div className="border-[3px] border-slate-900 rounded-3xl p-3 sm:p-5 shadow-[0_8px_0_0_rgba(15,23,42,0.9)]" style={{ background: t.surface }} data-testid="game-board-container">
+        <div className="relative border-[3px] border-slate-900 rounded-3xl p-3 sm:p-5 shadow-[0_8px_0_0_rgba(15,23,42,0.9)]" style={{ background: t.surface }} data-testid="game-board-container">
+          <BoardDecorations decorations={decorations} />
           <BoardSvg theme={theme} players={players} />
           <div className="flex flex-wrap gap-2 mt-4">
             {players.map((p, i) => (
               <div key={i} className={`flex items-center gap-2 rounded-xl border-[3px] px-3 py-1.5 text-sm font-bold ${i === turn ? "border-slate-900 bg-white" : "border-slate-900/20 bg-white/60"}`} data-testid={`player-chip-${i}`}>
                 <span>{p.avatar}</span> {p.name} <span>{p.country}</span>
+                {crownKey && p.name.replace(" (You)", "").trim().toLowerCase() === crownKey && <span title="World Cup leader" data-testid={`crown-chip-${i}`}>👑</span>}
                 <span className="font-mono-micro text-xs text-slate-500">cell {p.pos}</span>
                 {p.shield && <span title="Snake Shield">🛡️</span>}
                 {p.frozen && <span title="Frozen">🧊</span>}
@@ -711,9 +759,22 @@ function Home() {
   const [lbKey, setLbKey] = useState(0);
   const [view, setView] = useState("home"); // home | profile
   const [badge, setBadge] = useState(readBadge());
+  const [decorations, setDecorations] = useState(readDecorations());
+  const [crownKey, setCrownKey] = useState(null);
   const wsRef = useRef(null);
   const gameRef = useRef(null);
   const navigate = useNavigate();
+
+  useEffect(() => {
+    fetch(`${API}/tournament`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d && d.top && d.top.length > 0) {
+          setCrownKey((d.top[0].name || "").trim().toLowerCase());
+        }
+      })
+      .catch(() => {});
+  }, [lbKey]);
 
   useEffect(() => {
     if (!user) return;
@@ -723,9 +784,12 @@ function Home() {
         if (d && d.avatar) {
           const b = { avatar: d.avatar, country: d.country || "🌍" };
           setBadge(b);
+          const decos = d.reward?.unlocked_decorations || [];
+          setDecorations(decos);
           try {
             localStorage.setItem("slw-avatar", b.avatar);
             localStorage.setItem("slw-country", b.country);
+            localStorage.setItem("slw-decorations", JSON.stringify(decos));
           } catch (e) {}
         }
       })
@@ -815,6 +879,7 @@ function Home() {
   const closeProfile = () => {
     const b = readBadge();
     setBadge(b);
+    setDecorations(readDecorations());
     setView("home");
     setLbKey((k) => k + 1);
   };
@@ -823,7 +888,7 @@ function Home() {
     <div className="min-h-screen bg-[#FFFDF7]">
       <Header user={user} muted={muted} onToggleMute={() => { const m = !muted; setMutedState(m); setMuted(m); if (!m) sfx.click(); }} onLogout={logout} onProfile={openProfile} />
       {game ? (
-        <GameScreen config={game} user={user} badge={badge} onExit={exitGame} onWinRecorded={() => setLbKey((k) => k + 1)} />
+        <GameScreen config={game} user={user} badge={badge} crownKey={crownKey} decorations={decorations} onExit={exitGame} onWinRecorded={() => setLbKey((k) => k + 1)} />
       ) : view === "profile" ? (
         <TrophyCase onBack={closeProfile} />
       ) : (
@@ -836,7 +901,7 @@ function Home() {
             </section>
           )}
           <WorldCup refreshKey={lbKey} />
-          <Leaderboard refreshKey={lbKey} />
+          <Leaderboard refreshKey={lbKey} crownKey={crownKey} />
           <footer className="border-t-[3px] border-slate-900 bg-slate-900 text-white py-10">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-4">
               <div className="flex items-center gap-3">

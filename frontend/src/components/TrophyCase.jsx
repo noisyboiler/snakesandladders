@@ -40,6 +40,9 @@ export function TrophyCase({ onBack }) {
       try {
         localStorage.setItem("slw-avatar", avatar);
         localStorage.setItem("slw-country", country);
+        if (data?.reward?.unlocked_decorations) {
+          localStorage.setItem("slw-decorations", JSON.stringify(data.reward.unlocked_decorations));
+        }
       } catch (e) {}
       toast.success("Explorer badge saved!");
     }
@@ -169,13 +172,16 @@ export function TrophyCase({ onBack }) {
             </>
           )}
           {(data.reward?.unlocked_decorations || []).length > 0 && (
-            <div className="flex flex-wrap gap-2 mt-4" data-testid="unlocked-decorations-row">
-              {data.reward.unlocked_decorations.map((d) => (
-                <span key={d} className="border-[3px] border-slate-900 rounded-xl bg-violet-100 px-3 py-1.5 text-sm font-bold flex items-center gap-1.5">
-                  {d === "confetti" ? "🎊 Confetti Pop" : d === "stars" ? "✨ Star Sparkles" : "🎈 Party Balloons"}
-                </span>
-              ))}
-            </div>
+            <>
+              <div className="text-xs font-bold uppercase tracking-[0.2em] text-violet-600 mt-4 mb-2">Board decorations (show during your games)</div>
+              <div className="flex flex-wrap gap-2" data-testid="unlocked-decorations-row">
+                {data.reward.unlocked_decorations.map((d) => (
+                  <span key={d} className="border-[3px] border-slate-900 rounded-xl bg-violet-100 px-3 py-1.5 text-sm font-bold flex items-center gap-1.5">
+                    {d === "confetti" ? "🎊 Confetti Pop" : d === "stars" ? "✨ Star Sparkles" : "🎈 Party Balloons"}
+                  </span>
+                ))}
+              </div>
+            </>
           )}
         </div>
         <div className="mb-6">

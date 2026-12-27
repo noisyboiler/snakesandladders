@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { MYSTERY, THEMES, themeRules } from "../gameLogic";
 
-const MYSTERY_ICONS = { lucky: "🎁", freeze: "🧊", swap: "🌀", shield: "🛡️" };
+const MYSTERY_ICONS = { lucky: "🎁", freeze: "🧊", swap: "🌀", shield: "🛡️", double: "🎲", teleport: "🌟" };
 
 // boustrophedon: bottom row 1..10 left-to-right, next row 20..11, etc.
 function cellPos(n) {

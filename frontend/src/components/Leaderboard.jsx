@@ -9,7 +9,7 @@ const TABS = [
 ];
 const MEDALS = ["🥇", "🥈", "🥉"];
 
-export function Leaderboard({ refreshKey }) {
+export function Leaderboard({ refreshKey, crownKey }) {
   const [period, setPeriod] = useState("all");
   const [entries, setEntries] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -64,6 +64,7 @@ export function Leaderboard({ refreshKey }) {
                   <td className="px-4 py-3 font-semibold">
                     <span className="mr-2 text-lg">{String(e.avatar || "🦊").startsWith("http") ? "🧭" : e.avatar}</span>
                     {e.name}
+                    {crownKey && String(e.name).trim().toLowerCase() === crownKey && <span className="ml-1.5" title="This week's World Cup leader" data-testid={`crown-lb-${i}`}>👑</span>}
                   </td>
                   <td className="px-4 py-3 hidden sm:table-cell text-xl">{e.country || "🌍"}</td>
                   <td className="px-4 py-3 text-center font-display font-bold text-amber-600">{e.wins} 🏆</td>

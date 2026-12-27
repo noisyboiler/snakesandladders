@@ -61,3 +61,8 @@ Context: one page per world board (Egypt, Japan, Brazil, Arctic, Space, Safari).
 - "Safe Chat: Add preset friendly phrases for online games, with a switch parents can turn off"
 - "Chest Surprises: Let the daily chest also unlock new avatars and board decorations"
 - "Hall of Fame: Keep a page of past weekly World Cup champions so winners stay celebrated"
+
+## Round 9 (user request, verbatim)
+- "New Surprises: Add double-roll and teleport mystery squares to keep every game surprising"
+- "Board Decorations: Show unlocked confetti, stars and balloons on the board during games"
+- "Champion Crown: Show a crown next to this week's World Cup leader wherever their name appears"

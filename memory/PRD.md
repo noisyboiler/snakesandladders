@@ -68,6 +68,11 @@
 - Chest Surprises: daily chest now also unlocks bonus avatars (8 extra emojis, 35% chance) and board decorations (Confetti Pop, Star Sparkles, Party Balloons, 25% chance when no avatar roll); unlocked avatars selectable in badge picker, decorations shown as chips; stored in reward_stats.unlocked_avatars/unlocked_decorations
 - Hall of Fame: /hall-of-fame page listing past weekly World Cup champions (Mongo $dateTrunc weekly aggregation over wins_log, top winner per past week, newest first, latest crowned); linked from World Cup section, added to sitemap; seeded 3 past champions
 
+## Implemented (2026-12-27, Round 9 — new surprises, decorations, crowns)
+- New mystery squares: Double Roll 🎲 (square 25, roller keeps the turn) and Star Portal 🌟 (square 60, teleports to random square 1-99 with snake/ladder resolution at destination); both in frontend applyRoll + backend apply_roll (kept in sync), icons on board, mystery modals
+- Board Decorations: unlocked chest decorations now visibly animate on the game board (falling confetti, floating stars, rising balloons); synced via profile fetch + localStorage (slw-decorations)
+- Champion Crown: this week's World Cup leader gets a 👑 next to their name on the leaderboard rows and on in-game player chips (crownKey from /api/tournament top[0])
+
 ## Verified
 - curl: leaderboard (all/week/today), win post, auth/me 401 unauthenticated
 - WS test script: matchmaking, turn enforcement, updates broadcast to both, opponent_left
