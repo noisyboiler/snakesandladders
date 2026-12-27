@@ -135,9 +135,9 @@ export function WorldPage() {
                 { n: snakeCount, label: theme.key === "space" ? "Comet Slides" : theme.key === "arctic" ? "Polar Slides" : theme.key === "underwater" ? "Octopus Slides" : theme.key === "safari" ? "Python Slides" : "Snakes" },
                 { n: mysteryCount, label: "Mystery Squares" },
               ].map((s) => (
-                <div key={s.label} className="border-[3px] border-slate-900 rounded-2xl p-4 text-center" style={{ background: palette.surface }} data-testid={`stat-card-${s.label.replace(/\s+/g, "-").toLowerCase()}`}>
-                  <div className="font-display font-extrabold text-3xl" style={{ color: palette.accent }}>{s.n}</div>
-                  <div className="text-[11px] font-bold uppercase tracking-widest" style={{ color: "#475569" }}>{s.label}</div>
+                <div key={s.label} className="border-[3px] border-slate-900 rounded-2xl bg-white p-4 text-center" data-testid={`stat-card-${s.label.replace(/\s+/g, "-").toLowerCase()}`}>
+                  <div className="font-display font-extrabold text-3xl" style={{ color: palette.snake }}>{s.n}</div>
+                  <div className="text-[11px] font-bold uppercase tracking-widest text-slate-600">{s.label}</div>
                 </div>
               ))}
             </div>
@@ -159,8 +159,8 @@ export function WorldPage() {
           <motion.div initial={{ opacity: 0, scale: 0.92 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.15 }}>
             <div className="border-[4px] border-slate-900 rounded-3xl p-4 shadow-[0_10px_0_0_rgba(15,23,42,0.9)]" style={{ background: palette.surface }} data-testid="world-board-preview">
               <div className="flex items-center justify-between px-1 pb-2">
-                <span className="font-display font-bold text-xs tracking-widest uppercase" style={{ color: dark ? "#F4F1E8" : "#475569" }}>{theme.name}</span>
-                <span className="font-mono-micro text-[10px]" style={{ color: dark ? "#CBD5E1" : "#94A3B8" }}>{theme.flag} {theme.place}</span>
+                <span className="font-display font-bold text-xs tracking-widest uppercase" style={{ color: "#0F172A" }}>{theme.name}</span>
+                <span className="font-mono-micro text-[10px]" style={{ color: "#475569" }}>{theme.flag} {theme.place}</span>
               </div>
               <BoardSvg theme={key} players={previewPlayers} />
             </div>

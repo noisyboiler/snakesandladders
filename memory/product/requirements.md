@@ -127,3 +127,17 @@ once signed in, create "set player name" option at top of page and that is what 
 allow players to change their "player name" at any time
 add a "randomise player name" option and add film and book categories to steer the random name"
 Context: a custom explorer name field already exists inside the Trophy Case (Round 18, with kid-safety filtering, 20-character limit, wins carry over). This round moves it to the top of the page for signed-in players.
+
+## Round 23 (user request, verbatim)
+"make the snakes look like snakes and ladders look like ladders. they look the same at the moment.
+once signed in, at the top of the page add a "set player name" button that changes your online appearance
+allow avatar upload for signed in players
+once selected a theme auto scroll down to step 3
+allow up to 10 players"
+Context: Round 22 added a pencil next to the name in the header; the user is asking for a clearly labelled "set player name" button at the top once signed in. Uploaded avatars are shown publicly on a kids' site, so keep them kid-safe. Applies to all boards (game boards, world page previews, home illustration), in light and dark themes.
+
+## Round 24 (user request, verbatim)
+"put a "start" button at top that plays random named robots so people can play a game in one click. make sure playesr know that they are playing against the computer and not other humans."
+
+## Round 25 (user decision)
+Avatar uploads: user chose "Drawings or cartoon pictures, not real faces". Uploads should guide kids to drawings/cartoons and not real faces.

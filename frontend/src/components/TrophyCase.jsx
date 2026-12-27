@@ -6,7 +6,7 @@ import { ParentalControls } from "./ParentalControls";
 import { FlagPassport } from "./FlagPassport";
 import { sfx } from "../sounds";
 import { toast } from "sonner";
-import { ArrowLeft, Trophy } from "lucide-react";
+import { ArrowLeft, Trophy, Upload } from "lucide-react";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
@@ -16,6 +16,29 @@ export function TrophyCase({ onBack }) {
   const [country, setCountry] = useState("🌍");
   const [name, setName] = useState("");
   const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
+
+  const onUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 2 * 1024 * 1024) { toast.error("That image is too big — pick one under 2MB"); return; }
+    setUploading(true);
+    sfx.click();
+    const fd = new FormData();
+    fd.append("file", file);
+    const res = await fetch(`${API}/profile/avatar`, { method: "POST", credentials: "include", body: fd }).catch(() => null);
+    setUploading(false);
+    e.target.value = "";
+    if (res && res.ok) {
+      const d = await res.json();
+      setAvatar(d.avatar);
+      toast.success("Avatar uploaded! Press Save My Badge to keep it.");
+      sfx.win();
+    } else {
+      const err = res ? await res.json().catch(() => ({})) : {};
+      toast.error(err.detail || "Upload failed — try another image");
+    }
+  };
 
   useEffect(() => {
     fetch(`${API}/profile/me`, { credentials: "include" })
@@ -90,8 +113,10 @@ export function TrophyCase({ onBack }) {
 
       <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} className="border-[3px] border-slate-900 rounded-3xl bg-white p-6 sm:p-8 shadow-[0_8px_0_0_rgba(15,23,42,0.9)] mb-8">
         <div className="flex flex-col sm:flex-row items-center gap-6">
-          <div className="w-24 h-24 rounded-full border-[3px] border-slate-900 bg-amber-100 flex items-center justify-center text-5xl shrink-0" data-testid="profile-avatar-display">
-            {avatar}
+          <div className="w-24 h-24 rounded-full border-[3px] border-slate-900 bg-amber-100 flex items-center justify-center text-5xl shrink-0 overflow-hidden" data-testid="profile-avatar-display">
+            {String(avatar).startsWith("/api/") ? (
+              <img src={`${API.replace("/api", "")}${avatar}`} alt="Your avatar" className="w-full h-full object-cover" />
+            ) : avatar}
           </div>
           <div className="text-center sm:text-left">
             <div className="font-display font-extrabold text-2xl sm:text-3xl">{data.user.name}</div>
@@ -151,7 +176,7 @@ export function TrophyCase({ onBack }) {
         <h3 className="font-display font-bold text-xl mb-4">Pick your explorer badge</h3>
         <div className="mb-5">
           <div className="text-xs font-bold uppercase tracking-[0.2em] text-slate-500 mb-2">Avatar</div>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2 items-center">
             {AVATARS.map((a) => (
               <button
                 key={a}
@@ -162,7 +187,18 @@ export function TrophyCase({ onBack }) {
                 {a}
               </button>
             ))}
+            <label data-testid="avatar-upload-label" className={`toy-btn w-12 h-12 rounded-xl bg-violet-200 flex items-center justify-center cursor-pointer hover:bg-violet-300 ${avatar.startsWith("/api/") ? "ring-4 ring-violet-400" : ""}`} title="Upload a drawing or cartoon picture — not a photo of your face">
+              {uploading ? <span className="text-lg">⏳</span> : <Upload size={20} />}
+              <input data-testid="avatar-upload-input" type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={onUpload} disabled={uploading} />
+            </label>
           </div>
+          {avatar.startsWith("/api/") && (
+            <div className="flex items-center gap-2 mt-2" data-testid="uploaded-avatar-preview">
+              <img src={`${API.replace("/api", "")}${avatar}`} alt="Your uploaded avatar" className="w-12 h-12 rounded-xl border-[3px] border-slate-900 object-cover" />
+              <span className="text-xs font-bold text-violet-600">Your uploaded drawing — visible worldwide!</span>
+            </div>
+          )}
+          <p className="text-[11px] font-semibold text-slate-500 mt-1.5" data-testid="avatar-upload-guidance">Upload a drawing or cartoon picture you love — not a photo of your face. It will be shown to players worldwide. JPG, PNG or WebP under 2MB.</p>
           {(data.reward?.unlocked_avatars || []).length > 0 && (
             <>
               <div className="text-xs font-bold uppercase tracking-[0.2em] text-amber-600 mt-4 mb-2">Chest-unlocked avatars</div>

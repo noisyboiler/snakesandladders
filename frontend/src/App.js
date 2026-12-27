@@ -199,18 +199,27 @@ function MiniBoard() {
           <text x={x * 10 + 1.2} y={y * 10 + 3.6} fontSize="3" fill={numFill} opacity="0.9" fontFamily="JetBrains Mono, monospace" fontWeight="700">{n}</text>
         </g>
       ))}
-      {/* ladder */}
-      <g stroke="#10B981" strokeLinecap="round">
-        <line x1="7" y1="45" x2="23" y2="15" strokeWidth="1.6" />
-        <line x1="10" y1="45" x2="26" y2="15" strokeWidth="1.6" />
-        {[0.2, 0.45, 0.7].map((f) => (
-          <line key={f} x1={7 + 16 * f} y1={45 - 30 * f} x2={10 + 16 * f} y2={45 - 30 * f} strokeWidth="1.3" />
+      {/* ladder: two rails + rungs */}
+      <g strokeLinecap="round">
+        <line x1="6" y1="45" x2="22" y2="15" stroke="#0F172A" strokeOpacity="0.3" strokeWidth="2.4" />
+        <line x1="11" y1="45" x2="27" y2="15" stroke="#0F172A" strokeOpacity="0.3" strokeWidth="2.4" />
+        <line x1="6" y1="45" x2="22" y2="15" stroke="#10B981" strokeWidth="1.7" />
+        <line x1="11" y1="45" x2="27" y2="15" stroke="#10B981" strokeWidth="1.7" />
+        {[0.16, 0.36, 0.56, 0.76].map((f) => (
+          <line key={f} x1={6 + 16 * f} y1={45 - 30 * f} x2={11 + 16 * f} y2={45 - 30 * f} stroke="#10B981" strokeWidth="1.4" />
         ))}
       </g>
-      {/* snake */}
-      <path d="M 52 8 Q 40 22 34 38" fill="none" stroke="#E11D48" strokeWidth="2.4" strokeLinecap="round" />
-      <circle cx="52" cy="8" r="2.6" fill="#E11D48" stroke="#0F172A" strokeWidth="0.5" />
-      <circle cx="52.8" cy="7.2" r="0.5" fill="#FFFDF7" />
+      {/* snake: wavy body, head, eyes, tongue */}
+      <g>
+        <path d="M 52 8 C 46 12, 58 16, 50 20 C 42 24, 50 28, 42 32 C 38 34, 36 36, 34 38" fill="none" stroke="#0F172A" strokeOpacity="0.35" strokeWidth="3.2" strokeLinecap="round" />
+        <path d="M 52 8 C 46 12, 58 16, 50 20 C 42 24, 50 28, 42 32 C 38 34, 36 36, 34 38" fill="none" stroke="#E11D48" strokeWidth="2.4" strokeLinecap="round" />
+        <path d="M 52 8 C 46 12, 58 16, 50 20 C 42 24, 50 28, 42 32 C 38 34, 36 36, 34 38" fill="none" stroke="#FFFDF7" strokeOpacity="0.35" strokeWidth="0.6" strokeDasharray="1.5 2" strokeLinecap="round" />
+        <path d="M 50.5 5.5 L 56 8 L 50.5 10.5 Z" fill="#E11D48" stroke="#0F172A" strokeWidth="0.5" strokeLinejoin="round" />
+        <circle cx="52.2" cy="6.8" r="0.5" fill="#FFFDF7" />
+        <circle cx="52.2" cy="9.2" r="0.5" fill="#FFFDF7" />
+        <path d="M 56 8 l 1.4 0 m 0 0 l -0.4 -0.5 m 0.4 0.5 l -0.4 0.5" stroke="#EF4444" strokeWidth="0.4" fill="none" strokeLinecap="round" />
+        <circle cx="34" cy="38" r="0.8" fill="#E11D48" stroke="#0F172A" strokeWidth="0.4" />
+      </g>
       {/* tokens */}
       <circle cx="25" cy="37" r="2.8" fill="#FF4757" stroke="#0F172A" strokeWidth="0.6" />
       <text x="25" y="38.7" fontSize="3.4" textAnchor="middle">🦊</text>
@@ -222,7 +231,7 @@ function MiniBoard() {
   );
 }
 
-function Hero({ onPlay }) {
+function Hero({ onPlay, onQuickStart }) {
   return (
     <section className="relative overflow-hidden bg-[#FFFDF7] checker-bg" data-testid="hero-section">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-14 pb-16 sm:pt-20 sm:pb-24 grid lg:grid-cols-2 gap-12 items-center relative">
@@ -262,14 +271,20 @@ function Hero({ onPlay }) {
           >
             The board game you love — bigger, brighter and around the globe! Race up 100 squares across Egypt, Japan and Brazil. Climb magic ladders, dodge slippery snakes, and shake the wobbly dice to win the Golden Trophy.
           </motion.p>
-          <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.95 }} className="mt-8 flex flex-wrap gap-3">
+          <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.95 }} className="mt-8 flex flex-wrap gap-3 items-center">
             <button data-testid="hero-play-button" onClick={onPlay} className="toy-btn rounded-2xl bg-amber-400 px-7 py-4 font-display font-bold text-lg hover:bg-slate-900 hover:text-white flex items-center gap-2">
               <Play size={20} /> Play the Board Game
+            </button>
+            <button data-testid="quick-start-button" onClick={onQuickStart} className="toy-btn rounded-2xl bg-emerald-400 px-7 py-4 font-display font-bold text-lg hover:bg-slate-900 hover:text-white flex items-center gap-2">
+              <Bot size={20} /> Start Game
             </button>
             <a href="#leaderboard" data-testid="hero-leaderboard-link" className="toy-btn rounded-2xl bg-white px-7 py-4 font-display font-bold text-lg hover:bg-slate-900 hover:text-white flex items-center gap-2">
               <Globe size={20} /> Leaderboard
             </a>
           </motion.div>
+          <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.1 }} className="mt-2.5 text-sm font-bold text-emerald-600" data-testid="quick-start-note">
+            🤖 One click — instant game against computer robots, not real humans
+          </motion.p>
         </div>
         <motion.div
           initial={{ opacity: 0, scale: 0.85, rotate: 6 }}
@@ -394,7 +409,12 @@ function Setup({ user, onGoogle, onStart, onOnline, onlineState, onCancelSearch,
         <div className="text-xs font-bold uppercase tracking-[0.25em] text-slate-500 mb-2">{user ? "Step 1 · Pick your world" : "Step 2 · Pick your world"}</div>
         <h2 className="font-display font-extrabold text-2xl sm:text-3xl lg:text-4xl tracking-tight mb-6">Choose a Board Theme</h2>
         <div className="mb-12">
-          <ThemePicker value={theme} onChange={setTheme} />
+          <ThemePicker value={theme} onChange={(t) => {
+            setTheme(t);
+            setTimeout(() => {
+              document.querySelector('[data-testid="player-mode-select"]')?.scrollIntoView({ behavior: "smooth", block: "center" });
+            }, 150);
+          }} />
           <div className="flex flex-wrap gap-x-4 gap-y-2 mt-4">
             {Object.values(THEMES).map((t) => (
               <Link key={t.key} to={`/world/${t.key}`} className="text-xs font-bold text-slate-500 hover:text-slate-900 underline underline-offset-2" data-testid={`world-link-${t.key}`}>
@@ -408,9 +428,9 @@ function Setup({ user, onGoogle, onStart, onOnline, onlineState, onCancelSearch,
         <h2 className="font-display font-extrabold text-2xl sm:text-3xl lg:text-4xl tracking-tight mb-6">Game Mode</h2>
         <div className="grid sm:grid-cols-3 gap-4 mb-8" data-testid="player-mode-select">
           {[
-            { key: "bots", icon: <Bot size={26} />, title: "vs Friendly Bots", desc: "Play with 1-3 cheerful computer pals" },
-            { key: "pass", icon: <Users size={26} />, title: "Pass & Play", desc: "2-4 players on this device" },
-            { key: "online", icon: <Globe size={26} />, title: "World Match", desc: "Live match with a kid somewhere on Earth" },
+            { key: "bots", icon: <Bot size={26} />, title: "vs Robot Players", desc: "Play with 1-9 computer robots — not real humans" },
+            { key: "pass", icon: <Users size={26} />, title: "Pass & Play", desc: "2-10 players on this device" },
+            { key: "online", icon: <Globe size={26} />, title: "World Match", desc: "Live match with a real kid somewhere on Earth" },
           ].map((m) => (
             <button
               key={m.key}
@@ -428,8 +448,8 @@ function Setup({ user, onGoogle, onStart, onOnline, onlineState, onCancelSearch,
         {mode !== "online" && (
           <div className="mb-8" data-testid="player-count-select">
             <div className="font-display font-bold mb-3">How many players?</div>
-            <div className="flex gap-2">
-              {[2, 3, 4].map((n) => (
+            <div className="flex gap-2 flex-wrap">
+              {[2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => (
                 <button
                   key={n}
                   data-testid={`player-count-${n}`}
@@ -782,6 +802,16 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
               👀 {spectatorCount} watching
             </div>
           )}
+        </div>
+      )}
+
+      {mode === "bots" && (
+        <div className="mb-6 rounded-2xl border-[3px] border-slate-900 bg-sky-100 px-5 py-4 flex items-center gap-3" data-testid="robots-banner">
+          <div className="text-3xl">🤖</div>
+          <div>
+            <div className="font-display font-extrabold text-lg on-bright">You're playing against computer robots!</div>
+            <div className="text-sm font-semibold on-bright-soft">These are not real humans — just friendly robot players rolling the dice.</div>
+          </div>
         </div>
       )}
 
@@ -1205,6 +1235,16 @@ function Home() {
     window.scrollTo({ top: 0, behavior: "instant" });
   };
 
+  const quickStart = () => {
+    sfx.go();
+    const themeKeys = Object.keys(THEMES);
+    const theme = themeKeys[Math.floor(Math.random() * themeKeys.length)];
+    const count = 2 + Math.floor(Math.random() * 3); // you + 1-2 robots
+    toast.info("Playing against computer robots — not real humans!", { icon: "🤖" });
+    setGame({ theme, mode: "bots", count });
+    window.scrollTo({ top: 0, behavior: "instant" });
+  };
+
   const cleanupWs = () => {
     if (wsRef.current) {
       try { wsRef.current.send(JSON.stringify({ type: "cancel" })); wsRef.current.close(); } catch (e) {}
@@ -1268,7 +1308,7 @@ function Home() {
         <TrophyCase onBack={closeProfile} />
       ) : (
         <>
-          <Hero onPlay={scrollToPlay} />
+          <Hero onPlay={scrollToPlay} onQuickStart={quickStart} />
           <Setup user={user} onGoogle={onGoogle} onStart={startLocal} onOnline={startOnline} onlineState={onlineState} onCancelSearch={cleanupWs} onMagicRequest={requestMagicLink} />
           {user && (
             <section className="max-w-5xl mx-auto px-4 sm:px-6 pb-14" data-testid="online-players-section">

@@ -33,13 +33,13 @@ export function themeRules(theme) {
 }
 
 const DARK_THEME_OVERRIDES = {
-  egypt: { surface: "#241A04", cellA: "#4A3810", cellB: "#5C4718", snake: "#D97706", ladder: "#FBBF24" },
-  japan: { surface: "#2A0E16", cellA: "#521A28", cellB: "#64202F", snake: "#FB7185", ladder: "#F43F5E" },
-  brazil: { surface: "#03231A", cellA: "#0B4030", cellB: "#10503C", snake: "#34D399", ladder: "#10B981" },
-  arctic: { surface: "#041E2E", cellA: "#0B3850", cellB: "#104764", snake: "#38BDF8", ladder: "#7DD3FC" },
-  space: { surface: "#0E0B2E", cellA: "#1E1A50", cellB: "#2A2464", snake: "#A5B4FC", ladder: "#818CF8" },
-  safari: { surface: "#2A1503", cellA: "#4E290B", cellB: "#5F3410", snake: "#FB923C", ladder: "#FDBA74" },
-  underwater: { surface: "#02201C", cellA: "#093F38", cellB: "#0E5047", snake: "#2DD4BF", ladder: "#5EEAD4" },
+  egypt: { surface: "#241A04", cellA: "#4A3810", cellB: "#5C4718", snake: "#F59E0B", ladder: "#FBBF24" },
+  japan: { surface: "#2A0E16", cellA: "#521A28", cellB: "#64202F", snake: "#FB7185", ladder: "#FBBF24" },
+  brazil: { surface: "#03231A", cellA: "#0B4030", cellB: "#10503C", snake: "#E879F9", ladder: "#FBBF24" },
+  arctic: { surface: "#041E2E", cellA: "#0B3850", cellB: "#104764", snake: "#38BDF8", ladder: "#FBBF24" },
+  space: { surface: "#0E0B2E", cellA: "#1E1A50", cellB: "#2A2464", snake: "#A5B4FC", ladder: "#FBBF24" },
+  safari: { surface: "#2A1503", cellA: "#4E290B", cellB: "#5F3410", snake: "#FB923C", ladder: "#FBBF24" },
+  underwater: { surface: "#02201C", cellA: "#093F38", cellB: "#0E5047", snake: "#2DD4BF", ladder: "#FBBF24" },
 };
 
 export function isDarkMode() {
@@ -70,13 +70,34 @@ export const TOKENS = [
   { name: "Panda Zen", color: "#2ED573", avatar: "🐼" },
   { name: "Aqua Otter", color: "#1E90FF", avatar: "🦦" },
   { name: "Sunny Lion", color: "#FFA502", avatar: "🦁" },
+  { name: "Violet Owl", color: "#A855F7", avatar: "🦉" },
+  { name: "Teal Gecko", color: "#14B8A6", avatar: "🦎" },
+  { name: "Rosy Bunny", color: "#F472B6", avatar: "🐰" },
+  { name: "Cobalt Crane", color: "#3B82F6", avatar: "🦢" },
+  { name: "Amber Badger", color: "#B45309", avatar: "🦡" },
+  { name: "Crimson Jaguar", color: "#DC2626", avatar: "🐆" },
 ];
 
-export const BOT_NAMES = [
+export const EXTRA_BOT_NAMES = [
+  { name: "Aurora Bot", country: "❄️" },
+  { name: "Rocket Bot", country: "🚀" },
+  { name: "Safari Bot", country: "🦒" },
+  { name: "Reef Bot", country: "🌊" },
+  { name: "Carnival Bot", country: "🎉" },
+  { name: "Sakura Bot", country: "🌸" },
+  { name: "Oasis Bot", country: "🏜️" },
+  { name: "Glacier Bot", country: "🧊" },
+  { name: "Comet Bot", country: "☄️" },
+];
+
+export const ALL_BOT_NAMES = [
   { name: "Pharaoh Bot", country: "🇪🇬" },
   { name: "Ninja Bot", country: "🇯🇵" },
   { name: "Samba Bot", country: "🇧🇷" },
+  ...EXTRA_BOT_NAMES,
 ];
+
+export const BOT_NAMES = ALL_BOT_NAMES;
 
 export const THEMES = {
   egypt: {
@@ -90,7 +111,7 @@ export const THEMES = {
     cellA: "#FEF3C7",
     cellB: "#FDE68A",
     snake: "#B45309",
-    ladder: "#F59E0B",
+    ladder: "#92400E",
     badge: "Golden Scarab & Oasis Ladders",
     mascot: "🐫",
     image: "https://images.unsplash.com/photo-1678038592327-c5730737f867?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzMjV8MHwxfHNlYXJjaHw0fHxlZ3lwdCUyMHB5cmFtaWRzJTIwZGVzZXJ0JTIwc3Vuc2V0fGVufDB8fHx8MTc5ODMxNTY3M3ww&ixlib=rb-4.1.0&q=85",
@@ -106,7 +127,7 @@ export const THEMES = {
     cellA: "#FFE4E6",
     cellB: "#FECDD3",
     snake: "#9F1239",
-    ladder: "#F43F5E",
+    ladder: "#92400E",
     badge: "Bonsai Ladders & Dragon Slides",
     mascot: "🐉",
     image: "https://images.unsplash.com/photo-1617599137346-98e7c279ebe6?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1ODR8MHwxfHNlYXJjaHwyfHxqYXBhbiUyMGt5b3RvJTIwc2hyaW5lJTIwc2FrdXJhfGVufDB8fHx8MTc5ODMxNTY3M3ww&ixlib=rb-4.1.0&q=85",
@@ -122,7 +143,7 @@ export const THEMES = {
     cellA: "#D1FAE5",
     cellB: "#A7F3D0",
     snake: "#065F46",
-    ladder: "#10B981",
+    ladder: "#92400E",
     badge: "Vine Swings & Anaconda Slides",
     mascot: "🦜",
     image: "https://images.pexels.com/photos/9553184/pexels-photo-9553184.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
@@ -140,7 +161,7 @@ THEMES.arctic = {
   cellA: "#E0F2FE",
   cellB: "#BAE6FD",
   snake: "#0369A1",
-  ladder: "#38BDF8",
+  ladder: "#92400E",
   badge: "Glacial Ladders & Polar Slide Run",
   mascot: "🐧",
   image: "https://images.unsplash.com/photo-1517928260182-5688aead3066?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1OTV8MHwxfHNlYXJjaHw0fHxhdXJvcmElMjBib3JlYWxpcyUyMHBvbGFyJTIwaWNlfGVufDB8fHx8MTc5ODMxOTkxMHww&ixlib=rb-4.1.0&q=85",
@@ -156,7 +177,7 @@ THEMES.space = {
   cellA: "#E0E7FF",
   cellB: "#C7D2FE",
   snake: "#1E1B4B",
-  ladder: "#818CF8",
+  ladder: "#92400E",
   badge: "Rocket Launchers & Comet Slides",
   mascot: "👾",
   image: "https://images.unsplash.com/photo-1747422337031-d936b035401a?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDk1Nzh8MHwxfHNlYXJjaHwxfHxyb2NrZXQlMjBwbGFuZXRzJTIwc3BhY2UlMjBzdGFyc3xlbnwwfHx8fDE3OTgzMTk5MTB8MA&ixlib=rb-4.1.0&q=85",
@@ -172,7 +193,7 @@ THEMES.safari = {
   cellA: "#FFEDD5",
   cellB: "#FED7AA",
   snake: "#C2410C",
-  ladder: "#FB923C",
+  ladder: "#92400E",
   badge: "Giraffe Heights & Python Slides",
   mascot: "🦒",
   image: "https://images.unsplash.com/photo-1523805009345-7448845a9e53?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjY2NjV8MHwxfHNlYXJjaHw0fHxzYWZhcmklMjBzYXZhbm5hJTIwc3Vuc2V0JTIwd2lsZGxpZmV8ZW58MHx8fHwxNzk4MzE5OTEwfDA&ixlib=rb-4.1.0&q=85",
@@ -189,7 +210,7 @@ THEMES.underwater = {
   cellA: "#CCFBF1",
   cellB: "#99F6E4",
   snake: "#0F766E",
-  ladder: "#14B8A6",
+  ladder: "#92400E",
   badge: "Coral Ladders & Octopus Slides",
   mascot: "🐙",
   image: "https://images.pexels.com/photos/20443161/pexels-photo-20443161.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",

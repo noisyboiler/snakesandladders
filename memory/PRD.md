@@ -137,6 +137,23 @@
 - Randomise player name: GET /api/names/random?category=animals|film|book (adjective + themed noun + number); category chips (🦁 Animals, 🎬 Film, 📚 Book) + "Randomise!" button in the name editor
 - Trophy Case name input removed (top-of-page editor is now the single place)
 
+## Implemented (2026-12-27, Round 25 — kid-safe avatar guidance + see-through ladder fix)
+- Avatar upload guidance updated to the user's Round 25 choice: kids should upload "a drawing or cartoon picture you love — not a photo of your face" (Trophy Case helper text + upload tooltip + preview caption now say "Your uploaded drawing"); upload UI itself unchanged (Emergent Object Storage)
+- Ladder rendering fixed (user-reported bug on /world/egypt): ladders were rendering as solid filled brown bars. Now classic see-through ladders in the shared BoardSvg — two thin separate wooden rails with open board space between them and clear horizontal rungs at even spacing, thin dark halo under wood for contrast; dark-mode ladder colour lifted to #FBBF24 so rungs pop on night boards; light stays wood-brown #92400E
+- World page stat cards: fixed dark-on-dark numbers/labels on Space/Safari/Underwater light mode (cards now always white bg with readable ink)
+- Verified: screenshots of all 7 worlds (egypt, japan, brazil, arctic, space, safari, underwater) in light AND dark — ladders read as ladders everywhere; live quick-play robot game board confirmed with robots banner; avatar guidance lives behind sign-in on Trophy Case (code-verified; not screenshot-verified without a signed-in session)
+
+## Implemented (2026-12-27, Round 24 + fix — quick-start robots, ladder/snake colour fix)
+- Hero "🤖 Start Game" button: one click starts a bots game on a random world with 2-4 players; robots-banner ("You're playing against computer robots! not real humans") shows during bots games; bots mode card renamed "vs Robot Players"
+- Ladder/snake colour fix: ladders are now universal wood-brown (#92400E light, #D97706 dark) with thicker rails + denser bold rungs; snakes keep per-world colours (Egypt desert orange, Brazil pink, etc.), slimmer bodies so they never read as ladders; verified on egypt/japan/safari/brazil light+dark
+
+## Implemented (2026-12-27, Round 23 — snakes/ladders look, set-name, avatars, 10 players)
+- Board visuals: snakes now wavy tapered bodies with triangular heads, eyes, forked tongues, belly stripes, tail rattles; ladders now real two-rail ladders with perpendicular rungs (both in BoardSvg for all 7 worlds + hero MiniBoard, light and dark)
+- "Set Player Name" labeled button in header (was pencil-only)
+- Avatar upload: POST /api/profile/avatar (Emergent Object Storage, jpg/png/webp ≤2MB, kid-safe guidance text), GET /api/avatars/{path} public serve; Trophy Case upload button + preview; uploaded avatar URL propagates to leaderboard stats; avatar_display renders images
+- Theme pick auto-scrolls to Step 3 (game mode)
+- Up to 10 players local (2-10 buttons, 10 TOKENS + 12 bot names, 3x3 token stacking on cells)
+
 ## Verified
 - curl: leaderboard (all/week/today), win post, auth/me 401 unauthenticated
 - WS test script: matchmaking, turn enforcement, updates broadcast to both, opponent_left

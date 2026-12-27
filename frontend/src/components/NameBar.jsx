@@ -91,13 +91,14 @@ export function NameBar({ user, onNameSaved }) {
         </div>
       ) : (
         <button
-          data-testid="edit-player-name-button"
+          data-testid="set-player-name-button"
           onClick={() => { sfx.click(); setEditing(true); }}
-          className="flex items-center gap-2 bg-amber-300 border-[3px] border-slate-900 rounded-xl px-3 py-2 font-display font-bold text-sm hover:bg-amber-400 transition-colors"
-          title="Change your player name"
+          className="flex items-center gap-2 bg-amber-300 border-[3px] border-slate-900 rounded-xl px-3.5 py-2 font-display font-bold text-sm hover:bg-amber-400 transition-colors"
+          title="Set the name the world sees"
         >
-          <span className="max-w-[110px] truncate">{user.name}</span>
           <Pencil size={14} />
+          <span className="hidden sm:inline">Set Player Name</span>
+          <span className="max-w-[110px] truncate text-xs opacity-70">({user.name})</span>
         </button>
       )}
     </div>

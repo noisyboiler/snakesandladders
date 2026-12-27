@@ -10,10 +10,12 @@ from pathlib import Path
 from typing import Optional
 
 from emailer import EMAIL_FROM_NAME, send_email
+from storage import APP_NAME, get_object, put_object
 
 import httpx
 from dotenv import load_dotenv
-from fastapi import FastAPI, APIRouter, Request, Response, HTTPException, WebSocket, WebSocketDisconnect, Query
+from fastapi import FastAPI, APIRouter, Request, Response, HTTPException, WebSocket, WebSocketDisconnect, Query, UploadFile, File
+from starlette.concurrency import run_in_threadpool
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 from pymongo import ASCENDING, DESCENDING, IndexModel
@@ -406,6 +408,48 @@ async def random_name(category: str = Query("animals", pattern="^(animals|film|b
     noun = random.choice(NAME_NOUNS[category])
     num = random.randint(1, 99)
     return {"name": f"{adj} {noun} {num}"}
+
+
+# ---------------- Avatar uploads (kid-safe: emoji + animal photos only) ----------------
+AVATAR_MIME = {"jpg": "image/jpeg", "jpeg": "image/jpeg", "png": "image/png", "webp": "image/webp"}
+MAX_AVATAR_BYTES = 2 * 1024 * 1024
+
+
+@api.post("/profile/avatar")
+async def upload_avatar(request: Request, file: UploadFile = File(...)):
+    user = await current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Not signed in")
+    data = await file.read()
+    if len(data) > MAX_AVATAR_BYTES:
+        raise HTTPException(status_code=413, detail="That image is too big — pick one under 2MB")
+    ext = file.filename.rsplit(".", 1)[-1].lower() if "." in (file.filename or "") else ""
+    if ext not in AVATAR_MIME:
+        raise HTTPException(status_code=422, detail="Please upload a JPG, PNG or WebP image")
+    content_type = AVATAR_MIME[ext]
+    if file.content_type and file.content_type not in AVATAR_MIME.values():
+        raise HTTPException(status_code=422, detail="Please upload a JPG, PNG or WebP image")
+    path = f"{APP_NAME}/avatars/{user['user_id']}/{uuid.uuid4()}.{ext}"
+    try:
+        result = await run_in_threadpool(put_object, path, data, content_type)
+    except Exception:
+        raise HTTPException(status_code=502, detail="Could not save the image right now — try again")
+    avatar_url = f"/api/avatars/{result['path']}"
+    await db.users.update_one({"user_id": user["user_id"]}, {"$set": {"avatar": avatar_url, "avatar_path": result["path"]}})
+    name_key = user.get("name", "").strip().lower()[:30]
+    await db.player_stats.update_one({"name_key": name_key}, {"$set": {"avatar": avatar_url}})
+    return {"ok": True, "avatar": avatar_url}
+
+
+@api.get("/avatars/{path:path}")
+async def get_avatar(path: str):
+    if not path.startswith(f"{APP_NAME}/avatars/"):
+        raise HTTPException(status_code=404, detail="Not found")
+    try:
+        data, content_type = await run_in_threadpool(get_object, path)
+    except Exception:
+        raise HTTPException(status_code=404, detail="Avatar not found")
+    return Response(content=data, media_type=content_type, headers={"Cache-Control": "public, max-age=86400"})
 
 
 # ---------------- Profiles / Trophy Case ----------------
