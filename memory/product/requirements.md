@@ -163,3 +163,14 @@ Context: an "Explorers Online Now" panel and one-to-one challenge invites alread
 "replace "start game" with "instant game against robots" and "play the boardgame" with "play the world and friends"
 instant game against robots should randomise number of robots"
 Context: these are the two buttons in the home page hero — the green "🤖 Start Game" one-click robot button (Round 24) and the yellow "Play the Board Game" button.
+
+## Round 31 (user request, verbatim)
+- "Online Count: Show guests how many explorers are online right now, without any names"
+- "Mega Robot Race: Now and then, surprise kids with up to 9 robots in an instant game"
+- "Class Codes: Let teachers create a class code so whole classrooms can play kids worldwide"
+- "Winning Replay: Replay the final climb to square 100 in slow motion with confetti"
+Context: also confirm the real robot-count range of "Instant Game vs Robots" — the Round 30 report said 1–3 robots but its own tests produced 4 robots.
+
+## Round 31 change (user, verbatim)
+"hide classroom features until i figure out how to do it safely"
+Context: Class Codes (Round 31) should not be visible to anyone on the site for now; keep the work so it can be switched on later.

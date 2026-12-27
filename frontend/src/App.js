@@ -574,6 +574,12 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
   const logRef = useRef(null);
   const winSent = useRef(false);
   const reactionId = useRef(0);
+  const [replay, setReplay] = useState(null);
+  const replayTimer = useRef(null);
+  const winnerPosRef = useRef(null);
+  const winnerNameRef = useRef(null);
+  const replayDone = useRef(false);
+  const [showWinDialog, setShowWinDialog] = useState(true);
 
   const pushLog = useCallback((msg) => setLog((l) => [...l.slice(-30), msg]), []);
 
@@ -849,6 +855,43 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
     }).then(() => onWinRecorded()).catch(() => {});
   };
 
+  // Winning replay: when someone wins, rewind to square 90 and replay the final climb in slow motion
+  useEffect(() => {
+    if (!winner) { replayDone.current = false; winnerPosRef.current = null; setShowWinDialog(true); return; }
+    const idx = players.findIndex((p) => p.name === winner.name);
+    if (idx < 0 || players[idx].pos !== 100 || replayDone.current) return;
+    replayDone.current = true;
+    winnerPosRef.current = idx;
+    winnerNameRef.current = winner.name;
+    setShowWinDialog(false);
+    setReplay({ idx, name: winner.name });
+    setPlayers((ps) => ps.map((p, i) => (i === idx ? { ...p, pos: 90 } : p)));
+    pushLog(`🎬 Winning replay! Watch ${winner.name}'s final climb...`);
+    let n = 90;
+    replayTimer.current = setInterval(() => {
+      n += 1;
+      sfx.step();
+      setPlayers((ps) => ps.map((p, i) => (i === idx ? { ...p, pos: n } : p)));
+      if (n >= 100) {
+        clearInterval(replayTimer.current);
+        replayTimer.current = null;
+        sfx.win();
+        setPlayers((ps) => ps.map((p, i) => (i === idx ? { ...p, rungF: undefined, rungTo: undefined } : p)));
+        setReplay(null);
+        setShowWinDialog(true);
+      }
+    }, 480);
+    return () => { if (replayTimer.current) { clearInterval(replayTimer.current); replayTimer.current = null; } };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [winner]);
+
+  const skipReplay = () => {
+    if (replayTimer.current) { clearInterval(replayTimer.current); replayTimer.current = null; }
+    const idx = winnerPosRef.current;
+    if (idx != null) setPlayers((ps) => ps.map((p, i) => (i === idx ? { ...p, pos: 100, rungF: undefined, rungTo: undefined } : p)));
+    setReplay(null);
+    setShowWinDialog(true);
+  };
   // bot auto-turns
   useEffect(() => {
     if (mode === "online" || winner || rolling) return;
@@ -902,10 +945,10 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
       )}
 
       {mode === "bots" && (
-        <div className="mb-6 rounded-2xl border-[3px] border-slate-900 bg-sky-100 px-5 py-4 flex items-center gap-3" data-testid="robots-banner">
+        <div className={`mb-6 rounded-2xl border-[3px] border-slate-900 px-5 py-4 flex items-center gap-3 ${config.mega ? "bg-amber-300" : "bg-sky-100"}`} data-testid="robots-banner">
           <div className="text-3xl">🤖</div>
           <div>
-            <div className="font-display font-extrabold text-lg on-bright">You're playing against computer robots!</div>
+            <div className="font-display font-extrabold text-lg on-bright">{config.mega ? `🎉 MEGA ROBOT RACE! You vs ${config.count - 1} computer robots!` : "You're playing against computer robots!"}</div>
             <div className="text-sm font-semibold on-bright-soft">These are not real humans — just friendly robot players rolling the dice.{config.difficulty && config.difficulty !== "easy" ? ` Robot level: ${config.difficulty === "hard" ? "🦁 Hard" : "🦊 Medium"}.` : ""}</div>
           </div>
         </div>
@@ -1053,11 +1096,25 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
         </div>
       </div>
 
+      {replay && (
+        <div className="fixed inset-x-0 top-20 z-40 flex justify-center pointer-events-none">
+          <div className="bg-slate-900/95 border-[3px] border-amber-400 rounded-2xl px-6 py-4 flex items-center gap-4 shadow-2xl pointer-events-auto" data-testid="win-replay-banner">
+            <span className="text-3xl">🎬</span>
+            <div>
+              <div className="font-display font-extrabold text-amber-300 text-lg">Winning Replay!</div>
+              <div className="text-sm font-semibold text-amber-100/80">Watch {replay.name}'s final climb to the Golden Trophy...</div>
+            </div>
+            <button data-testid="skip-replay-button" onClick={skipReplay} className="toy-btn rounded-xl bg-amber-400 px-4 py-2 font-display font-bold text-sm hover:bg-white">
+              Skip ⏭
+            </button>
+          </div>
+        </div>
+      )}
       <MysteryModal event={mystery} onClose={() => setMystery(null)} />
       <WinnerDialog
-        winner={winner}
+        winner={showWinDialog ? winner : null}
         rematchLabel={mode === "online" ? (rematchState === "waiting" ? "Waiting for rival..." : "Rematch!") : mode === "spectate" ? "Back to Home" : "Play Again"}
-        onPlayAgain={() => { if (mode === "online") { requestRematch(); } else if (mode === "spectate") { onExit(); } else { winSent.current = false; setPlayers(buildPlayers(mode, config.count, user?.name)); setTurn(0); setWinner(null); setLastRoll(null); setDiceFace(1); setLog(["New game begins!"]); } }}
+        onPlayAgain={() => { if (mode === "online") { requestRematch(); } else if (mode === "spectate") { onExit(); } else { winSent.current = false; replayDone.current = false; winnerPosRef.current = null; setPlayers(buildPlayers(mode, config.count, user?.name)); setTurn(0); setWinner(null); setLastRoll(null); setDiceFace(1); setLog(["New game begins!"]); } }}
         onHome={onExit}
       />
     </section>
@@ -1077,6 +1134,7 @@ function Home() {
   const [decorations, setDecorations] = useState(readDecorations());
   const [crownKey, setCrownKey] = useState(null);
   const [onlineUsers, setOnlineUsers] = useState([]);
+  const [onlineCount, setOnlineCount] = useState(null);
   const [invite, setInvite] = useState(null); // {key,name,avatar,country,theme}
   const [challenging, setChallenging] = useState(null);
   const [selectedExplorers, setSelectedExplorers] = useState([]);
@@ -1104,6 +1162,7 @@ function Home() {
     const msg = JSON.parse(e.data);
     if (msg.type === "online_list") {
       setOnlineUsers(msg.users || []);
+      if (typeof msg.count === "number") setOnlineCount(msg.count);
     } else if (msg.type === "live_games") {
       setLiveGames(msg.games || []);
     } else if (msg.type === "friend_found") {
@@ -1360,9 +1419,15 @@ function Home() {
     sfx.go();
     const themeKeys = Object.keys(THEMES);
     const theme = themeKeys[Math.floor(Math.random() * themeKeys.length)];
-    const count = 2 + Math.floor(Math.random() * 4); // you + 1-3 robots (random)
-    toast.info(`Playing against ${count - 1} computer robot${count - 1 > 1 ? "s" : ""} — not real humans!`, { icon: "🤖" });
-    setGame({ theme, mode: "bots", count });
+    const mega = Math.random() < 0.2;
+    const robots = mega ? 5 + Math.floor(Math.random() * 5) : 1 + Math.floor(Math.random() * 3); // 1-3 robots, 20% mega: 5-9
+    if (mega) {
+      sfx.win();
+      toast.success(`🎉 MEGA ROBOT RACE! You vs ${robots} computer robots — not real humans!`, { icon: "🤖", duration: 6000 });
+    } else {
+      toast.info(`Playing against ${robots} computer robot${robots > 1 ? "s" : ""} — not real humans!`, { icon: "🤖" });
+    }
+    setGame({ theme, mode: "bots", count: robots + 1, mega });
     window.scrollTo({ top: 0, behavior: "instant" });
   };
 
@@ -1431,7 +1496,7 @@ function Home() {
         <>
           <Hero onPlay={scrollToPlay} onQuickStart={quickStart} />
           {!user && checked && (
-            <section className="max-w-5xl mx-auto px-4 sm:px-6 pb-10" data-testid="online-players-section">
+            <section className="max-w-5xl mx-auto px-4 sm:px-6 py-10" data-testid="online-players-section">
               <div className="border-[3px] border-slate-900 rounded-3xl bg-white p-6 shadow-[0_8px_0_0_rgba(15,23,42,0.9)] text-center">
                 <div className="flex items-center justify-center gap-3 mb-3">
                   <span className="relative flex h-3.5 w-3.5">
@@ -1440,7 +1505,10 @@ function Home() {
                   </span>
                   <h3 className="font-display font-bold text-xl">Explorers Online Now</h3>
                 </div>
-                <p className="font-semibold text-slate-600 text-sm mb-4" data-testid="online-signin-prompt">Sign in to see who's online right now and challenge them to a game — or pick a few explorers for a group match!</p>
+                <p className="font-semibold text-slate-600 text-sm mb-4" data-testid="online-signin-prompt">
+                  <span data-testid="guest-online-count" className="font-display font-extrabold text-emerald-600">{onlineCount !== null ? `${onlineCount} explorer${onlineCount === 1 ? "" : "s"} online right now! ` : ""}</span>
+                  Sign in to see who's online and challenge them to a game — or pick a few explorers for a group match!
+                </p>
                 <button data-testid="online-signin-button" onClick={onGoogle} className="toy-btn rounded-xl bg-emerald-400 px-6 py-3 font-display font-bold hover:bg-slate-900 hover:text-white">
                   Sign in to play together
                 </button>
@@ -1448,7 +1516,7 @@ function Home() {
             </section>
           )}
           {user && (
-            <section className="max-w-5xl mx-auto px-4 sm:px-6 pb-10" data-testid="online-players-section">
+            <section className="max-w-5xl mx-auto px-4 sm:px-6 py-10" data-testid="online-players-section">
               <div className="border-[3px] border-slate-900 rounded-3xl bg-white p-6 shadow-[0_8px_0_0_rgba(15,23,42,0.9)]">
                 <div className="flex items-center gap-3 mb-4">
                   <span className="relative flex h-3.5 w-3.5">

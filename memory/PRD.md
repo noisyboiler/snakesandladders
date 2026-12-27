@@ -137,6 +137,15 @@
 - Randomise player name: GET /api/names/random?category=animals|film|book (adjective + themed noun + number); category chips (🦁 Animals, 🎬 Film, 📚 Book) + "Randomise!" button in the name editor
 - Trophy Case name input removed (top-of-page editor is now the single place)
 
+## Implemented (2026-12-27, Round 31 + change — online count, mega race, win replay; Class Codes hidden)
+- Online Count for guests: ws online_list now carries a "count"; signed-out Explorers panel shows "N explorers online right now!" with no names
+- Mega Robot Race: instant games give 1–3 robots normally, with a 20% chance of a MEGA race vs 5–9 robots (golden banner "🎉 MEGA ROBOT RACE! You vs N computer robots!"); the robots banner names the robot count
+- Winning Replay: on any win the board rewinds the winner to square 90 and replays the final climb step-by-step (480ms/step) under a dark "🎬 Winning Replay!" banner with Skip; the winner dialog opens after; confetti shows with the dialog as before
+- Class Codes: full teacher-create / student-join / members-list backend (POST /api/classcode/create, /join, GET /mine, /members) + TrophyCase card built — then HIDDEN per user change ("hide classroom features until i figure out how to do it safely"): component returns null behind CLASS_CODES_ENABLED=false; no routes, sitemap entries, or mentions anywhere. Flip the flag to enable later
+- Spacing fix: online-players sections now py-10 (even gap above/below) — verified signed-out + signed-in at 1366px and 375px in light and dark (0 extra px from siblings, padding now owns the rhythm)
+- Robot-count clarification: instant games = you + 1–3 robots (2–4 total players), mega = you + 5–9 robots
+- Verified: guest count teaser renders; mega race observed (6-player game: Ruby Fox vs 5 robots); win replay banner + rewind-to-90 + Skip seen in a live game, winner dialog followed; class codes API tested (create/join/bad-code/members) then hidden — trophy case shows no class UI; all 7 boards complete 30/30 simulated games (no stuck games); test accounts cleaned up
+
 ## Implemented (2026-12-27, Round 30 — hero button renames + random robot count)
 - Hero buttons renamed: "Play the Board Game" → "Play the World & Friends", "Start Game" → "Instant Game vs Robots"
 - Instant game now randomises the number of robots: 1–3 robot opponents per game (was 1–2); toast tells you exactly how many ("Playing against 4 computer robots — not real humans!")

@@ -363,6 +363,99 @@ async def record_win(rec: WinRecord):
     )
 
 
+class ClassCodeCreate(BaseModel):
+    teacher_name: str = "Teacher"
+    class_name: str = "My Class"
+
+
+def _new_class_code() -> str:
+    return uuid.uuid4().hex[:6].upper()
+
+
+@api.post("/classcode/create")
+async def create_class_code(body: ClassCodeCreate, request: Request):
+    user = await current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Sign in to create a class code")
+    now = datetime.now(timezone.utc)
+    await db.class_codes.update_many(
+        {"teacher_user_id": user["user_id"]},
+        {"$set": {"active": False, "deactivated_at": now}},
+    )
+    code = _new_class_code()
+    await db.class_codes.insert_one({
+        "code": code,
+        "teacher_user_id": user["user_id"],
+        "teacher_name": body.teacher_name[:30],
+        "class_name": body.class_name[:40],
+        "active": True,
+        "created_at": now,
+    })
+    return {"ok": True, "code": code, "class_name": body.class_name[:40]}
+
+
+@api.get("/classcode/mine")
+async def my_class_code(request: Request):
+    user = await current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Sign in first")
+    doc = await db.class_codes.find_one({"teacher_user_id": user["user_id"], "active": True}, {"_id": 0})
+    return {"code": doc["code"] if doc else None, "class_name": doc.get("class_name") if doc else None}
+
+
+class ClassCodeJoin(BaseModel):
+    code: str
+
+
+@api.post("/classcode/join")
+async def join_class_code(body: ClassCodeJoin, request: Request):
+    user = await current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Sign in to join a class")
+    code = body.code.strip().upper()[:6]
+    doc = await db.class_codes.find_one({"code": code, "active": True}, {"_id": 0})
+    if not doc:
+        raise HTTPException(status_code=404, detail="No active class with that code — check it with your teacher")
+    await db.class_memberships.update_one(
+        {"code": code, "user_id": user["user_id"]},
+        {"$set": {"code": code, "user_id": user["user_id"], "joined_at": datetime.now(timezone.utc)}},
+        upsert=True,
+    )
+    return {"ok": True, "code": code, "class_name": doc["class_name"], "teacher_name": doc["teacher_name"]}
+
+
+@api.get("/classcode/members")
+async def class_members(request: Request):
+    user = await current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Sign in first")
+    membership = await db.class_memberships.find_one({"user_id": user["user_id"]}, {"_id": 0}, sort=[("joined_at", -1)])
+    if not membership:
+        return {"code": None, "members": []}
+    code = membership["code"]
+    cls = await db.class_codes.find_one({"code": code}, {"_id": 0})
+    memberships = await db.class_memberships.find({"code": code}, {"_id": 0}).to_list(60)
+    uids = [m["user_id"] for m in memberships]
+    users = await db.users.find({"user_id": {"$in": uids}}, {"_id": 0, "user_id": 1, "name": 1, "avatar": 1, "country": 1}).to_list(60)
+    umap = {u["user_id"]: u for u in users}
+    members = [
+        {
+            "user_id": uid,
+            "name": umap.get(uid, {}).get("name", "Explorer"),
+            "avatar": umap.get(uid, {}).get("avatar", "🦊"),
+            "country": umap.get(uid, {}).get("country", "🌍"),
+            "online": uid in {u.get("user_id") for u in online_users.values()},
+        }
+        for uid in uids
+    ]
+    return {
+        "code": code,
+        "class_name": cls.get("class_name") if cls else "Class",
+        "teacher_name": cls.get("teacher_name") if cls else "Teacher",
+        "members": members,
+    }
+
+
 @api.post("/leaderboard/win")
 async def post_win(rec: WinRecord, request: Request):
     user = await current_user(request)
@@ -786,7 +879,7 @@ async def push_online_list():
            for k, u in online_users.items()]
     for u in list(online_users.values()):
         try:
-            await u["ws"].send_json({"type": "online_list", "users": lst})
+            await u["ws"].send_json({"type": "online_list", "users": lst, "count": len(lst)})
         except Exception:
             pass
 
@@ -978,6 +1071,16 @@ async def game_ws(ws: WebSocket):
                         me["avatar"] = str(user["avatar"])[:8]
                     if user.get("country"):
                         me["country"] = str(user["country"])[:8]
+                    class_code = str(msg.get("class_code", "")).strip().upper()[:6]
+                    if class_code:
+                        doc = await db.class_codes.find_one({"code": class_code, "active": True}, {"_id": 0})
+                        if doc:
+                            await db.class_memberships.update_one(
+                                {"code": class_code, "user_id": user["user_id"]},
+                                {"$set": {"code": class_code, "user_id": user["user_id"], "joined_at": datetime.now(timezone.utc)}},
+                                upsert=True,
+                            )
+                            await ws.send_json({"type": "class_joined", "code": class_code, "class_name": doc["class_name"]})
                 if not my_online_key:
                     my_online_key = online_key(me)
                     online_users[my_online_key] = me

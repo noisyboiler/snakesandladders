@@ -4,6 +4,7 @@ import { THEMES, COUNTRIES, AVATARS } from "../gameLogic";
 import { DailyChest } from "./DailyChest";
 import { ParentalControls } from "./ParentalControls";
 import { FlagPassport } from "./FlagPassport";
+import { ClassCodes } from "./ClassCodes";
 import { sfx } from "../sounds";
 import { toast } from "sonner";
 import { ArrowLeft, Trophy, Upload } from "lucide-react";
@@ -180,6 +181,8 @@ export function TrophyCase({ onBack }) {
           </div>
         )}
       </div>
+
+      <ClassCodes />
 
       <FlagPassport homeCountry={country} />
 
