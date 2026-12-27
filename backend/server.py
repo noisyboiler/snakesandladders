@@ -308,7 +308,12 @@ async def get_my_profile(request: Request):
         "country": user.get("country", "🌍"),
         "stats": stats or {"wins": 0, "best_rolls": None},
         "recent_wins": recent,
-        "reward": {"streak": reward.get("streak", 0), "total_stars": reward.get("total_stars", 0)} if reward else {"streak": 0, "total_stars": 0},
+        "reward": {
+            "streak": reward.get("streak", 0),
+            "total_stars": reward.get("total_stars", 0),
+            "unlocked_avatars": reward.get("unlocked_avatars", []),
+            "unlocked_decorations": reward.get("unlocked_decorations", []),
+        } if reward else {"streak": 0, "total_stars": 0, "unlocked_avatars": [], "unlocked_decorations": []},
     }
 
 
@@ -326,6 +331,14 @@ async def update_profile(body: ProfileUpdate, request: Request):
 
 
 # ---------------- Daily rewards ----------------
+DAILY_AVATARS = ["🦉", "🦩", "🦔", "🐢", "🦋", "🦀", "🐬", "🦕"]
+DAILY_DECORATIONS = [
+    {"key": "confetti", "icon": "🎊", "name": "Confetti Pop"},
+    {"key": "stars", "icon": "✨", "name": "Star Sparkles"},
+    {"key": "balloons", "icon": "🎈", "name": "Party Balloons"},
+]
+
+
 @api.get("/rewards/status")
 async def rewards_status(request: Request):
     user = await current_user(request)
@@ -337,6 +350,8 @@ async def rewards_status(request: Request):
         "claimed_today": bool(stats and stats.get("last_claim_date") == today),
         "streak": stats.get("streak", 0) if stats else 0,
         "total_stars": stats.get("total_stars", 0) if stats else 0,
+        "unlocked_avatars": stats.get("unlocked_avatars", []) if stats else [],
+        "unlocked_decorations": stats.get("unlocked_decorations", []) if stats else [],
     }
 
 
@@ -357,12 +372,99 @@ async def rewards_claim(request: Request):
         stars += 5
         bonus = f"Golden Week Star! {streak} days in a row!"
     total = (stats.get("total_stars", 0) if stats else 0) + stars
+    unlocked = stats.get("unlocked_avatars", []) if stats else []
+    reward_type = "stars"
+    reward_value = None
+    remaining = [a for a in DAILY_AVATARS if a not in unlocked]
+    if remaining and random.random() < 0.35:
+        reward_type = "avatar"
+        reward_value = random.choice(remaining)
+        unlocked.append(reward_value)
+    elif random.random() < 0.25:
+        owned_deco = stats.get("unlocked_decorations", []) if stats else []
+        pool = [d["key"] for d in DAILY_DECORATIONS if d["key"] not in owned_deco]
+        if pool:
+            reward_type = "decoration"
+            reward_value = random.choice(pool)
+            await db.reward_stats.update_one(
+                {"user_id": user["user_id"]},
+                {"$addToSet": {"unlocked_decorations": reward_value}},
+                upsert=True,
+            )
     await db.reward_stats.update_one(
         {"user_id": user["user_id"]},
-        {"$set": {"user_id": user["user_id"], "last_claim_date": today.isoformat(), "streak": streak, "total_stars": total}},
+        {"$set": {
+            "user_id": user["user_id"], "last_claim_date": today.isoformat(),
+            "streak": streak, "total_stars": total, "unlocked_avatars": unlocked,
+        }},
         upsert=True,
     )
-    return {"stars": stars, "streak": streak, "total_stars": total, "bonus": bonus}
+    deco_name = next((d["name"] for d in DAILY_DECORATIONS if d["key"] == reward_value), None) if reward_type == "decoration" else None
+    return {
+        "stars": stars, "streak": streak, "total_stars": total, "bonus": bonus,
+        "reward_type": reward_type, "reward_value": reward_value, "decoration_name": deco_name,
+        "unlocked_avatars": unlocked,
+    }
+
+
+# ---------------- Hall of Fame (past weekly champions) ----------------
+@api.get("/hall-of-fame")
+async def get_hall_of_fame():
+    now = datetime.now(timezone.utc)
+    week_start = (now - timedelta(days=now.weekday())).replace(hour=0, minute=0, second=0, microsecond=0)
+    pipeline = [
+        {"$match": {"ts": {"$lt": week_start}}},
+        {"$project": {
+            "name_key": 1, "name": 1, "avatar": 1, "country": 1, "rolls": 1,
+            "wk": {"$dateTrunc": {"date": "$ts", "unit": "week", "startOfWeek": "monday"}},
+        }},
+        {"$group": {
+            "_id": {"wk": "$wk", "nk": "$name_key"},
+            "name": {"$last": "$name"}, "avatar": {"$last": "$avatar"}, "country": {"$last": "$country"},
+            "wins": {"$sum": 1}, "best_rolls": {"$min": "$rolls"},
+        }},
+        {"$sort": {"_id.wk": -1, "wins": -1, "best_rolls": 1}},
+        {"$group": {
+            "_id": "$_id.wk",
+            "name": {"$first": "$name"}, "avatar": {"$first": "$avatar"}, "country": {"$first": "$country"},
+            "wins": {"$first": "$wins"},
+        }},
+        {"$sort": {"_id": -1}},
+        {"$limit": 24},
+        {"$project": {"_id": 0, "week": "$_id", "name": 1, "avatar": 1, "country": 1, "wins": 1}},
+    ]
+    champions = await db.wins_log.aggregate(pipeline).to_list(24)
+    for c in champions:
+        if isinstance(c.get("week"), datetime):
+            c["week"] = c["week"].date().isoformat()
+    return {"champions": champions}
+
+
+# ---------------- Parental settings ----------------
+class ParentalSettings(BaseModel):
+    chat_enabled: bool = True
+
+
+@api.get("/settings/parental")
+async def get_parental(request: Request):
+    user = await current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Not signed in")
+    doc = await db.parental_settings.find_one({"user_id": user["user_id"]}, {"_id": 0})
+    return {"chat_enabled": doc.get("chat_enabled", True) if doc else True}
+
+
+@api.post("/settings/parental")
+async def set_parental(body: ParentalSettings, request: Request):
+    user = await current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Not signed in")
+    await db.parental_settings.update_one(
+        {"user_id": user["user_id"]},
+        {"$set": {"user_id": user["user_id"], "chat_enabled": body.chat_enabled}},
+        upsert=True,
+    )
+    return {"ok": True, "chat_enabled": body.chat_enabled}
 
 
 # ---------------- Weekly World Cup ----------------
@@ -499,6 +601,12 @@ async def game_ws(ws: WebSocket):
                     emoji = str(msg.get("emoji", ""))[:8]
                     if emoji:
                         await broadcast(rooms[my_room], {"type": "reaction", "emoji": emoji, "from": me.get("name", "Explorer")})
+            elif mtype == "chat":
+                my_room = me.get("room")
+                if my_room and my_room in rooms:
+                    text = str(msg.get("text", "")).strip()[:60]
+                    if text:
+                        await broadcast(rooms[my_room], {"type": "chat", "text": text, "from": me.get("name", "Explorer")})
             elif mtype == "rematch":
                 my_room = me.get("room")
                 if my_room and my_room in rooms:

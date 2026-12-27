@@ -77,6 +77,8 @@ export function DailyChest({ user, compact = false }) {
       </div>
       {result && (
         <motion.div initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="mt-4 bg-slate-900 text-amber-300 font-display font-bold rounded-2xl px-4 py-2.5 text-center" data-testid="daily-chest-result">
+          {result.reward_type === "avatar" && <div className="text-xl mb-1">New avatar unlocked: {result.reward_value}!</div>}
+          {result.reward_type === "decoration" && <div className="text-xl mb-1">New board decoration: {result.decoration_name}!</div>}
           +{result.stars} ⭐ streak stars! {result.bonus || ""}
         </motion.div>
       )}

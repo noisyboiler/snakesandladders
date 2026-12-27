@@ -16,6 +16,7 @@ import { DailyChest } from "./components/DailyChest";
 import { LogoMark } from "./components/LogoMark";
 import { TrophyCase } from "./components/TrophyCase";
 import { WorldPage } from "./components/WorldPage";
+import { HallOfFame } from "./components/HallOfFame";
 import { THEMES, TOKENS, BOT_NAMES, applyRoll, delay } from "./gameLogic";
 import { Link } from "react-router-dom";
 import { sfx, setMuted, isMuted } from "./sounds";
@@ -24,6 +25,15 @@ import { Globe, Users, Bot, Sparkles, Play, X } from "lucide-react";
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
 const REACTION_EMOJIS = ["😀", "😂", "😮", "😭", "👍", "🎉"];
+const SAFE_PHRASES = ["Good luck! 🍀", "Great roll! 🎲", "Oops! 😅", "Watch out for snakes! 🐍", "Yay, a ladder! 🪜", "Almost there! 🏁", "Good game! 🏆", "Let's play again! 🔁"];
+
+function readChatEnabled() {
+  try {
+    return localStorage.getItem("slw-chat-enabled") !== "0";
+  } catch (e) {
+    return true;
+  }
+}
 
 function readBadge() {
   try {
@@ -404,6 +414,9 @@ function GameScreen({ config, user, badge, onExit, onWinRecorded }) {
         toast.info("Opponent left the game");
       } else if (msg.type === "reaction") {
         pushReaction(msg.emoji, false);
+      } else if (msg.type === "chat") {
+        pushLog(`${msg.from}: “${msg.text}”`);
+        toast(`${msg.from}: ${msg.text}`, { icon: "💬" });
       } else if (msg.type === "rematch_waiting") {
         pushLog("Rematch requested! Waiting for your rival...");
       } else if (msg.type === "rematch_start") {
@@ -475,6 +488,13 @@ function GameScreen({ config, user, badge, onExit, onWinRecorded }) {
     sfx.click();
     pushReaction(emoji, true);
     wsRef.current.send(JSON.stringify({ type: "reaction", emoji }));
+  };
+
+  const sendPhrase = (text) => {
+    if (!wsRef.current) return;
+    sfx.click();
+    pushLog(`You: “${text}”`);
+    wsRef.current.send(JSON.stringify({ type: "chat", text }));
   };
 
   const requestRematch = () => {
@@ -636,6 +656,25 @@ function GameScreen({ config, user, badge, onExit, onWinRecorded }) {
                   <div key={r.id} className="result-bounce text-3xl bg-white border-[3px] border-slate-900 rounded-full w-12 h-12 flex items-center justify-center shadow-[0_4px_0_0_rgba(15,23,42,0.9)]">
                     {r.emoji}
                   </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {mode === "online" && !opponentLeft && readChatEnabled() && (
+            <div className="border-[3px] border-slate-900 rounded-3xl bg-white p-5 shadow-[0_8px_0_0_rgba(15,23,42,0.9)]" data-testid="safe-chat-panel">
+              <div className="font-display font-bold mb-1">Friendly phrases</div>
+              <div className="text-[11px] font-bold uppercase tracking-widest text-slate-400 mb-3">Safe chat — preset phrases only</div>
+              <div className="flex flex-wrap gap-2">
+                {SAFE_PHRASES.map((p) => (
+                  <button
+                    key={p}
+                    data-testid={`phrase-${p.replace(/[^a-zA-Z]/g, "-").toLowerCase()}`}
+                    onClick={() => sendPhrase(p)}
+                    className="toy-btn rounded-xl bg-sky-100 px-3 py-2 text-sm font-bold hover:bg-sky-300"
+                  >
+                    {p}
+                  </button>
                 ))}
               </div>
             </div>
@@ -824,6 +863,7 @@ function AppRouter() {
     <Routes>
       <Route path="/" element={<Home />} />
       <Route path="/world/:key" element={<WorldPage />} />
+      <Route path="/hall-of-fame" element={<HallOfFame />} />
     </Routes>
   );
 }

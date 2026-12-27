@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { THEMES, COUNTRIES, AVATARS } from "../gameLogic";
 import { DailyChest } from "./DailyChest";
+import { ParentalControls } from "./ParentalControls";
 import { sfx } from "../sounds";
 import { toast } from "sonner";
 import { ArrowLeft, Trophy } from "lucide-react";
@@ -132,6 +133,8 @@ export function TrophyCase({ onBack }) {
         )}
       </div>
 
+      <div className="mb-8"><ParentalControls /></div>
+
       <div className="border-[3px] border-slate-900 rounded-3xl bg-white p-6 sm:p-8 shadow-[0_8px_0_0_rgba(15,23,42,0.9)] mb-8" data-testid="badge-picker">
         <h3 className="font-display font-bold text-xl mb-4">Pick your explorer badge</h3>
         <div className="mb-5">
@@ -148,6 +151,32 @@ export function TrophyCase({ onBack }) {
               </button>
             ))}
           </div>
+          {(data.reward?.unlocked_avatars || []).length > 0 && (
+            <>
+              <div className="text-xs font-bold uppercase tracking-[0.2em] text-amber-600 mt-4 mb-2">Chest-unlocked avatars</div>
+              <div className="flex flex-wrap gap-2" data-testid="unlocked-avatars-row">
+                {data.reward.unlocked_avatars.map((a) => (
+                  <button
+                    key={a}
+                    data-testid={`avatar-unlocked-${a}`}
+                    onClick={() => { setAvatar(a); sfx.click(); }}
+                    className={`toy-btn w-12 h-12 rounded-xl text-2xl bg-amber-100 ${avatar === a ? "ring-4 ring-amber-400" : ""}`}
+                  >
+                    {a}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+          {(data.reward?.unlocked_decorations || []).length > 0 && (
+            <div className="flex flex-wrap gap-2 mt-4" data-testid="unlocked-decorations-row">
+              {data.reward.unlocked_decorations.map((d) => (
+                <span key={d} className="border-[3px] border-slate-900 rounded-xl bg-violet-100 px-3 py-1.5 text-sm font-bold flex items-center gap-1.5">
+                  {d === "confetti" ? "🎊 Confetti Pop" : d === "stars" ? "✨ Star Sparkles" : "🎈 Party Balloons"}
+                </span>
+              ))}
+            </div>
+          )}
         </div>
         <div className="mb-6">
           <div className="text-xs font-bold uppercase tracking-[0.2em] text-slate-500 mb-2">Your flag on the world leaderboard</div>

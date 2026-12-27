@@ -63,6 +63,11 @@
 - Weekly World Cup: GET /api/tournament aggregates this week's wins (Mon-start) into top-5 standings, days-left countdown, last week's champion banner; section on home above leaderboard; seeded a few bot wins so standings aren't empty
 - Daily Rewards: reward_stats collection, GET /api/rewards/status + POST /api/rewards/claim (one per UTC day per signed-in user, 1-3 random stars, streak increments on consecutive days, +5 bonus stars every 7th day); DailyChest component on home (signed-in) and in Trophy Case, streak star row + totals
 
+## Implemented (2026-12-27, Round 8 — safe chat, chest surprises, hall of fame)
+- Safe Chat: 8 preset friendly phrases in online games (WS "chat" relay, shows in adventure log + toast); parental toggle (parental_settings collection, GET/POST /api/settings/parental, signed-in only) in Trophy Case "Parent Controls" card; OFF hides the phrase panel (localStorage slw-chat-enabled for unsigned sessions)
+- Chest Surprises: daily chest now also unlocks bonus avatars (8 extra emojis, 35% chance) and board decorations (Confetti Pop, Star Sparkles, Party Balloons, 25% chance when no avatar roll); unlocked avatars selectable in badge picker, decorations shown as chips; stored in reward_stats.unlocked_avatars/unlocked_decorations
+- Hall of Fame: /hall-of-fame page listing past weekly World Cup champions (Mongo $dateTrunc weekly aggregation over wins_log, top winner per past week, newest first, latest crowned); linked from World Cup section, added to sitemap; seeded 3 past champions
+
 ## Verified
 - curl: leaderboard (all/week/today), win post, auth/me 401 unauthenticated
 - WS test script: matchmaking, turn enforcement, updates broadcast to both, opponent_left

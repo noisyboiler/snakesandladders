@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
+import { Link } from "react-router-dom";
 import { Trophy } from "lucide-react";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
@@ -34,6 +35,9 @@ export function WorldCup({ refreshKey }) {
               ⏳ {data.days_left} day{data.days_left === 1 ? "" : "s"} left
             </div>
           )}
+          <Link to="/hall-of-fame" data-testid="hall-of-fame-link" className="toy-btn rounded-xl bg-white px-4 py-2 font-display font-bold text-sm hover:bg-slate-900 hover:text-white">
+            👑 Hall of Fame
+          </Link>
         </div>
         <p className="font-semibold text-slate-600 mb-5 text-sm sm:text-base">
           Win the most games this week to lift the Golden World Cup! Every win on any board counts.

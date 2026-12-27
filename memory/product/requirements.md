@@ -56,3 +56,8 @@ Context: one page per world board (Egypt, Japan, Brazil, Arctic, Space, Safari).
 - "World Badges: Award a collectible badge for winning on each world, to fill the trophy case"
 - "Weekly Tournaments: Run a weekly world cup with a special golden trophy for the top player"
 - "Daily Rewards: Give kids a daily treasure chest and streak stars so they come back every day"
+
+## Round 8 (user request, verbatim)
+- "Safe Chat: Add preset friendly phrases for online games, with a switch parents can turn off"
+- "Chest Surprises: Let the daily chest also unlock new avatars and board decorations"
+- "Hall of Fame: Keep a page of past weekly World Cup champions so winners stay celebrated"
