@@ -90,6 +90,11 @@
 - Amber/emerald/rose buttons force dark ink in dark mode (hover restores); added on-bright/on-bright-soft helpers applied to MysteryModal, WinnerDialog, DailyChest, TrophyCase stat cards, theme picker card names
 - Verified: arctic + egypt + space + home + game screen in both dark and light, light mode fully unchanged
 
+## Implemented (2026-12-27, Round 13 — live players, challenges, email sign-in)
+- Email magic-link sign-in (kept Google too): POST /api/auth/magic/request (rate-limited 1/min/email, single-use 15-min token, Emergent-managed email via emailer.py + email_guard.py _assert_safe_email), POST /api/auth/magic/verify (cookie session, same shape as Google), /auth/magic frontend callback route, "Sign in with Email" card in Setup
+- Live signed-in users: persistent WS "hello" identifies user (cookie auth), online_users registry, online_list broadcast on join/leave/busy changes; "Explorers Online Now" panel (signed-in only) with live count, avatars, flags, busy state
+- Player challenges: WS challenge / challenge_invite / challenge_accept / challenge_decline / challenge_sent / challenge_error; tap "⚔️ Play!" on a player → they get an accept/decline modal; accept creates a room via shared make_room and both enter the game
+
 ## Verified
 - curl: leaderboard (all/week/today), win post, auth/me 401 unauthenticated
 - WS test script: matchmaking, turn enforcement, updates broadcast to both, opponent_left

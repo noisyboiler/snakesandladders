@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BrowserRouter, Routes, Route, useLocation, useNavigate } from "react-router-dom";
 import Lenis from "lenis";
-import { motion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import { Toaster, toast } from "sonner";
 import "@/App.css";
 
@@ -21,7 +21,7 @@ import { THEMES, TOKENS, BOT_NAMES, applyRoll, delay, themePalette, isDarkMode }
 import { Link } from "react-router-dom";
 import { sfx, setMuted, isMuted } from "./sounds";
 import { useDarkMode } from "./useDarkMode";
-import { Globe, Users, Bot, Sparkles, Play, X } from "lucide-react";
+import { Globe, Users, Bot, Sparkles, Play, X, Mail } from "lucide-react";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
@@ -281,6 +281,28 @@ function Setup({ user, onGoogle, onStart, onOnline, onlineState, onCancelSearch 
   const [theme, setTheme] = useState("egypt");
   const [mode, setMode] = useState("bots"); // bots | pass | online
   const [count, setCount] = useState(2);
+  const [magicEmail, setMagicEmail] = useState("");
+  const [magicSending, setMagicSending] = useState(false);
+  const [magicSent, setMagicSent] = useState(false);
+
+  const onMagic = async () => {
+    if (!magicEmail.includes("@")) { toast.error("Please enter a valid email address"); return; }
+    setMagicSending(true);
+    sfx.click();
+    const res = await fetch(`${API}/auth/magic/request`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: magicEmail }),
+    }).catch(() => null);
+    setMagicSending(false);
+    if (res && res.ok) {
+      setMagicSent(true);
+      sfx.mystery();
+    } else {
+      const err = res ? await res.json().catch(() => ({})) : {};
+      toast.error(err.detail || "Could not send the magic link. Try again!");
+    }
+  };
 
   return (
     <section id="play" className="max-w-7xl mx-auto px-4 sm:px-6 py-16" data-testid="setup-section">
@@ -297,12 +319,46 @@ function Setup({ user, onGoogle, onStart, onOnline, onlineState, onCancelSearch 
               <div className="text-sm text-slate-600 font-medium">Save trophies to the world leaderboard</div>
             </div>
           </button>
-          <div className="toy-card rounded-2xl bg-amber-100 p-6 flex items-center gap-4" data-testid="guest-play-button">
-            <div className="w-12 h-12 rounded-xl border-[3px] border-slate-900 bg-amber-300 flex items-center justify-center text-2xl shrink-0">🧒</div>
-            <div>
-              <div className="font-display font-bold text-lg">Guest Quick Play</div>
-              <div className="text-sm text-slate-600 font-medium">No sign-in needed — just pick a board and play!</div>
+          <div className="toy-card rounded-2xl bg-white p-6" data-testid="magic-signin-card">
+            <div className="flex items-center gap-4 mb-4">
+              <div className="w-12 h-12 rounded-xl border-[3px] border-slate-900 bg-violet-200 flex items-center justify-center shrink-0">
+                <Mail size={24} />
+              </div>
+              <div>
+                <div className="font-display font-bold text-lg">Sign in with Email</div>
+                <div className="text-sm text-slate-600 font-medium">Magic link, no password needed</div>
+              </div>
             </div>
+            <div className="flex gap-2">
+              <input
+                data-testid="magic-email-input"
+                type="email"
+                value={magicEmail}
+                onChange={(e) => setMagicEmail(e.target.value)}
+                placeholder="explorer@email.com"
+                className="flex-1 min-w-0 border-[3px] border-slate-900 rounded-xl px-4 py-2.5 font-semibold text-sm bg-white text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-4 focus:ring-violet-300"
+              />
+              <button
+                data-testid="magic-send-button"
+                onClick={onMagic}
+                disabled={magicSending}
+                className="toy-btn rounded-xl bg-violet-400 px-4 py-2.5 font-display font-bold text-sm hover:bg-slate-900 hover:text-white shrink-0"
+              >
+                {magicSending ? "Sending..." : "Send Link"}
+              </button>
+            </div>
+            {magicSent && (
+              <div className="mt-3 bg-emerald-100 border-2 border-slate-900 rounded-xl px-3 py-2 text-sm font-bold on-bright" data-testid="magic-sent-note">
+                ✨ Magic link sent! Check your inbox and tap the link to sign in.
+              </div>
+            )}
+          </div>
+        </div>
+        <div className="toy-card rounded-2xl bg-amber-100 p-5 flex items-center gap-4 mb-12" data-testid="guest-play-button">
+          <div className="w-12 h-12 rounded-xl border-[3px] border-slate-900 bg-amber-300 flex items-center justify-center text-2xl shrink-0">🧒</div>
+          <div>
+            <div className="font-display font-bold text-lg">Guest Quick Play</div>
+            <div className="text-sm text-slate-600 font-medium">No sign-in needed — just pick a board and play!</div>
           </div>
         </div>
 
@@ -774,9 +830,86 @@ function Home() {
   const [badge, setBadge] = useState(readBadge());
   const [decorations, setDecorations] = useState(readDecorations());
   const [crownKey, setCrownKey] = useState(null);
+  const [onlineUsers, setOnlineUsers] = useState([]);
+  const [invite, setInvite] = useState(null); // {key,name,avatar,country,theme}
+  const [challenging, setChallenging] = useState(null);
   const wsRef = useRef(null);
   const gameRef = useRef(null);
+  const badgeRef = useRef(badge);
+  badgeRef.current = badge;
   const navigate = useNavigate();
+
+  const handleWsMessage = useCallback((e, ws) => {
+    const msg = JSON.parse(e.data);
+    if (msg.type === "online_list") {
+      setOnlineUsers(msg.users || []);
+    } else if (msg.type === "matched") {
+      setOnlineState("idle");
+      setChallenging(null);
+      gameRef.current = { theme: msg.room.theme, mode: "online", ws, room: msg.room, you: msg.you };
+      setGame(gameRef.current);
+      toast.success(`Matched with ${msg.room.players[1 - msg.you].name}!`);
+      window.scrollTo({ top: 0, behavior: "instant" });
+    } else if (msg.type === "challenge_invite") {
+      sfx.mystery();
+      setInvite(msg.from);
+    } else if (msg.type === "challenge_declined") {
+      setChallenging(null);
+      toast.info(`${msg.by} can't play right now.`);
+    } else if (msg.type === "challenge_error") {
+      setChallenging(null);
+      toast.error(msg.reason || "That explorer is busy!");
+    } else if (msg.type === "challenge_sent") {
+      toast.success(`Invite sent to ${msg.to}!`);
+    }
+  }, []);
+
+  const connectWs = useCallback(() => {
+    if (wsRef.current && wsRef.current.readyState <= WebSocket.OPEN) return wsRef.current;
+    const proto = window.location.protocol === "https:" ? "wss" : "ws";
+    const ws = new WebSocket(`${proto}://${window.location.host}/api/ws`);
+    wsRef.current = ws;
+    ws.onopen = () => {
+      ws.send(JSON.stringify({ type: "hello" }));
+    };
+    ws.onmessage = (e) => handleWsMessage(e, ws);
+    ws.onerror = () => toast.error("Connection hiccup. Try again!");
+    ws.onclose = () => {
+      if (wsRef.current === ws) wsRef.current = null;
+      setOnlineState((s) => (s === "searching" ? "idle" : s));
+      setOnlineUsers([]);
+      setInvite(null);
+      setChallenging(null);
+    };
+    return ws;
+  }, [handleWsMessage]);
+
+  useEffect(() => {
+    if (user) connectWs();
+  }, [user, connectWs]);
+
+  const sendChallenge = (target) => {
+    const ws = connectWs();
+    if (!ws || ws.readyState !== WebSocket.OPEN) { toast.error("Still connecting... try again!"); return; }
+    sfx.go();
+    setChallenging(target.key);
+    ws.send(JSON.stringify({ type: "challenge", target: target.key, theme: "egypt" }));
+  };
+
+  const answerInvite = (accept) => {
+    const ws = wsRef.current;
+    if (!ws || !invite) return;
+    sfx.click();
+    if (accept) {
+      ws.send(JSON.stringify({
+        type: "challenge_accept", from_key: invite.key,
+        avatar: badgeRef.current.avatar, country: badgeRef.current.country,
+      }));
+    } else {
+      ws.send(JSON.stringify({ type: "challenge_decline", from_key: invite.key }));
+    }
+    setInvite(null);
+  };
 
   useEffect(() => {
     fetch(`${API}/tournament`)
@@ -850,11 +983,8 @@ function Home() {
 
   const startOnline = (theme, userObj) => {
     sfx.go();
-    cleanupWs();
-    const proto = window.location.protocol === "https:" ? "wss" : "ws";
-    const ws = new WebSocket(`${proto}://${window.location.host}/api/ws`);
-    wsRef.current = ws;
-    ws.onopen = () => {
+    const ws = connectWs();
+    const sendFind = () => {
       setOnlineState("searching");
       ws.send(JSON.stringify({
         type: "find",
@@ -864,18 +994,8 @@ function Home() {
         theme,
       }));
     };
-    ws.onmessage = (e) => {
-      const msg = JSON.parse(e.data);
-      if (msg.type === "matched") {
-        setOnlineState("idle");
-        gameRef.current = { theme: msg.room.theme, mode: "online", ws, room: msg.room, you: msg.you };
-        setGame(gameRef.current);
-        toast.success(`Matched with ${msg.room.players[1 - msg.you].name}!`);
-        window.scrollTo({ top: 0, behavior: "instant" });
-      }
-    };
-    ws.onerror = () => { setOnlineState("idle"); toast.error("Connection hiccup. Try again!"); };
-    ws.onclose = () => { setOnlineState((s) => (s === "searching" ? "idle" : s)); };
+    if (ws.readyState === WebSocket.OPEN) sendFind();
+    else ws.addEventListener("open", sendFind, { once: true });
   };
 
   const exitGame = () => {
@@ -909,10 +1029,77 @@ function Home() {
           <Hero onPlay={scrollToPlay} />
           <Setup user={user} onGoogle={onGoogle} onStart={startLocal} onOnline={startOnline} onlineState={onlineState} onCancelSearch={cleanupWs} />
           {user && (
+            <section className="max-w-5xl mx-auto px-4 sm:px-6 pb-14" data-testid="online-players-section">
+              <div className="border-[3px] border-slate-900 rounded-3xl bg-white p-6 shadow-[0_8px_0_0_rgba(15,23,42,0.9)]">
+                <div className="flex items-center gap-3 mb-4">
+                  <span className="relative flex h-3.5 w-3.5">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                    <span className="relative inline-flex rounded-full h-3.5 w-3.5 bg-emerald-500"></span>
+                  </span>
+                  <h3 className="font-display font-bold text-xl">Explorers Online Now</h3>
+                  <span className="text-sm font-bold text-slate-500" data-testid="online-count">{onlineUsers.length} online</span>
+                </div>
+                {onlineUsers.length <= 1 ? (
+                  <p className="font-semibold text-slate-500 text-sm">You're the only explorer here right now — invite a friend or start a World Match!</p>
+                ) : (
+                  <div className="grid sm:grid-cols-2 gap-3">
+                    {onlineUsers.map((u, i) => {
+                      const isMe = (u.name || "").trim().toLowerCase() === (user?.name || "").trim().toLowerCase();
+                      return (
+                        <div key={u.key || i} className="flex items-center gap-3 border-[3px] border-slate-900 rounded-2xl px-4 py-3 bg-slate-50" data-testid={`online-player-${i}`}>
+                          <span className="text-2xl">{String(u.avatar || "🦊").startsWith("http") ? "🧭" : u.avatar}</span>
+                          <div className="flex-1 min-w-0">
+                            <div className="font-display font-bold truncate">{u.name}{isMe ? " (You)" : ""}</div>
+                            <div className="text-xs font-semibold text-slate-500">{u.country} {u.busy ? "· in a game" : "· ready to play"}</div>
+                          </div>
+                          {!isMe && !u.busy && (
+                            <button
+                              data-testid={`challenge-button-${i}`}
+                              onClick={() => sendChallenge(u)}
+                              disabled={challenging === u.key}
+                              className="toy-btn rounded-xl bg-emerald-400 px-3.5 py-2 font-display font-bold text-sm hover:bg-slate-900 hover:text-white shrink-0"
+                            >
+                              {challenging === u.key ? "Invited..." : "⚔️ Play!"}
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </section>
+          )}
+          {user && (
             <section className="max-w-5xl mx-auto px-4 sm:px-6 pb-14" data-testid="home-daily-rewards">
               <DailyChest user={user} />
             </section>
           )}
+          <AnimatePresence>
+            {invite && (
+              <motion.div
+                className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4"
+                initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+                data-testid="challenge-invite-modal"
+              >
+                <div className="mystery-pop bg-white border-[3px] border-slate-900 rounded-3xl p-8 max-w-sm w-full text-center shadow-[0_8px_0_0_rgba(15,23,42,0.9)]">
+                  <div className="text-6xl mb-3">⚔️</div>
+                  <div className="font-display font-bold text-2xl mb-1 on-bright">Game Invite!</div>
+                  <p className="font-semibold mb-6 on-bright-soft">
+                    {invite.avatar} <strong>{invite.name}</strong> {invite.country} wants to play snakes and ladders with you!
+                  </p>
+                  <div className="flex gap-3 justify-center">
+                    <button data-testid="invite-accept-button" onClick={() => answerInvite(true)} className="toy-btn rounded-xl bg-emerald-400 px-6 py-3 font-display font-bold hover:bg-slate-900 hover:text-white">
+                      Let's Play!
+                    </button>
+                    <button data-testid="invite-decline-button" onClick={() => answerInvite(false)} className="toy-btn rounded-xl bg-white px-6 py-3 font-display font-bold hover:bg-rose-500 hover:text-white">
+                      Maybe Later
+                    </button>
+                  </div>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
           <WorldCup refreshKey={lbKey} />
           <Leaderboard refreshKey={lbKey} crownKey={crownKey} />
           <footer className="border-t-[3px] border-slate-900 bg-slate-900 text-white py-10">
@@ -934,6 +1121,44 @@ function Home() {
   );
 }
 
+function MagicVerify() {
+  const navigate = useNavigate();
+  const hasProcessed = useRef(false);
+  useEffect(() => {
+    if (hasProcessed.current) return;
+    hasProcessed.current = true;
+    const token = new URLSearchParams(window.location.search).get("token");
+    (async () => {
+      try {
+        const res = await fetch(`${API}/auth/magic/verify`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({ token }),
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          throw new Error(err.detail || "invalid");
+        }
+        const data = await res.json();
+        toast.success(`Welcome, ${data.user.name}!`);
+        navigate("/", { state: { user: data.user }, replace: true });
+      } catch (e) {
+        toast.error(e.message === "invalid" ? "That magic link didn't work — request a new one!" : e.message);
+        navigate("/", { replace: true });
+      }
+    })();
+  }, [navigate]);
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-[#FFFDF7]">
+      <div className="flex flex-col items-center gap-4">
+        <div className="spin-slow"><LogoMark size={64} /></div>
+        <p className="font-display font-bold text-lg">Opening your magic link...</p>
+      </div>
+    </div>
+  );
+}
+
 function AppRouter() {
   const location = useLocation();
   if (location.hash?.includes("session_id=")) return <AuthCallback />;
@@ -942,6 +1167,7 @@ function AppRouter() {
       <Route path="/" element={<Home />} />
       <Route path="/world/:key" element={<WorldPage />} />
       <Route path="/hall-of-fame" element={<HallOfFame />} />
+      <Route path="/auth/magic" element={<MagicVerify />} />
     </Routes>
   );
 }

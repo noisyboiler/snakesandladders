@@ -77,3 +77,10 @@ Context: like the other worlds, it should also get its own world page, sitemap e
 ## Round 12 (user request, verbatim)
 "Dark Boards: Give every world board its own night colours to match the dark theme"
 Context: applies to all 7 worlds (Egypt, Japan, Brazil, Arctic, Space, Safari, Underwater) when dark theme is on. Also noted: in dark mode, the square numbers on the small home-page board illustration look faint — they should be readable.
+
+## Round 13 (user request, verbatim)
+"show live signed in users and allow users to play against each other
+add different sign in options other than google"
+Decisions:
+- Extra sign-in: Email magic link, no password (keep Google login too). Send emails with Resend (Emergent-managed).
+- Challenge flow: "Tap a player, they get an invite to accept or decline"

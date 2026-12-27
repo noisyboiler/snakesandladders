@@ -5,8 +5,11 @@ import random
 import uuid
 from contextlib import suppress
 from datetime import datetime, timezone, timedelta
+from html import escape
 from pathlib import Path
 from typing import Optional
+
+from emailer import EMAIL_FROM_NAME, send_email
 
 import httpx
 from dotenv import load_dotenv
@@ -27,6 +30,10 @@ INDEXES: dict[str, list[IndexModel]] = {
     "user_sessions": [
         IndexModel([("session_token", ASCENDING)], name="session_token", unique=True),
         IndexModel([("user_id", ASCENDING)], name="user_id"),
+        IndexModel([("expires_at", ASCENDING)], name="expires_ttl", expireAfterSeconds=0),
+    ],
+    "magic_tokens": [
+        IndexModel([("token", ASCENDING)], name="token", unique=True),
         IndexModel([("expires_at", ASCENDING)], name="expires_ttl", expireAfterSeconds=0),
     ],
     "wins_log": [
@@ -236,6 +243,85 @@ async def auth_me(request: Request):
     if not user:
         raise HTTPException(status_code=401, detail="Not signed in")
     return user
+
+
+# ---------------- Email magic link sign-in ----------------
+class MagicRequest(BaseModel):
+    email: str
+
+
+class MagicVerify(BaseModel):
+    token: str
+
+
+def app_base_url() -> str:
+    return (os.environ.get("APP_BASE_URL") or "").strip() or "https://snakesandladders.world"
+
+
+@api.post("/auth/magic/request")
+async def magic_request(body: MagicRequest, request: Request):
+    email = body.email.strip().lower()
+    if not email or "@" not in email or len(email) > 120:
+        raise HTTPException(status_code=422, detail="Please enter a valid email address")
+    since = datetime.now(timezone.utc) - timedelta(minutes=1)
+    recent = await db.magic_tokens.count_documents({"email": email, "created_at": {"$gte": since}})
+    if recent >= 1:
+        raise HTTPException(status_code=429, detail="A magic link was just sent — check your inbox!")
+    token = uuid.uuid4().hex
+    await db.magic_tokens.insert_one({
+        "token": token, "email": email,
+        "expires_at": datetime.now(timezone.utc) + timedelta(minutes=15),
+        "created_at": datetime.now(timezone.utc),
+    })
+    link = f"{app_base_url()}/auth/magic?token={token}"
+    html = (
+        f'<table role="presentation" width="100%"><tr><td style="padding:24px;font-family:Arial,sans-serif">'
+        f'<h2 style="margin:0 0 12px">Your magic sign-in link</h2>'
+        f'<p>Hello explorer! Tap the button below to sign in to {escape(EMAIL_FROM_NAME)}. '
+        f'This link works once and expires in 15 minutes.</p>'
+        f'<p style="margin:24px 0"><a href="{escape(link)}" style="background:#0F172A;color:#FBBF24;'
+        f'padding:14px 28px;border-radius:12px;text-decoration:none;font-weight:bold">Sign In &amp; Play</a></p>'
+        f'<p style="font-size:12px;color:#888">If you did not ask for this link, you can ignore this email. '
+        f'Sent by {escape(EMAIL_FROM_NAME)}. We never ask for your password by email.</p></td></tr></table>'
+    )
+    email_id = await send_email(
+        to=[email],
+        subject=f"Your magic link to play {EMAIL_FROM_NAME}",
+        html=html,
+        idempotency_key=f"magic-{token[:16]}",
+    )
+    return {"status": "sent", "email_id": email_id}
+
+
+@api.post("/auth/magic/verify")
+async def magic_verify(body: MagicVerify, response: Response):
+    doc = await db.magic_tokens.find_one({"token": body.token}, {"_id": 0})
+    if not doc:
+        raise HTTPException(status_code=401, detail="Invalid or expired magic link")
+    expires_at = doc["expires_at"]
+    if isinstance(expires_at, str):
+        expires_at = datetime.fromisoformat(expires_at)
+    if expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=timezone.utc)
+    if expires_at < datetime.now(timezone.utc):
+        raise HTTPException(status_code=401, detail="This magic link has expired — request a new one")
+    await db.magic_tokens.delete_one({"token": body.token})
+    email = doc["email"]
+    existing = await db.users.find_one({"email": email}, {"_id": 0})
+    user_id = existing["user_id"] if existing else f"user_{uuid.uuid4().hex[:12]}"
+    name = existing.get("name") if existing else email.split("@")[0][:20].title()
+    user_doc = {"user_id": user_id, "email": email, "name": name, "picture": existing.get("picture", "") if existing else ""}
+    await db.users.update_one({"user_id": user_id}, {"$set": user_doc}, upsert=True)
+    session_token = uuid.uuid4().hex + uuid.uuid4().hex
+    await db.user_sessions.insert_one({
+        "session_token": session_token,
+        "user_id": user_id,
+        "expires_at": datetime.now(timezone.utc) + timedelta(days=7),
+        "created_at": datetime.now(timezone.utc),
+    })
+    response.set_cookie("session_token", session_token, httponly=True, secure=True, samesite="none", path="/", max_age=7 * 24 * 3600)
+    user = await db.users.find_one({"user_id": user_id}, {"_id": 0})
+    return {"session_token": session_token, "user": user}
 
 
 @api.post("/auth/logout")
@@ -541,6 +627,31 @@ async def seed_leaderboard():
 # ---------------- Online matchmaking (WebSocket) ----------------
 waiting: list[dict] = []
 rooms: dict[str, dict] = {}
+online_users: dict[str, dict] = {}  # key: user_id or guest-uuid -> {ws, name, avatar, country, busy}
+
+
+def online_key(me: dict) -> str:
+    return me.get("user_id") or f"guest-{id(me['ws'])}"
+
+
+async def push_online_list():
+    lst = [{"key": k, "name": u["name"], "avatar": u["avatar"], "country": u["country"], "busy": u.get("busy", False)}
+           for k, u in online_users.items()]
+    for u in list(online_users.values()):
+        try:
+            await u["ws"].send_json({"type": "online_list", "users": lst})
+        except Exception:
+            pass
+
+
+async def current_user_ws(ws: WebSocket) -> Optional[dict]:
+    token = ws.cookies.get("session_token")
+    if not token:
+        return None
+    session = await db.user_sessions.find_one({"session_token": token}, {"_id": 0})
+    if not session:
+        return None
+    return await db.users.find_one({"user_id": session["user_id"]}, {"_id": 0})
 
 
 async def broadcast(room: dict, msg: dict):
@@ -559,39 +670,91 @@ def public_room(room: dict) -> dict:
     }
 
 
+def make_room(a: dict, b: dict) -> dict:
+    room_id = uuid.uuid4().hex[:10]
+    room = {
+        "id": room_id,
+        "theme": a.get("theme", "egypt"),
+        "sockets": [a["ws"], b["ws"]],
+        "players": [
+            {"name": a["name"], "avatar": a["avatar"], "country": a["country"], "pos": 0, "shield": False, "frozen": False, "rolls": 0},
+            {"name": b["name"], "avatar": b["avatar"], "country": b["country"], "pos": 0, "shield": False, "frozen": False, "rolls": 0},
+        ],
+        "turn": 0, "over": False,
+    }
+    rooms[room_id] = room
+    a["room"] = room_id
+    b["room"] = room_id
+    return room
+
+
 @app.websocket("/api/ws")
 async def game_ws(ws: WebSocket):
     await ws.accept()
-    me: dict = {"ws": ws, "name": "Explorer", "avatar": "🦊", "country": "🌍", "theme": "egypt", "room": None}
+    me: dict = {"ws": ws, "name": "Explorer", "avatar": "🦊", "country": "🌍", "theme": "egypt", "room": None, "user_id": None, "busy": False}
+    my_online_key: Optional[str] = None
     try:
         while True:
             msg = await ws.receive_json()
             mtype = msg.get("type")
-            if mtype == "find":
+            if mtype == "hello":
+                user = await current_user_ws(ws)
+                if user:
+                    me["user_id"] = user["user_id"]
+                    me["name"] = str(user.get("name", "Explorer"))[:30]
+                    if user.get("avatar"):
+                        me["avatar"] = str(user["avatar"])[:8]
+                    if user.get("country"):
+                        me["country"] = str(user["country"])[:8]
+                if not my_online_key:
+                    my_online_key = online_key(me)
+                    online_users[my_online_key] = me
+                    await push_online_list()
+            elif mtype == "find":
                 me.update({k: str(msg.get(k, me[k]))[:40] for k in ("name", "avatar", "country", "theme")})
                 partner = next((w for w in waiting if w["ws"] is not ws and w["ws"].client_state.name == "CONNECTED"), None)
                 if partner:
                     waiting.remove(partner)
-                    room_id = uuid.uuid4().hex[:10]
-                    room = {
-                        "id": room_id,
-                        "theme": partner.get("theme", "egypt"),
-                        "sockets": [partner["ws"], ws],
-                        "players": [
-                            {"name": partner["name"], "avatar": partner["avatar"], "country": partner["country"], "pos": 0, "shield": False, "frozen": False, "rolls": 0},
-                            {"name": me["name"], "avatar": me["avatar"], "country": me["country"], "pos": 0, "shield": False, "frozen": False, "rolls": 0},
-                        ],
-                        "turn": 0, "over": False,
-                    }
-                    rooms[room_id] = room
-                    partner["room"] = room_id
-                    me["room"] = room_id
+                    room = make_room(partner, me)
+                    for p in (partner, me):
+                        p["busy"] = True
+                    await push_online_list()
                     await room["sockets"][0].send_json({"type": "matched", "you": 0, "room": public_room(room)})
                     await ws.send_json({"type": "matched", "you": 1, "room": public_room(room)})
                 else:
                     me["room"] = None
                     waiting.append(me)
                     await ws.send_json({"type": "searching"})
+            elif mtype == "challenge":
+                target = online_users.get(str(msg.get("target", "")))
+                if not target or target["ws"] is ws or target.get("busy") or target.get("room"):
+                    await ws.send_json({"type": "challenge_error", "reason": "That explorer is busy right now!"})
+                    continue
+                me.update({k: str(msg.get(k, me[k]))[:40] for k in ("name", "avatar", "country", "theme")})
+                me["busy"] = True
+                await push_online_list()
+                await target["ws"].send_json({
+                    "type": "challenge_invite",
+                    "from": {"key": online_key(me), "name": me["name"], "avatar": me["avatar"], "country": me["country"], "theme": me["theme"]},
+                })
+                await ws.send_json({"type": "challenge_sent", "to": target["name"]})
+            elif mtype == "challenge_accept":
+                challenger = online_users.get(str(msg.get("from_key", "")))
+                if not challenger or challenger.get("room") or me.get("room"):
+                    continue
+                me.update({k: str(msg.get(k, me[k]))[:40] for k in ("name", "avatar", "country")})
+                room = make_room(challenger, me)
+                challenger["busy"] = True
+                me["busy"] = True
+                await push_online_list()
+                await challenger["ws"].send_json({"type": "matched", "you": 0, "room": public_room(room), "via": "challenge"})
+                await ws.send_json({"type": "matched", "you": 1, "room": public_room(room), "via": "challenge"})
+            elif mtype == "challenge_decline":
+                challenger = online_users.get(str(msg.get("from_key", "")))
+                if challenger:
+                    challenger["busy"] = False
+                    await challenger["ws"].send_json({"type": "challenge_declined", "by": me["name"]})
+                    await push_online_list()
             elif mtype == "cancel":
                 if me in waiting:
                     waiting.remove(me)
@@ -655,9 +818,17 @@ async def game_ws(ws: WebSocket):
         my_room = me.get("room")
         if my_room and my_room in rooms:
             room = rooms.pop(my_room)
+            for s_me in list(online_users.values()):
+                if s_me.get("room") == my_room:
+                    s_me["room"] = None
+                    s_me["busy"] = False
             if not room["over"]:
                 room["over"] = True
                 await broadcast(room, {"type": "opponent_left", "room": public_room(room)})
+        if my_online_key and online_users.get(my_online_key) is me:
+            online_users.pop(my_online_key, None)
+        if online_users:
+            await push_online_list()
 
 
 app.include_router(api)
