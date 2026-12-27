@@ -24,6 +24,9 @@ import { NameBar } from "./components/NameBar";
 import PrintBoard from "./components/PrintBoard";
 import PrintIndex from "./components/PrintIndex";
 import HistoryPage from "./components/HistoryPage";
+import SnakeGuide from "./components/SnakeGuide";
+import { SnakeFactCard } from "./components/SnakeFactCard";
+import { markSnakeMet } from "./gameLogic";
 import { THEMES, TOKENS, BOT_NAMES, applyRoll, delay, themePalette, themeRules, isDarkMode } from "./gameLogic";
 import { Link } from "react-router-dom";
 import { sfx, setMuted, isMuted } from "./sounds";
@@ -598,6 +601,7 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
   const [turnOverlay, setTurnOverlay] = useState(false);
   const [localRolls, setLocalRolls] = useState({});
   const [twisterChoice, setTwisterChoice] = useState(null); // { roller } — pending Time Twister target pick
+  const [snakeCard, setSnakeCard] = useState(null); // species shown in the Fact Card modal
   const twisterResolve = useRef(null);
   const playersRef = useRef(players);
   playersRef.current = players;
@@ -799,6 +803,13 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
         await delay(420);
         await animateRungTravel(extra.roller, ev.from, ev.to);
         cursor = ev.to;
+        if (ev.type === "snake") {
+          const hit = markSnakeMet(theme, ev.from);
+          if (hit.isNew) {
+            sfx.mystery();
+            toast.success(`🐍 New snake for your Field Guide: ${hit.species.name}!`, { duration: 5000 });
+          }
+        }
         await delay(180);
       } else if (ev.type === "teleport" && extra && cursor !== null) {
         await delay(420);
@@ -1139,7 +1150,13 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
           )}
           <div style={isFullscreen ? { width: "min(94vmin, 100%)" } : { width: `${boardSize}%`, margin: "0 auto", transition: "width 0.25s ease" }} data-testid="board-size-wrapper">
             <BoardDecorations decorations={decorations} />
-            <BoardSvg theme={theme} players={players} turn={winner ? undefined : turn} />
+            <BoardSvg
+              theme={theme}
+              players={players}
+              turn={winner ? undefined : turn}
+              meIdx={mode === "spectate" ? null : mode === "online" ? youIdx : 0}
+              onSnakeClick={(species) => { sfx.click(); setSnakeCard(species); }}
+            />
           </div>
           {turnOverlay && current && !winner && (
             <div className="absolute inset-0 z-20 flex items-center justify-center pointer-events-none rounded-3xl" data-testid="turn-overlay">
@@ -1301,6 +1318,7 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
           </div>
         </div>
       )}
+      <SnakeFactCard species={snakeCard} onClose={() => setSnakeCard(null)} />
       {twisterChoice && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4" data-testid="twister-choice-modal">
           <div className="mystery-pop bg-white border-[3px] border-slate-900 rounded-3xl p-8 max-w-sm w-full text-center shadow-[0_8px_0_0_rgba(15,23,42,0.9)]">
@@ -2079,6 +2097,7 @@ function AppRouter() {
       <Route path="/world/:key" element={<WorldPage />} />
       <Route path="/hall-of-fame" element={<HallOfFame />} />
       <Route path="/history" element={<HistoryPage />} />
+      <Route path="/snake-guide" element={<SnakeGuide />} />
       <Route path="/print" element={<PrintIndex />} />
       <Route path="/print/:key" element={<PrintBoard />} />
       <Route path="/privacy" element={<LegalPage kind="privacy" />} />

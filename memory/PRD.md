@@ -137,6 +137,12 @@
 - Randomise player name: GET /api/names/random?category=animals|film|book (adjective + themed noun + number); category chips (🦁 Animals, 🎬 Film, 📚 Book) + "Randomise!" button in the name editor
 - Trophy Case name input removed (top-of-page editor is now the single place)
 
+## Implemented (2026-12-27, Round 42 — Snake Field Guide, Fact Cards, bigger own token)
+- Snake Field Guide (/snake-guide): collection page grouped by world; unmet species show as grey silhouettes with "???", met species show in colour with name + fun fact + "Met!" stamp; counter (N/17 species); Snake Master banner at 17/17; linked from the Trophy Case ("🐍 Snake Guide"). Progress saved in localStorage — sliding down a snake in any game marks it met with a toast "New snake for your Field Guide!"
+- Snake Fact Cards: tapping/clicking any snake on the in-game board opens a modal with an SVG illustration in the species' colours/pattern, its name, "In your Field Guide" tag if met, and 3 facts
+- Own token always bigger: the player's own board token renders larger than all others (r 2.5 vs 1.7; 2.9 during own turn) in bot games, pass & play and online; spectators unchanged
+- Verified: token radii [2.5 vs 1.7] in a live game; tapping snake-16 opened the Common Garter Snake card with 3 facts; guide page shows 0/17 with silhouettes + met-card behaviour (met in the game session's localStorage)
+
 ## Implemented (2026-12-27, Round 40 — real snake species with hover names)
 - Every board's snakes are now real species with distinct looks and hover tooltips: SNAKE_SPECIES per theme (Egypt: Egyptian Cobra + Horned Viper; Japan: Rat Snake + Tiger Keelback; Brazil: Green Anaconda + Rainbow Boa; Arctic: Common Adder + Grass Snake; Space: California Kingsnake + Corn Snake; Safari: African Rock Python + Black Mamba + Boomslang; Underwater: Yellow-bellied Sea Snake + Banded Sea Krait; Classic: Common Garter Snake + Common European Viper)
 - BoardSvg colors each snake by its species (body colour), draws markings by pattern (bands / zigzag diamonds / spots / stripes / plain) and adds an SVG <title> so hovering shows "🐍 Species — fun fact"; deterministic species per start square

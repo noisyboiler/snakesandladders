@@ -72,6 +72,44 @@ export function snakeSpecies(theme, from) {
   return list[Math.abs(Number(from)) % list.length];
 }
 
+// two extra facts per species for the Fact Cards (first fact lives on the species)
+export const SNAKE_FACTS_EXTRA = {
+  "Egyptian Cobra": ["Can stand up tall and spread a hood when alarmed.", "Loved by ancient Egyptians — goddess Wadjet wore its shape."],
+  "Horned Viper": ["Has little horn-like scales above its eyes.", "Sidewinds across hot sand leaving J-shaped tracks."],
+  "Japanese Rat Snake": ["Climbs trees and even walls to hunt rats.", "The blue-white ones on Kunashir Island are famous."],
+  "Tiger Keelback": ["Wears tiger stripes — and can also ooze a stinky defence.", "One of very few snakes that is both venomous AND poisonous."],
+  "Green Anaconda": ["Can be as long as a school bus!", "Eyes and nostrils sit on top of its head to peek above water."],
+  "Rainbow Boa": ["Tiny ridges on its scales split light into rainbows.", "Lives high in rainforest trees at night."],
+  "Common European Adder": ["Hibernates through winter in big cosy groups.", "Its zigzag stripe warns animals to stay away."],
+  "Grass Snake": ["Plays dead with its tongue out when scared!", "Has a bright yellow collar behind its head."],
+  "California Kingsnake": ["Immune to rattlesnake venom.", "Gets 'king' in its name for eating other snakes."],
+  "Corn Snake": ["Named for the corn-kernel pattern on its belly.", "A champion climber of barns and trees."],
+  "African Rock Python": ["Can swallow a whole antelope!", "Mothers coil around their eggs to keep them warm."],
+  "Black Mamba": ["Actually brown-grey — the 'black' is inside its mouth.", "Can slither faster than a person can jog."],
+  "Boomslang": ["Its name means 'tree snake' in Afrikaans.", "Has huge eyes — amazing eyesight for a snake."],
+  "Yellow-bellied Sea Snake": ["Can drink rain water floating on the sea.", "Its tail is a flat paddle for swimming."],
+  "Banded Sea Krait": ["Comes ashore to rest and lay eggs.", "Can stay underwater for over an hour."],
+  "Common Garter Snake": ["Often the very first snake kids meet in a garden.", "Wiggles into groups of hundreds to stay warm in winter."],
+  "Common European Viper": ["Adder is another name for the same snake.", "Newborn vipers look after themselves from day one."],
+};
+
+// Field Guide progress: which species a kid has met (localStorage)
+const GUIDE_KEY = "slw-met-snakes";
+export function readMetSnakes() {
+  try { return JSON.parse(localStorage.getItem(GUIDE_KEY) || "[]"); } catch (e) { return []; }
+}
+export function markSnakeMet(theme, from) {
+  const sp = snakeSpecies(theme, from);
+  const met = readMetSnakes();
+  if (!met.includes(sp.name)) {
+    met.push(sp.name);
+    try { localStorage.setItem(GUIDE_KEY, JSON.stringify(met)); } catch (e) {}
+    return { species: sp, isNew: true };
+  }
+  return { species: sp, isNew: false };
+}
+export const ALL_SPECIES_COUNT = Object.keys(SNAKE_FACTS_EXTRA).length;
+
 export function themeRules(theme) {
   return THEME_RULES[theme] || THEME_RULES.default;
 }

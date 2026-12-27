@@ -11,7 +11,7 @@ function cellPos(n) {
   return { x: col, y: 9 - row };
 }
 
-export function BoardSvg({ theme, players, turn }) {
+export function BoardSvg({ theme, players, turn, meIdx = null, onSnakeClick }) {
   useDarkTick();
   const t = themePalette(theme);
   const { snakes: SNAKES, ladders: LADDERS } = themeRules(theme);
@@ -143,7 +143,7 @@ export function BoardSvg({ theme, players, turn }) {
           }
         }
         return (
-          <g key={`s${from}`} data-testid={`snake-${from}`} style={{ cursor: "help" }}>
+          <g key={`s${from}`} data-testid={`snake-${from}`} style={{ cursor: "help" }} onClick={() => onSnakeClick && onSnakeClick(species)}>
             <title>{`🐍 ${species.name} — ${species.fact}`}</title>
             <path d={bodyPath} fill="none" stroke="#0F172A" strokeOpacity="0.35" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
             <path d={bodyPath} fill="none" stroke={bodyColor} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
@@ -169,7 +169,8 @@ export function BoardSvg({ theme, players, turn }) {
         const offX = (i % 3) * 2.6 - 2.6;
         const offY = Math.floor((i % 9) / 3) * 2.6 - 2.6 + (i >= 9 ? 1.3 : 0);
         const isTurn = turn === i;
-        const r = isTurn ? 2.2 : 1.7;
+        const isMe = meIdx === i;
+        const r = isMe ? (isTurn ? 2.9 : 2.5) : isTurn ? 2.2 : 1.7;
         return (
           <g key={`p${i}`} data-testid={`board-token-${i}`}>
             {isTurn && (
@@ -182,7 +183,7 @@ export function BoardSvg({ theme, players, turn }) {
               </>
             )}
             <circle cx={cx + offX} cy={cy + offY} r={r} fill={p.color} stroke={isTurn ? "#B45309" : "#0F172A"} strokeWidth={isTurn ? 0.6 : 0.45} />
-            <text x={cx + offX} y={cy + offY + 1.1} fontSize={isTurn ? 2.7 : 2.2} textAnchor="middle">{p.avatar}</text>
+            <text x={cx + offX} y={cy + offY + 1.1} fontSize={isMe ? (isTurn ? 3.4 : 3.1) : isTurn ? 2.7 : 2.2} textAnchor="middle">{p.avatar}</text>
             {p.shield && <circle cx={cx + offX} cy={cy + offY} r={r + 0.6} fill="none" stroke="#38BDF8" strokeWidth="0.55" strokeDasharray="1.1 0.8" />}
           </g>
         );

@@ -229,3 +229,9 @@ Context: applies to all 8 boards (Egypt, Japan, Brazil, Arctic, Space, Safari, U
 ## Round 41 (user decision)
 User chose: each snake species also comes with a short fun fact (e.g. "Anacondas can be as long as a bus!"), shown with the species name when the player hovers over a snake.
 (Round 41 note: already delivered in Round 40 — each species tooltip includes a fun fact.)
+
+## Round 42 (user request, verbatim)
+- "Snake Field Guide: Give kids a collection page of every snake species they've met in games"
+- "Snake Fact Cards: Let kids tap a snake to open a bigger card with a picture and three facts"
+- "make players icon bigger than all the others"
+Context: Round 40 added real snake species with a hover/tap-hold tooltip (name + one fun fact). Round 29 made the token whose turn it is glow and grow; this new request is about the player's OWN token on the board always being bigger than everyone else's.
