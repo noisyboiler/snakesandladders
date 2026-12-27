@@ -150,17 +150,6 @@ export function TrophyCase({ onBack }) {
       <div className="border-[3px] border-slate-900 rounded-3xl bg-white p-6 sm:p-8 shadow-[0_8px_0_0_rgba(15,23,42,0.9)] mb-8" data-testid="badge-picker">
         <h3 className="font-display font-bold text-xl mb-4">Pick your explorer badge</h3>
         <div className="mb-5">
-          <div className="text-xs font-bold uppercase tracking-[0.2em] text-slate-500 mb-2">Your explorer name (shown worldwide)</div>
-          <input
-            data-testid="explorer-name-input"
-            value={name}
-            onChange={(e) => setName(e.target.value.slice(0, 20))}
-            placeholder="e.g. Brave Fox"
-            className="w-full sm:w-80 border-[3px] border-slate-900 rounded-xl px-4 py-3 font-display font-bold text-lg bg-white text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-4 focus:ring-amber-300"
-          />
-          <p className="text-xs font-semibold text-slate-500 mt-1.5">Pick a fun explorer name — this shows on the leaderboard, online list and live games instead of your real name.</p>
-        </div>
-        <div className="mb-5">
           <div className="text-xs font-bold uppercase tracking-[0.2em] text-slate-500 mb-2">Avatar</div>
           <div className="flex flex-wrap gap-2">
             {AVATARS.map((a) => (

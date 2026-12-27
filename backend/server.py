@@ -392,6 +392,22 @@ async def get_leaderboard(period: str = Query("all", pattern="^(all|week|today)$
     return {"entries": docs}
 
 
+NAME_ADJECTIVES = ["Brave", "Swift", "Clever", "Mighty", "Jolly", "Lucky", "Cosmic", "Royal", "Wild", "Silent", "Golden", "Turbo", "Cheery", "Daring", "Magic", "Speedy", "Noble", "Sunny", "Frosty", "Merry", "Sneaky", "Grand", "Zesty", "Stellar"]
+NAME_NOUNS = {
+    "animals": ["Fox", "Panda", "Tiger", "Otter", "Falcon", "Dolphin", "Penguin", "Lion", "Koala", "Wolf", "Turtle", "Owl", "Dragon", "Unicorn", "Gecko", "Badger", "Jaguar", "Rabbit", "Crane", "Seal"],
+    "film": ["Jedi", "Wizard", "Mermaid", "Dinosaur", "Robot", "Pirate", "Superhero", "Knight", "Explorer", "Astronaut", "Ranger", "Detective", "Inventor", "Pilot", "Cowboy"],
+    "book": ["Hobbit", "Wizard", "Witch", "Spy", "Ninja", "Detective", "Astronaut", "Giant", "Fairy", "Knight", "Scout", "Poet", "Captain", "Pioneer", "Storyteller"],
+}
+
+
+@api.get("/names/random")
+async def random_name(category: str = Query("animals", pattern="^(animals|film|book)$")):
+    adj = random.choice(NAME_ADJECTIVES)
+    noun = random.choice(NAME_NOUNS[category])
+    num = random.randint(1, 99)
+    return {"name": f"{adj} {noun} {num}"}
+
+
 # ---------------- Profiles / Trophy Case ----------------
 class ProfileUpdate(BaseModel):
     avatar: str = "🦊"
@@ -719,9 +735,12 @@ async def get_passport(request: Request):
     }
 
 
-async def add_passport_stamp(user_id: Optional[str], country: str, date: datetime) -> None:
+async def add_passport_stamp(user_id: Optional[str], country: str, date: datetime) -> bool:
     if not user_id or not country or country == "🌍":
-        return
+        return False
+    existing = await db.passports.find_one({"user_id": user_id, "stamps.country": country}, {"_id": 0})
+    if existing:
+        return False
     await db.passports.update_one(
         {"user_id": user_id},
         {
@@ -730,6 +749,20 @@ async def add_passport_stamp(user_id: Optional[str], country: str, date: datetim
         },
         upsert=True,
     )
+    return True
+
+
+async def stamp_pair(a: dict, b: dict) -> None:
+    now = datetime.now(timezone.utc)
+    for player, other in ((a, b), (b, a)):
+        if not player.get("user_id"):
+            continue
+        try:
+            is_new = await add_passport_stamp(player["user_id"], other["country"], now)
+            if is_new:
+                await player["ws"].send_json({"type": "stamp_earned", "country": other["country"], "from_player": other["name"]})
+        except Exception:
+            pass
 
 
 def online_has_different_country(my_country: str, exclude_ws=None) -> bool:
@@ -888,9 +921,7 @@ async def game_ws(ws: WebSocket):
                     await push_live_games()
                     await room["sockets"][0].send_json({"type": "matched", "you": 0, "room": public_room(room)})
                     await ws.send_json({"type": "matched", "you": 1, "room": public_room(room)})
-                    now = datetime.now(timezone.utc)
-                    asyncio.create_task(add_passport_stamp(partner.get("user_id"), me["country"], now))
-                    asyncio.create_task(add_passport_stamp(me.get("user_id"), partner["country"], now))
+                    asyncio.create_task(stamp_pair(partner, me))
                 else:
                     me["room"] = None
                     waiting.append(me)
@@ -929,9 +960,7 @@ async def game_ws(ws: WebSocket):
                     await push_live_games()
                     await room["sockets"][0].send_json({"type": "matched", "you": 0, "room": public_room(room), "new_friend": True})
                     await ws.send_json({"type": "matched", "you": 1, "room": public_room(room), "new_friend": True})
-                    now = datetime.now(timezone.utc)
-                    asyncio.create_task(add_passport_stamp(partner.get("user_id"), me["country"], now))
-                    asyncio.create_task(add_passport_stamp(me.get("user_id"), partner["country"], now))
+                    asyncio.create_task(stamp_pair(partner, me))
                 else:
                     me["room"] = None
                     me["nf"] = True
@@ -969,9 +998,7 @@ async def game_ws(ws: WebSocket):
                 await push_live_games()
                 await challenger["ws"].send_json({"type": "matched", "you": 0, "room": public_room(room), "via": "challenge"})
                 await ws.send_json({"type": "matched", "you": 1, "room": public_room(room), "via": "challenge"})
-                now = datetime.now(timezone.utc)
-                asyncio.create_task(add_passport_stamp(challenger.get("user_id"), me["country"], now))
-                asyncio.create_task(add_passport_stamp(me.get("user_id"), challenger["country"], now))
+                asyncio.create_task(stamp_pair(challenger, me))
             elif mtype == "challenge_decline":
                 challenger = online_users.get(str(msg.get("from_key", "")))
                 if challenger:

@@ -4,7 +4,7 @@ import { THEMES } from "../gameLogic";
 import { sfx } from "../sounds";
 import { Volume2, VolumeX, LogOut, Trophy, Moon, Sun } from "lucide-react";
 
-export function Header({ user, muted, onToggleMute, onLogout, onProfile, dark, onToggleDark }) {
+export function Header({ user, muted, onToggleMute, onLogout, onProfile, dark, onToggleDark, nameSlot }) {
   return (
     <header data-testid="app-header" className="sticky top-0 z-40 app-header-bg backdrop-blur-xl border-b-[3px] border-slate-900">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
@@ -16,6 +16,7 @@ export function Header({ user, muted, onToggleMute, onLogout, onProfile, dark, o
           </div>
         </a>
         <div className="flex items-center gap-2 sm:gap-3">
+          {user && nameSlot}
           <button
             data-testid="dark-mode-toggle-button"
             onClick={() => { sfx.click(); onToggleDark(); }}
@@ -49,7 +50,6 @@ export function Header({ user, muted, onToggleMute, onLogout, onProfile, dark, o
                   {(user.name || "E")[0].toUpperCase()}
                 </div>
               )}
-              <span className="hidden sm:block font-semibold text-sm max-w-[120px] truncate">{user.name}</span>
               <button data-testid="logout-button" onClick={onLogout} className="toy-btn rounded-xl p-2.5 bg-white text-slate-900 hover:bg-rose-500 hover:text-white" aria-label="Sign out">
                 <LogOut size={18} />
               </button>

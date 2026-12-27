@@ -20,6 +20,7 @@ import { HallOfFame } from "./components/HallOfFame";
 import { LegalPage } from "./components/LegalPage";
 import { ContactPage } from "./components/ContactPage";
 import { FairPlayPage } from "./components/FairPlayPage";
+import { NameBar } from "./components/NameBar";
 import { THEMES, TOKENS, BOT_NAMES, applyRoll, delay, themePalette, isDarkMode } from "./gameLogic";
 import { Link } from "react-router-dom";
 import { sfx, setMuted, isMuted } from "./sounds";
@@ -30,6 +31,7 @@ const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
 const REACTION_EMOJIS = ["😀", "😂", "😮", "😭", "👍", "🎉"];
 const SAFE_PHRASES = ["Good luck! 🍀", "Great roll! 🎲", "Oops! 😅", "Watch out for snakes! 🐍", "Yay, a ladder! 🪜", "Almost there! 🏁", "Good game! 🏆", "Let's play again! 🔁"];
+const HELLO_PHRASES = ["Hello! 👋", "Hola! 🇪🇸", "Konnichiwa! 🇯🇵", "Bonjour! 🇫🇷", "Olá! 🇧🇷", "Namaste! 🇮🇳", "Ciao! 🇮🇹", "Annyeong! 🇰🇷"];
 
 function readChatEnabled() {
   try {
@@ -155,6 +157,8 @@ function useAuth() {
   const [user, setUser] = useState(location.state?.user || null);
   const [checked, setChecked] = useState(!!location.state?.user);
 
+  const updateName = (name) => setUser((u) => (u ? { ...u, name } : u));
+
   useEffect(() => {
     if (location.state?.user) return;
     if (window.location.hash.includes("session_id=")) return;
@@ -170,7 +174,7 @@ function useAuth() {
     setUser(null);
     toast.success("Signed out. See you soon, explorer!");
   };
-  return { user, checked, logout };
+  return { user, checked, logout, updateName };
 }
 
 // ---------------- Hero ----------------
@@ -319,8 +323,9 @@ function Setup({ user, onGoogle, onStart, onOnline, onlineState, onCancelSearch,
   return (
     <section id="play" className="max-w-7xl mx-auto px-4 sm:px-6 py-16" data-testid="setup-section">
       <motion.div initial={{ opacity: 0, y: 30 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-80px" }} transition={{ duration: 0.6 }}>
-        <div className="text-xs font-bold uppercase tracking-[0.25em] text-slate-500 mb-2">Step 1 · Sign in</div>
-        <h2 className="font-display font-extrabold text-2xl sm:text-3xl lg:text-4xl tracking-tight mb-6">Join the World Expedition</h2>
+        {!user && <div className="text-xs font-bold uppercase tracking-[0.25em] text-slate-500 mb-2">Step 1 · Sign in</div>}
+        {!user && <h2 className="font-display font-extrabold text-2xl sm:text-3xl lg:text-4xl tracking-tight mb-6">Join the World Expedition</h2>}
+        {!user && (
         <div className="grid sm:grid-cols-2 gap-4 mb-12">
           <button data-testid="google-signin-button" onClick={onGoogle} className="toy-card rounded-2xl bg-white p-6 text-left flex items-center gap-4">
             <div className="w-12 h-12 rounded-xl border-[3px] border-slate-900 bg-white flex items-center justify-center shrink-0">
@@ -366,6 +371,8 @@ function Setup({ user, onGoogle, onStart, onOnline, onlineState, onCancelSearch,
             )}
           </div>
         </div>
+        )}
+        {!user && (
         <div className="toy-card rounded-2xl bg-amber-100 p-5 flex items-center gap-4 mb-12" data-testid="guest-play-button">
           <div className="w-12 h-12 rounded-xl border-[3px] border-slate-900 bg-amber-300 flex items-center justify-center text-2xl shrink-0">🧒</div>
           <div>
@@ -373,8 +380,18 @@ function Setup({ user, onGoogle, onStart, onOnline, onlineState, onCancelSearch,
             <div className="text-sm text-slate-600 font-medium">No sign-in needed — just pick a board and play!</div>
           </div>
         </div>
+        )}
+        {user && (
+        <div className="toy-card rounded-2xl bg-emerald-100 p-5 flex items-center gap-4 mb-12" data-testid="signed-in-banner">
+          <div className="w-12 h-12 rounded-xl border-[3px] border-slate-900 bg-emerald-300 flex items-center justify-center text-2xl shrink-0">🎉</div>
+          <div>
+            <div className="font-display font-bold text-lg on-bright">Signed in as {user.name}</div>
+            <div className="text-sm font-semibold on-bright-soft">Your trophies, streaks and passport are saved. Pick a board and play!</div>
+          </div>
+        </div>
+        )}
 
-        <div className="text-xs font-bold uppercase tracking-[0.25em] text-slate-500 mb-2">Step 2 · Pick your world</div>
+        <div className="text-xs font-bold uppercase tracking-[0.25em] text-slate-500 mb-2">{user ? "Step 1 · Pick your world" : "Step 2 · Pick your world"}</div>
         <h2 className="font-display font-extrabold text-2xl sm:text-3xl lg:text-4xl tracking-tight mb-6">Choose a Board Theme</h2>
         <div className="mb-12">
           <ThemePicker value={theme} onChange={setTheme} />
@@ -387,7 +404,7 @@ function Setup({ user, onGoogle, onStart, onOnline, onlineState, onCancelSearch,
           </div>
         </div>
 
-        <div className="text-xs font-bold uppercase tracking-[0.25em] text-slate-500 mb-2">Step 3 · Who's playing?</div>
+        <div className="text-xs font-bold uppercase tracking-[0.25em] text-slate-500 mb-2">{user ? "Step 2 · Who's playing?" : "Step 3 · Who's playing?"}</div>
         <h2 className="font-display font-extrabold text-2xl sm:text-3xl lg:text-4xl tracking-tight mb-6">Game Mode</h2>
         <div className="grid sm:grid-cols-3 gap-4 mb-8" data-testid="player-mode-select">
           {[
@@ -870,6 +887,19 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
             <div className="border-[3px] border-slate-900 rounded-3xl bg-white p-5 shadow-[0_8px_0_0_rgba(15,23,42,0.9)]" data-testid="safe-chat-panel">
               <div className="font-display font-bold mb-1">Friendly phrases</div>
               <div className="text-[11px] font-bold uppercase tracking-widest text-slate-400 mb-3">Safe chat — preset phrases only</div>
+              <div className="text-[11px] font-bold uppercase tracking-widest text-emerald-600 mb-2">Say hello around the world</div>
+              <div className="flex flex-wrap gap-2 mb-4" data-testid="hello-phrases">
+                {HELLO_PHRASES.map((p) => (
+                  <button
+                    key={p}
+                    data-testid={`hello-${p.replace(/[^a-zA-Z]/g, "-").toLowerCase()}`}
+                    onClick={() => sendPhrase(p)}
+                    className="toy-btn rounded-xl bg-emerald-100 px-3 py-2 text-sm font-bold hover:bg-emerald-300"
+                  >
+                    {p}
+                  </button>
+                ))}
+              </div>
               <div className="flex flex-wrap gap-2">
                 {SAFE_PHRASES.map((p) => (
                   <button
@@ -909,7 +939,7 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
 
 // ---------------- Home (orchestrates) ----------------
 function Home() {
-  const { user, checked, logout } = useAuth();
+  const { user, checked, logout, updateName } = useAuth();
   const [muted, setMutedState] = useState(isMuted());
   const [dark, toggleDark] = useDarkMode();
   const [game, setGame] = useState(null);
@@ -923,6 +953,7 @@ function Home() {
   const [invite, setInvite] = useState(null); // {key,name,avatar,country,theme}
   const [challenging, setChallenging] = useState(null);
   const [liveGames, setLiveGames] = useState([]);
+  const [stampCelebration, setStampCelebration] = useState(null);
   const [friendCode, setFriendCode] = useState("");
   const [friendQuery, setFriendQuery] = useState("");
   const [foundFriend, setFoundFriend] = useState(null);
@@ -953,6 +984,9 @@ function Home() {
     } else if (msg.type === "friend_not_found") {
       setFoundFriend(null);
       toast.error("No online explorer with that code right now.");
+    } else if (msg.type === "stamp_earned") {
+      sfx.win();
+      setStampCelebration(msg);
     } else if (msg.type === "spectating") {
       gameRef.current = { theme: msg.room.theme, mode: "spectate", ws, room: msg.room };
       setGame(gameRef.current);
@@ -1227,7 +1261,7 @@ function Home() {
 
   return (
     <div className="min-h-screen bg-[#FFFDF7]">
-      <Header user={user} muted={muted} onToggleMute={() => { const m = !muted; setMutedState(m); setMuted(m); if (!m) sfx.click(); }} onLogout={logout} onProfile={openProfile} dark={dark} onToggleDark={toggleDark} />
+      <Header user={user} muted={muted} onToggleMute={() => { const m = !muted; setMutedState(m); setMuted(m); if (!m) sfx.click(); }} onLogout={logout} onProfile={openProfile} dark={dark} onToggleDark={toggleDark} nameSlot={<NameBar user={user} onNameSaved={updateName} />} />
       {game ? (
         <GameScreen config={game} user={user} badge={badge} crownKey={crownKey} decorations={decorations} onExit={exitGame} onWinRecorded={() => setLbKey((k) => k + 1)} />
       ) : view === "profile" ? (
@@ -1349,6 +1383,36 @@ function Home() {
               <DailyChest user={user} />
             </section>
           )}
+          <AnimatePresence>
+            {stampCelebration && (
+              <motion.div
+                className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4"
+                initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+                data-testid="stamp-celebration-modal"
+              >
+                <div className="fixed inset-0 overflow-hidden pointer-events-none">
+                  {Array.from({ length: 30 }).map((_, i) => (
+                    <span key={i} className="absolute w-2 h-3 rounded-sm" style={{
+                      left: `${(i * 137) % 100}%`, top: "-5%",
+                      background: ["#FF4757", "#2ED573", "#1E90FF", "#FFA502", "#A855F7"][i % 5],
+                      animation: `confettiFall ${2.5 + (i % 5) * 0.4}s linear ${(i % 7) * 0.3}s infinite`,
+                    }} />
+                  ))}
+                </div>
+                <div className="mystery-pop relative bg-white border-[3px] border-slate-900 rounded-3xl p-8 max-w-sm w-full text-center shadow-[0_8px_0_0_rgba(15,23,42,0.9)]">
+                  <div className="text-6xl mb-3">🛂</div>
+                  <div className="font-display font-extrabold text-2xl mb-2 on-bright">New Stamp Earned!</div>
+                  <div className="text-5xl mb-2">{stampCelebration.country}</div>
+                  <p className="font-semibold mb-6 on-bright-soft">
+                    You just played with {stampCelebration.from_player} — a new country joined your Flag Passport!
+                  </p>
+                  <button data-testid="stamp-celebration-close" onClick={() => { sfx.click(); setStampCelebration(null); }} className="toy-btn rounded-xl bg-sky-400 px-6 py-3 font-display font-bold hover:bg-slate-900 hover:text-white">
+                    Amazing! 🌍
+                  </button>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
           <AnimatePresence>
             {grownupGate && (
               <motion.div

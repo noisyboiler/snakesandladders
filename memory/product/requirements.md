@@ -115,3 +115,15 @@ Context: the header tagline under "SNAKES & LADDERS" currently reads "THE WORLD 
 - "Flag Passport: Give kids a passport that collects a stamp for every new country they play"
 - "New Friend Match: Let kids choose to be matched with a player from a new country"
 Context: the site's mission is "uniting the world" (user confirmed friendship across countries is the heart of the game). Countries come from the flag each player picks.
+
+## Round 21 (user said "proceed with your best judgment" — chosen from user-approved suggestions)
+- Hello Phrases: "Add friendly greetings like "Hola!" and "Konnichiwa!" to the online phrases"
+- Stamp Celebration: "Show a "New stamp earned!" celebration right after a game with a new country"
+User asked for a quick working version.
+
+## Round 22 (user request, verbatim)
+"once signed in, remove sign in options
+once signed in, create "set player name" option at top of page and that is what is shared around the world.
+allow players to change their "player name" at any time
+add a "randomise player name" option and add film and book categories to steer the random name"
+Context: a custom explorer name field already exists inside the Trophy Case (Round 18, with kid-safety filtering, 20-character limit, wins carry over). This round moves it to the top of the page for signed-in players.

@@ -127,6 +127,16 @@
 - Flag Passport: passports collection, GET /api/passport; stamps added server-side whenever two players match (find / challenge_accept / find_new_friend) — each player gets the other's country; Trophy Case shows stamp grid (15 flags, collected vs locked, home flag auto-stamped, "World Uniter" banner at 15/15)
 - New Friend Match: "🌍 New Friend Match" button in World Match mode → WS find_new_friend; matches waiting new-friend seekers from different countries first, else sends a direct invite to an idle online player from another country (never same country or 🌍); matched/invite toasts celebrate the new friend's flag
 
+## Implemented (2026-12-27, Round 21 — hello phrases, stamp celebration)
+- Hello Phrases: 8 greetings in 8 languages (Hello, Hola, Konnichiwa, Bonjour, Olá, Namaste, Ciao, Annyeong) as a "Say hello around the world" group in the safe-chat panel; same WS chat relay
+- Stamp Celebration: server sends stamp_earned to the signed-in player the moment a NEW country stamp is added on match; confetti "New Stamp Earned!" modal with the flag and the friend's name (deduped — only first time per country)
+
+## Implemented (2026-12-27, Round 22 — player name at top)
+- Sign-in options (Google card, magic link card, guest card, Step 1 heading) hidden once signed in; replaced with a "Signed in as X" banner; steps renumber
+- NameBar in header for signed-in players: shows player name with pencil to edit inline, save via /api/profile/update (name propagates everywhere); name shown is what the world sees
+- Randomise player name: GET /api/names/random?category=animals|film|book (adjective + themed noun + number); category chips (🦁 Animals, 🎬 Film, 📚 Book) + "Randomise!" button in the name editor
+- Trophy Case name input removed (top-of-page editor is now the single place)
+
 ## Verified
 - curl: leaderboard (all/week/today), win post, auth/me 401 unauthenticated
 - WS test script: matchmaking, turn enforcement, updates broadcast to both, opponent_left
