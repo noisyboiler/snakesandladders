@@ -137,6 +137,11 @@
 - Randomise player name: GET /api/names/random?category=animals|film|book (adjective + themed noun + number); category chips (🦁 Animals, 🎬 Film, 📚 Book) + "Randomise!" button in the name editor
 - Trophy Case name input removed (top-of-page editor is now the single place)
 
+## Implemented (2026-12-27, Round 30 — hero button renames + random robot count)
+- Hero buttons renamed: "Play the Board Game" → "Play the World & Friends", "Start Game" → "Instant Game vs Robots"
+- Instant game now randomises the number of robots: 1–3 robot opponents per game (was 1–2); toast tells you exactly how many ("Playing against 4 computer robots — not real humans!")
+- Verified: hero screenshot shows both new labels; 3 instant games produced 5, 3 and 5 players (randomised), robots banner intact
+
 ## Bug fix (2026-12-27 — "Explorers Online Now" invisible + signed-out teaser)
 - Reported: the signed-in online players list didn't appear at all on preview/live; signed-out visitors saw nothing and didn't know the feature existed
 - Reproduced signed-out (no panel) and signed-in via real browser session (panel WAS present above Setup at y=871 vs setup y=1095 — the likely user-facing cause was the panel being conditional and positioned below a tall hero, easy to miss)

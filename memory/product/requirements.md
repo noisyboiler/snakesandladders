@@ -158,3 +158,8 @@ Context: an "Explorers Online Now" panel and one-to-one challenge invites alread
 - "make your players icon glow and bulge"
 - "make it much clearer whose turn it is"
 - "Robot Champion Badge: Award a special badge the first time a kid beats the Hard robots"
+
+## Round 30 (user request, verbatim)
+"replace "start game" with "instant game against robots" and "play the boardgame" with "play the world and friends"
+instant game against robots should randomise number of robots"
+Context: these are the two buttons in the home page hero — the green "🤖 Start Game" one-click robot button (Round 24) and the yellow "Play the Board Game" button.

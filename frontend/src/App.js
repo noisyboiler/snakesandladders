@@ -275,10 +275,10 @@ function Hero({ onPlay, onQuickStart }) {
           </motion.p>
           <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.95 }} className="mt-8 flex flex-wrap gap-3 items-center">
             <button data-testid="hero-play-button" onClick={onPlay} className="toy-btn rounded-2xl bg-amber-400 px-7 py-4 font-display font-bold text-lg hover:bg-slate-900 hover:text-white flex items-center gap-2">
-              <Play size={20} /> Play the Board Game
+              <Play size={20} /> Play the World &amp; Friends
             </button>
             <button data-testid="quick-start-button" onClick={onQuickStart} className="toy-btn rounded-2xl bg-emerald-400 px-7 py-4 font-display font-bold text-lg hover:bg-slate-900 hover:text-white flex items-center gap-2">
-              <Bot size={20} /> Start Game
+              <Bot size={20} /> Instant Game vs Robots
             </button>
             <a href="#leaderboard" data-testid="hero-leaderboard-link" className="toy-btn rounded-2xl bg-white px-7 py-4 font-display font-bold text-lg hover:bg-slate-900 hover:text-white flex items-center gap-2">
               <Globe size={20} /> Leaderboard
@@ -1360,8 +1360,8 @@ function Home() {
     sfx.go();
     const themeKeys = Object.keys(THEMES);
     const theme = themeKeys[Math.floor(Math.random() * themeKeys.length)];
-    const count = 2 + Math.floor(Math.random() * 3); // you + 1-2 robots
-    toast.info("Playing against computer robots — not real humans!", { icon: "🤖" });
+    const count = 2 + Math.floor(Math.random() * 4); // you + 1-3 robots (random)
+    toast.info(`Playing against ${count - 1} computer robot${count - 1 > 1 ? "s" : ""} — not real humans!`, { icon: "🤖" });
     setGame({ theme, mode: "bots", count });
     window.scrollTo({ top: 0, behavior: "instant" });
   };
