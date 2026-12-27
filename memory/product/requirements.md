@@ -92,3 +92,7 @@ Decisions:
 
 ## Round 15 (user request, verbatim)
 "Invite Timer: Cancel challenges automatically when nobody answers within 60 seconds"
+
+## Round 16 (user request, verbatim)
+"add privacy and data protection links in footer"
+Context: the links need real pages to open (this is a public kids' site at https://snakesandladders.world with Google/email sign-in, online play, leaderboards and GTM analytics). Add the pages to the sitemap.

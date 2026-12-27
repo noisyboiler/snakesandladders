@@ -17,6 +17,7 @@ import { LogoMark } from "./components/LogoMark";
 import { TrophyCase } from "./components/TrophyCase";
 import { WorldPage } from "./components/WorldPage";
 import { HallOfFame } from "./components/HallOfFame";
+import { LegalPage } from "./components/LegalPage";
 import { THEMES, TOKENS, BOT_NAMES, applyRoll, delay, themePalette, isDarkMode } from "./gameLogic";
 import { Link } from "react-router-dom";
 import { sfx, setMuted, isMuted } from "./sounds";
@@ -1359,7 +1360,13 @@ function Home() {
                   <div className="text-xs text-slate-400 font-medium">Shake gently. The serpents are friendly. Mostly.</div>
                 </div>
               </div>
-              <div className="text-sm text-slate-400 font-semibold">🇪🇬 🇯🇵 🇧🇷 ❄️ 🚀 🦒 🌊 Seven worlds, one golden trophy</div>
+              <div className="flex flex-col sm:items-end gap-2">
+                <div className="text-sm text-slate-400 font-semibold">🇪🇬 🇯🇵 🇧🇷 ❄️ 🚀 🦒 🌊 Seven worlds, one golden trophy</div>
+                <div className="flex gap-4 text-sm font-bold">
+                  <Link to="/privacy" className="text-slate-400 hover:text-amber-300" data-testid="footer-privacy-link">Privacy</Link>
+                  <Link to="/data-protection" className="text-slate-400 hover:text-amber-300" data-testid="footer-data-protection-link">Data Protection</Link>
+                </div>
+              </div>
             </div>
           </footer>
         </>
@@ -1415,6 +1422,8 @@ function AppRouter() {
       <Route path="/" element={<Home />} />
       <Route path="/world/:key" element={<WorldPage />} />
       <Route path="/hall-of-fame" element={<HallOfFame />} />
+      <Route path="/privacy" element={<LegalPage kind="privacy" />} />
+      <Route path="/data-protection" element={<LegalPage kind="data-protection" />} />
       <Route path="/auth/magic" element={<MagicVerify />} />
     </Routes>
   );

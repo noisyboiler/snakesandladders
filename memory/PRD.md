@@ -105,6 +105,11 @@
 - Challenges auto-cancel after 60 seconds: server tracks pending_invite (challenger) + incoming_invite (target), expire_invite task sends challenge_expired to both, resets busy, target modal closes; accept/decline clears pending state; disconnect of either side expires the invite instantly
 - Invite modal now shows a live 60s countdown bar (InviteCountdown component)
 
+## Implemented (2026-12-27, Round 16 — privacy & data protection)
+- /privacy page: who we are, what we collect, what we never do, analytics (GTM), cookies, parents & guardians section, last-updated date
+- /data-protection page: protection measures, what other players see, retention, your choices, children's data
+- Footer Privacy + Data Protection links on home and legal pages; both pages added to sitemap (now 11 URLs) and llms.txt; legal pages share LegalPage component with dark-mode support and cross-links
+
 ## Verified
 - curl: leaderboard (all/week/today), win post, auth/me 401 unauthenticated
 - WS test script: matchmaking, turn enforcement, updates broadcast to both, opponent_left
