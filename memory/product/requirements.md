@@ -145,3 +145,7 @@ Avatar uploads: user chose "Drawings or cartoon pictures, not real faces". Uploa
 ## Round 26 (user request, verbatim)
 - "Printable Boards: Let families print a themed board to play together away from screens"
 - "Climb Animation: Make pieces climb ladders rung by rung and slide down snakes"
+
+## Round 27 (user request, verbatim)
+- "Robot Levels: Add easy, medium and hard robots so kids can level up"
+- "Passport Map: Show collected country stamps on a colourful world map in the Trophy Case"

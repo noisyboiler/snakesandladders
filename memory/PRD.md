@@ -137,6 +137,11 @@
 - Randomise player name: GET /api/names/random?category=animals|film|book (adjective + themed noun + number); category chips (🦁 Animals, 🎬 Film, 📚 Book) + "Randomise!" button in the name editor
 - Trophy Case name input removed (top-of-page editor is now the single place)
 
+## Implemented (2026-12-27, Round 27 — robot levels + passport world map)
+- Robot Levels: Easy/Medium/Hard picker under "vs Robot Players" mode (Easy = random rolls; Medium = 25% chance a robot aims for a reachable ladder; Hard = 50%). Difficulty flows Setup → game config; bot-roll logic in doLocalRoll picks a ladder-landing roll when triggered; robots banner shows the chosen level in-game
+- Passport Map: Flag Passport in the Trophy Case now shows a colourful dotted world map (sky-blue oceans, mint continents) with a flag pin per country — collected stamps glow in full colour with a golden halo, unvisited flags stay grey/faded; stamp grid + count badge kept below
+- Verified: robot level picker + description text screenshots; started a Hard robot game — banner reads "Robot level: 🦁 Hard"; passport map verified with a seeded test session (home 🇺🇸 + stamps 🇯🇵🇧🇷🇮🇳 → 4/15, coloured pins on the map); test session/user cleaned up afterwards
+
 ## Implemented (2026-12-27, Round 26 — printable boards + climb/slide animation)
 - Printable Boards: new /print index (all 7 worlds with photos) and /print/:key pages — full themed board SVG (light palette, open-rail ladders, wavy snakes, mystery icons), "How to play" rules card, surprise-square legend, footer branding, big "Print this board" button (window.print); @media print CSS hides header/buttons so the paper version is just board + rules; footer "Printable Boards" link added
 - Climb/slide animation: pieces now travel rung-by-rung up ladders and slide smoothly down snakes instead of teleporting — BoardSvg interpolates token position along the snake/ladder line (rungF/rungTo on the rolling player), driven by processEvents for both local applyRoll results and online WS updates (server events already carry from/to); teleport still hops instantly; applyRoll now also returns idxPath/trace for future use

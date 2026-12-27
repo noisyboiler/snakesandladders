@@ -23,7 +23,7 @@ import { FairPlayPage } from "./components/FairPlayPage";
 import { NameBar } from "./components/NameBar";
 import PrintBoard from "./components/PrintBoard";
 import PrintIndex from "./components/PrintIndex";
-import { THEMES, TOKENS, BOT_NAMES, applyRoll, delay, themePalette, isDarkMode } from "./gameLogic";
+import { THEMES, TOKENS, BOT_NAMES, applyRoll, delay, themePalette, themeRules, isDarkMode } from "./gameLogic";
 import { Link } from "react-router-dom";
 import { sfx, setMuted, isMuted } from "./sounds";
 import { useDarkMode } from "./useDarkMode";
@@ -321,6 +321,7 @@ function Setup({ user, onGoogle, onStart, onOnline, onlineState, onCancelSearch,
   const [theme, setTheme] = useState("egypt");
   const [mode, setMode] = useState("bots"); // bots | pass | online
   const [count, setCount] = useState(2);
+  const [difficulty, setDifficulty] = useState("easy");
   const [magicEmail, setMagicEmail] = useState("");
   const [magicSending, setMagicSending] = useState(false);
   const [magicSent, setMagicSent] = useState(false);
@@ -447,6 +448,32 @@ function Setup({ user, onGoogle, onStart, onOnline, onlineState, onCancelSearch,
           ))}
         </div>
 
+        {mode === "bots" && (
+          <div className="mb-8" data-testid="robot-level-select">
+            <div className="font-display font-bold mb-3">Robot level</div>
+            <div className="flex gap-2 flex-wrap">
+              {[
+                { key: "easy", label: "🐣 Easy", desc: "Robots roll random dice — perfect for starters" },
+                { key: "medium", label: "🦊 Medium", desc: "Robots sometimes spot ladders ahead" },
+                { key: "hard", label: "🦁 Hard", desc: "Robots are ladder experts — can you still win?" },
+              ].map((d) => (
+                <button
+                  key={d.key}
+                  data-testid={`robot-level-${d.key}`}
+                  onClick={() => { sfx.click(); setDifficulty(d.key); }}
+                  title={d.desc}
+                  className={`toy-btn rounded-xl px-5 py-3 font-display font-bold text-lg ${difficulty === d.key ? "bg-slate-900 text-white" : "bg-white hover:bg-amber-300"}`}
+                >
+                  {d.label}
+                </button>
+              ))}
+            </div>
+            <p className="text-xs font-semibold text-slate-500 mt-2" data-testid="robot-level-desc">
+              {{ easy: "Robots roll random dice — perfect for starters", medium: "Robots sometimes spot a ladder and aim for it (25% chance)", hard: "Robots are ladder experts — they aim for ladders half the time (50%)" }[difficulty]}
+            </p>
+          </div>
+        )}
+
         {mode !== "online" && (
           <div className="mb-8" data-testid="player-count-select">
             <div className="font-display font-bold mb-3">How many players?</div>
@@ -479,7 +506,7 @@ function Setup({ user, onGoogle, onStart, onOnline, onlineState, onCancelSearch,
           <div className="flex flex-wrap gap-3">
             <button
               data-testid="start-game-button"
-              onClick={() => (mode === "online" ? onOnline(theme, user, false) : onStart(theme, mode, count))}
+              onClick={() => (mode === "online" ? onOnline(theme, user, false) : onStart(theme, mode, count, difficulty))}
               className="toy-btn rounded-2xl bg-emerald-400 px-8 py-4 font-display font-bold text-xl hover:bg-slate-900 hover:text-white flex items-center gap-2"
             >
               <Sparkles size={22} /> {mode === "online" ? "Find a World Rival" : "Start Game!"}
@@ -729,7 +756,19 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
   const doLocalRoll = async () => {
     if (rolling || winner) return;
     setRolling(true);
-    const roll = 1 + Math.floor(Math.random() * 6);
+    let roll = 1 + Math.floor(Math.random() * 6);
+    const roller = players[turn];
+    if (roller?.isBot && mode === "bots" && config.difficulty && config.difficulty !== "easy" && !roller.frozen) {
+      const { ladders } = themeRules(theme);
+      const chance = config.difficulty === "hard" ? 0.5 : 0.25;
+      if (Math.random() < chance) {
+        const hits = [1, 2, 3, 4, 5, 6].filter((r) => {
+          const land = roller.pos + r;
+          return land <= 100 && ladders[land];
+        });
+        if (hits.length) roll = hits[Math.floor(Math.random() * hits.length)];
+      }
+    }
     sfx.roll();
     setTumbling(true);
     const spins = [3, 1, 5, 2, 6, 4, roll];
@@ -838,7 +877,7 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
           <div className="text-3xl">🤖</div>
           <div>
             <div className="font-display font-extrabold text-lg on-bright">You're playing against computer robots!</div>
-            <div className="text-sm font-semibold on-bright-soft">These are not real humans — just friendly robot players rolling the dice.</div>
+            <div className="text-sm font-semibold on-bright-soft">These are not real humans — just friendly robot players rolling the dice.{config.difficulty && config.difficulty !== "easy" ? ` Robot level: ${config.difficulty === "hard" ? "🦁 Hard" : "🦊 Medium"}.` : ""}</div>
           </div>
         </div>
       )}
@@ -1257,9 +1296,9 @@ function Home() {
     document.getElementById("play")?.scrollIntoView({ behavior: "smooth" });
   };
 
-  const startLocal = (theme, mode, count) => {
+  const startLocal = (theme, mode, count, difficulty = "easy") => {
     sfx.go();
-    setGame({ theme, mode, count });
+    setGame({ theme, mode, count, difficulty });
     window.scrollTo({ top: 0, behavior: "instant" });
   };
 
