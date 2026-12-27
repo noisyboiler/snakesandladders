@@ -40,6 +40,7 @@ const DARK_THEME_OVERRIDES = {
   space: { surface: "#0E0B2E", cellA: "#1E1A50", cellB: "#2A2464", snake: "#A5B4FC", ladder: "#FBBF24" },
   safari: { surface: "#2A1503", cellA: "#4E290B", cellB: "#5F3410", snake: "#FB923C", ladder: "#FBBF24" },
   underwater: { surface: "#02201C", cellA: "#093F38", cellB: "#0E5047", snake: "#2DD4BF", ladder: "#FBBF24" },
+  classic: { surface: "#3F2D12", cellA: "#5C451C", cellB: "#6B5224", snake: "#4ADE80", ladder: "#FBBF24" },
 };
 
 export function isDarkMode() {
@@ -214,6 +215,23 @@ THEMES.underwater = {
   badge: "Coral Ladders & Octopus Slides",
   mascot: "🐙",
   image: "https://images.pexels.com/photos/20443161/pexels-photo-20443161.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+};
+
+THEMES.classic = {
+  key: "classic",
+  name: "Classic Family Board",
+  place: "Classic",
+  flag: "🎲",
+  accent: "#DC2626",
+  secondary: "#1D4ED8",
+  surface: "#FEFCE8",
+  cellA: "#FEF9C3",
+  cellB: "#FDE68A",
+  snake: "#16A34A",
+  ladder: "#92400E",
+  badge: "The Original — Green Snakes & Wooden Ladders",
+  mascot: "🎲",
+  image: "https://images.unsplash.com/photo-1611371805429-8b5c1b2c34f5?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDk1Nzh8MHwxfHNlYXJjaHwxfHxib2FyZCUyMGdhbWUlMjBkaWNlJTIwZmFtaWx5fGVufDB8fHx8MTc5ODMyMTAwMHww&ixlib=rb-4.1.0&q=85",
 };
 
 export const COUNTRIES = ["🌍", "🇪🇬", "🇯🇵", "🇧🇷", "🇺🇸", "🇬🇧", "🇮🇳", "🇦🇺", "🇨🇦", "🇫🇷", "🇩🇪", "🇪🇸", "🇲🇽", "🇰🇷", "🇿🇦", "🇳🇴"];

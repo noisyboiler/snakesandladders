@@ -41,6 +41,10 @@ const WORLD_COPY = {
     intro: "Play snakes and ladders under the sea! Dive into the Underwater Reef Kingdom board where coral ladders carry you past clownfish and sea turtles, and slippery octopus tentacles slide you back into the deep. Swim square by square to the sunken Golden Trophy!",
     tips: ["The coral ladder on square 77 rises all the way to 96 — one roll from glory!", "Octopus tentacles guard squares 85, 91 and 99: the reef's trickiest stretch.", "Star Portal mystery squares can teleport you anywhere in the ocean!"],
   },
+  classic: {
+    intro: "Play snakes and ladders just like the original family board game! The Classic Family Board keeps it timeless — warm cream squares, bright green snakes and honest wooden ladders, exactly how generations have played around the kitchen table. No tricks, just the classic race to square 100 and the Golden Trophy.",
+    tips: ["The famous square-28 ladder climbs all the way to 84 — the classic shortcut!", "Green snakes guard squares 95 and 98 just like the original board.", "This board uses the classic snake and ladder layout families have loved for decades."],
+  },
 };
 
 function setMeta(name, content, attr = "name") {
@@ -136,7 +140,7 @@ export function WorldPage() {
                 { n: mysteryCount, label: "Mystery Squares" },
               ].map((s) => (
                 <div key={s.label} className="border-[3px] border-slate-900 rounded-2xl bg-white p-4 text-center" data-testid={`stat-card-${s.label.replace(/\s+/g, "-").toLowerCase()}`}>
-                  <div className="font-display font-extrabold text-3xl" style={{ color: palette.snake }}>{s.n}</div>
+                  <div className="font-display font-extrabold text-3xl" style={dark ? { color: "#FBBF24" } : { color: palette.snake }}>{s.n}</div>
                   <div className="text-[11px] font-bold uppercase tracking-widest text-slate-600">{s.label}</div>
                 </div>
               ))}

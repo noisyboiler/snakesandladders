@@ -185,3 +185,17 @@ Context: the "GO! SHAKE THE DICE!" banner sits above the board (Round 29 also ad
 Context: the home page hero currently has three buttons — yellow "Play the World & Friends", green "Instant Game vs Robots", and white "Leaderboard". The user wants only the two play buttons in the hero, with Leaderboard moved to the header as a less prominent link/button.
 - (Round 33, user verbatim) "remove "One click — instant game against computer robots, not real humans""
 Context: this is the small green caption under the hero buttons. The in-game robots banner and the start toast still tell players they're facing robots.
+
+## Round 34 (user request, verbatim)
+"full screen mode should be just the board
+outside of full screen, allow player to adjust the size of the board"
+Context: applies to the in-game board screen (robot games, pass & play, online matches).
+
+## Round 35 (user request, verbatim)
+"add a "classic" board that looks like the original board game"
+Context: there are already 7 themed world boards (Egypt, Japan, Brazil, Arctic, Space, Safari, Underwater). This is an extra board choice alongside them.
+- (User, verbatim) "only show "robot level" once selected "vs robot players""
+Context: in Step 3 · Game Mode, the Robot level picker (Easy / Medium / Hard) should only appear when "vs Robot Players" is the selected mode — not for Pass & Play or World Match.
+- (User, verbatim) "only show "how many players" when selected "pass and play""
+- Decision (user chose): "Keep a "how many robots" picker just for robot games"
+Context: Step 3 · Game Mode. Pass & Play shows "How many players?" (2–10). vs Robot Players shows its own "How many robots?" picker (1–9) next to Robot level. World Match shows neither.

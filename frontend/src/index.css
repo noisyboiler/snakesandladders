@@ -141,7 +141,6 @@ body {
 .dark .on-bright-soft { color: #475569 !important; }
 /* elements sitting on light theme-surface backgrounds must keep dark ink in dark mode */
 .dark [data-testid^="theme-picker-"] .font-display { color: #0F172A !important; }
-.dark [data-testid^="stat-card-"] .font-display,
 .dark [data-testid^="stat-card-"] .tracking-widest { color: #0F172A !important; }
 .dark [data-testid="world-board-preview"] .font-display,
 .dark [data-testid="world-board-preview"] .font-mono-micro { color: #F4F1E8 !important; }
@@ -227,6 +226,8 @@ body {
   0%, 100% { transform: scale(1); }
   50% { transform: scale(1.12); }
 }
+
+.dark .stat-number { color: #FBBF24 !important; }
 
 /* Turn overlay pop-in over the board */
 .turn-overlay-pop {

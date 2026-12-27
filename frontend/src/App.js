@@ -27,7 +27,7 @@ import { THEMES, TOKENS, BOT_NAMES, applyRoll, delay, themePalette, themeRules, 
 import { Link } from "react-router-dom";
 import { sfx, setMuted, isMuted } from "./sounds";
 import { useDarkMode } from "./useDarkMode";
-import { Globe, Users, Bot, Sparkles, Play, X, Mail } from "lucide-react";
+import { Globe, Users, Bot, Sparkles, Play, X, Mail, Maximize, Minimize, Minus, Plus } from "lucide-react";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
@@ -468,7 +468,26 @@ function Setup({ user, onGoogle, onStart, onOnline, onlineState, onCancelSearch,
           </div>
         )}
 
-        {mode !== "online" && (
+        {mode === "bots" && (
+          <div className="mb-8" data-testid="robot-count-select">
+            <div className="font-display font-bold mb-3">How many robots?</div>
+            <div className="flex gap-2 flex-wrap">
+              {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => (
+                <button
+                  key={n}
+                  data-testid={`robot-count-${n}`}
+                  onClick={() => { sfx.click(); setCount(n + 1); }}
+                  className={`toy-btn rounded-xl w-14 h-14 font-display font-bold text-xl ${count === n + 1 ? "bg-slate-900 text-white" : "bg-white hover:bg-amber-300"}`}
+                >
+                  {n}
+                </button>
+              ))}
+            </div>
+            <p className="text-xs font-semibold text-slate-500 mt-2">You + the robots = {count} players on the board</p>
+          </div>
+        )}
+
+        {mode === "pass" && (
           <div className="mb-8" data-testid="player-count-select">
             <div className="font-display font-bold mb-3">How many players?</div>
             <div className="flex gap-2 flex-wrap">
@@ -576,6 +595,28 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
   const [showWinDialog, setShowWinDialog] = useState(true);
   const [turnOverlay, setTurnOverlay] = useState(false);
   const [localRolls, setLocalRolls] = useState({});
+  const [boardSize, setBoardSize] = useState(100); // percent
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const boardContainerRef = useRef(null);
+
+  useEffect(() => {
+    const onFsChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener("fullscreenchange", onFsChange);
+    return () => document.removeEventListener("fullscreenchange", onFsChange);
+  }, []);
+
+  const toggleFullscreen = async () => {
+    sfx.click();
+    try {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+      } else if (boardContainerRef.current) {
+        await boardContainerRef.current.requestFullscreen();
+      }
+    } catch {
+      toast.error("Fullscreen isn't available on this device");
+    }
+  };
 
   const pushLog = useCallback((msg) => setLog((l) => [...l.slice(-30), msg]), []);
 
@@ -971,9 +1012,57 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
       )}
 
       <div className="grid lg:grid-cols-[1fr_360px] gap-8 items-start">
-        <div className="relative border-[3px] border-slate-900 rounded-3xl p-3 sm:p-5 shadow-[0_8px_0_0_rgba(15,23,42,0.9)]" style={{ background: t.surface }} data-testid="game-board-container">
-          <BoardDecorations decorations={decorations} />
-          <BoardSvg theme={theme} players={players} turn={winner ? undefined : turn} />
+        <div
+          ref={boardContainerRef}
+          className={`relative border-[3px] border-slate-900 rounded-3xl p-3 sm:p-5 shadow-[0_8px_0_0_rgba(15,23,42,0.9)] ${isFullscreen ? "flex flex-col items-center justify-center overflow-auto" : ""}`}
+          style={{ background: t.surface }}
+          data-testid="game-board-container"
+        >
+          {!isFullscreen && (
+            <div className="absolute top-2 right-2 z-30 flex items-center gap-1.5" data-testid="board-size-controls">
+              <button
+                data-testid="board-size-out"
+                onClick={() => { sfx.click(); setBoardSize((s) => Math.max(50, s - 10)); }}
+                disabled={boardSize <= 50}
+                aria-label="Make board smaller"
+                className="toy-btn rounded-lg bg-white/95 p-1.5 hover:bg-slate-900 hover:text-white disabled:opacity-40"
+              >
+                <Minus size={14} />
+              </button>
+              <span className="bg-white/95 border-2 border-slate-900 rounded-lg px-2 py-0.5 text-xs font-extrabold min-w-[3.2rem] text-center" data-testid="board-size-label">{boardSize}%</span>
+              <button
+                data-testid="board-size-in"
+                onClick={() => { sfx.click(); setBoardSize((s) => Math.min(150, s + 10)); }}
+                disabled={boardSize >= 150}
+                aria-label="Make board bigger"
+                className="toy-btn rounded-lg bg-white/95 p-1.5 hover:bg-slate-900 hover:text-white disabled:opacity-40"
+              >
+                <Plus size={14} />
+              </button>
+              <button
+                data-testid="board-fullscreen-button"
+                onClick={toggleFullscreen}
+                aria-label="Full screen board"
+                className="toy-btn rounded-lg bg-white/95 p-1.5 hover:bg-slate-900 hover:text-white"
+              >
+                <Maximize size={14} />
+              </button>
+            </div>
+          )}
+          {isFullscreen && (
+            <button
+              data-testid="board-exit-fullscreen-button"
+              onClick={toggleFullscreen}
+              aria-label="Exit full screen"
+              className="absolute top-3 right-3 z-30 toy-btn rounded-xl bg-slate-900 text-amber-300 p-2.5 hover:bg-amber-400 hover:text-slate-900"
+            >
+              <Minimize size={18} />
+            </button>
+          )}
+          <div style={isFullscreen ? { width: "min(94vmin, 100%)" } : { width: `${boardSize}%`, margin: "0 auto", transition: "width 0.25s ease" }} data-testid="board-size-wrapper">
+            <BoardDecorations decorations={decorations} />
+            <BoardSvg theme={theme} players={players} turn={winner ? undefined : turn} />
+          </div>
           {turnOverlay && current && !winner && (
             <div className="absolute inset-0 z-20 flex items-center justify-center pointer-events-none rounded-3xl" data-testid="turn-overlay">
               <div className="turn-overlay-pop bg-slate-900/90 border-[3px] border-amber-400 rounded-3xl px-8 py-5 flex items-center gap-4 shadow-2xl">

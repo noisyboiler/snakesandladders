@@ -137,6 +137,18 @@
 - Randomise player name: GET /api/names/random?category=animals|film|book (adjective + themed noun + number); category chips (🦁 Animals, 🎬 Film, 📚 Book) + "Randomise!" button in the name editor
 - Trophy Case name input removed (top-of-page editor is now the single place)
 
+## Implemented (2026-12-27, Round 35 + 2 Step-3 fixes — classic board, mode-specific pickers)
+- Classic board: new 8th world "Classic Family Board" (🎲) — warm cream squares, green snakes, wooden ladders, classic snake/ladder layout (egypt-style rules) in frontend + backend THEME_RULES; dark palette override (deep warm-brown night, golden ladders, bright green snakes); WORLD_COPY intro/tips; /world/classic page; sitemap entry
+- Step 3 fix A: "Robot level" picker verified to show ONLY for vs Robot Players (hidden for Pass & Play and World Match — was already correct, confirmed by switching all three modes)
+- Step 3 fix B: "How many players?" (2–10) now shows ONLY for Pass & Play; vs Robot Players gets its own "How many robots?" picker (1–9) next to Robot level, with "You + the robots = N players" caption; World Match shows neither
+- Bonus dark-mode fix found during verification: old CSS rule forced world-page stat numbers dark-on-dark (Space/Safari/Classic); removed so numbers are golden in dark mode on every world
+- Verified: classic game started with exactly 1 you + 3 robots (4 chips) after picking 3 robots; /world/classic renders with green snakes + wooden ladders + golden stat numbers in both light and dark; classic added to theme picker, print index (via THEMES), trophy-case world grid
+
+## Implemented (2026-12-27, Round 34 — board fullscreen + adjustable board size)
+- Full screen mode = just the board: a fullscreen button on the board card triggers the native Fullscreen API on the board container — only the board SVG + player chips show, with a small exit-fullscreen button; dice/log/banners stay in the page underneath so rolling still works when you exit
+- Board size control (outside fullscreen): − / % / + buttons in the board's top-right corner resize the board from 50% to 150% in 10% steps with a smooth width transition
+- Verified: shrink to 80% (wrapper width 80%), grow to 130%; fullscreen shows only board + chips with exit button and no size controls; exiting restores the normal layout
+
 ## Implemented (2026-12-27, Round 33 — leaderboard to header, hero trimmed)
 - Hero now has exactly two buttons: "Play the World & Friends" + "Instant Game vs Robots"; the white Leaderboard hero button is gone
 - Leaderboard moved to the header as a quiet text link (globe icon + "Leaderboard" on desktop, icon-only on phone) — clicking it scrolls to the leaderboard section; the leaderboard section itself stays at the bottom of the home page
