@@ -1,6 +1,6 @@
 export const SNAKES = { 98: 78, 95: 56, 88: 24, 62: 18, 48: 26, 36: 6 };
 export const LADDERS = { 4: 14, 9: 31, 20: 38, 28: 84, 51: 67, 71: 91, 80: 100 };
-export const MYSTERY = { 15: "lucky", 25: "double", 44: "freeze", 60: "teleport", 65: "swap", 83: "shield" };
+export const MYSTERY = { 15: "lucky", 25: "double", 44: "freeze", 60: "teleport", 65: "swap", 83: "shield", 56: "reset" };
 
 export const SNAKE_MSG = "Slippery snake! Sliding down...";
 export const LADDER_MSG = "Yay! Climbing a magic ladder!";
@@ -64,6 +64,7 @@ export const MYSTERY_META = {
   shield_block: { icon: "🛡️", title: "Shield Saved You!", body: "The snake bounced off your shield!" },
   double: { icon: "🎲", title: "Double Roll!", body: "Roll again right away!" },
   teleport: { icon: "🌟", title: "Star Portal!", body: "Teleport to a random square!" },
+  reset: { icon: "⏪", title: "Time Twister!", body: "Send a rival back to square 1!" },
 };
 
 export const TOKENS = [
@@ -295,6 +296,8 @@ export function applyRoll(players, idx, roll, theme = "default") {
       players[j].pos = p.pos;
       p.pos = tmp;
       events.push({ type: "swap", message: `Cosmic Tornado! Swapped spots with ${players[j].name}!` });
+    } else if (kind === "reset" && players.length > 1) {
+      events.push({ type: "reset_pending", message: `⏪ Time Twister! ${p.name} may send a rival back to square 1!` });
     } else if (kind === "shield") {
       p.shield = true;
       events.push({ type: "shield", message: "Snake Shield! Protected from the next snake!" });
@@ -342,6 +345,8 @@ export function applyRoll(players, idx, roll, theme = "default") {
     if (ev.type === "snake" || ev.type === "ladder") {
       trace.push({ kind: ev.type, from: ev.from, to: ev.to });
       idxPath.push(ev.to);
+    } else if (ev.type === "reset" || ev.type === "reset_pending") {
+      trace.push({ kind: "reset", to: 1 });
     } else if (ev.type === "teleport") {
       trace.push({ kind: "teleport", to: ev.to });
       idxPath.push(ev.to);

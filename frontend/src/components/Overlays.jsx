@@ -33,7 +33,7 @@ export function MysteryModal({ event, onClose }) {
 
 const CONFETTI_COLORS = ["#FF4757", "#2ED573", "#1E90FF", "#FFA502", "#FBBF24", "#38BDF8"];
 
-export function WinnerDialog({ winner, onPlayAgain, onHome, rematchLabel = "Play Again" }) {
+export function WinnerDialog({ winner, players, onPlayAgain, onHome, rematchLabel = "Play Again" }) {
   return (
     <AnimatePresence>
       {winner && (
@@ -63,7 +63,26 @@ export function WinnerDialog({ winner, onPlayAgain, onHome, rematchLabel = "Play
             <p className="font-semibold mb-1 on-bright">
               <span className="text-xl">{winner.avatar}</span> <strong>{winner.name}</strong> wins the game!
             </p>
-            <p className="text-sm mb-6 on-bright-soft">Finished in {winner.rolls} rolls</p>
+            <p className="text-sm mb-4 on-bright-soft">Finished in {winner.rolls} rolls</p>
+            {players && players.length > 1 && (
+              <div className="mb-6 border-[3px] border-slate-900 rounded-2xl bg-amber-50 p-4 text-left" data-testid="game-summary">
+                <div className="font-display font-bold text-sm mb-2.5 text-center">📋 Game Summary</div>
+                <div className="space-y-1.5">
+                  {[...players]
+                    .sort((a, b) => b.pos - a.pos)
+                    .map((p, i) => (
+                      <div key={i} className={`flex items-center gap-2 rounded-xl border-2 px-3 py-1.5 text-sm font-bold ${p.name === winner.name ? "border-slate-900 bg-amber-300" : "border-slate-900/15 bg-white"}`} data-testid={`summary-row-${i}`}>
+                        <span className="w-6 text-center">{i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : `${i + 1}.`}</span>
+                        <span>{p.avatar}</span>
+                        <span className="flex-1 truncate">{p.name}</span>
+                        <span>{p.country}</span>
+                        <span className="font-mono-micro text-xs text-slate-500">cell {p.pos}</span>
+                        <span className="font-mono-micro text-xs text-slate-500">{p.rolls ?? 0} rolls</span>
+                      </div>
+                    ))}
+                </div>
+              </div>
+            )}
             <div className="flex gap-3 justify-center">
               <button data-testid="play-again-button" onClick={onPlayAgain} className="toy-btn rounded-xl bg-emerald-400 px-6 py-3 font-display font-bold hover:bg-slate-900 hover:text-white">
                 {rematchLabel}

@@ -23,6 +23,7 @@ import { FairPlayPage } from "./components/FairPlayPage";
 import { NameBar } from "./components/NameBar";
 import PrintBoard from "./components/PrintBoard";
 import PrintIndex from "./components/PrintIndex";
+import HistoryPage from "./components/HistoryPage";
 import { THEMES, TOKENS, BOT_NAMES, applyRoll, delay, themePalette, themeRules, isDarkMode } from "./gameLogic";
 import { Link } from "react-router-dom";
 import { sfx, setMuted, isMuted } from "./sounds";
@@ -586,6 +587,7 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
   const wsRef = useRef(null);
   const logRef = useRef(null);
   const winSent = useRef(false);
+  const resultSent = useRef(false);
   const reactionId = useRef(0);
   const [replay, setReplay] = useState(null);
   const replayTimer = useRef(null);
@@ -595,6 +597,27 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
   const [showWinDialog, setShowWinDialog] = useState(true);
   const [turnOverlay, setTurnOverlay] = useState(false);
   const [localRolls, setLocalRolls] = useState({});
+  const [twisterChoice, setTwisterChoice] = useState(null); // { roller } — pending Time Twister target pick
+  const twisterResolve = useRef(null);
+  const playersRef = useRef(players);
+  playersRef.current = players;
+
+  const pickTwisterTarget = (targetIdx) => {
+    sfx.mystery();
+    const t = twisterChoice;
+    setTwisterChoice(null);
+    if (!t) return;
+    if (t.online) {
+      wsRef.current?.send(JSON.stringify({ type: "reset_choice", target: targetIdx }));
+    } else {
+      playersRef.current[targetIdx].pos = 1;
+      setPlayers((ps) => ps.map((p, i) => (i === targetIdx ? { ...p, pos: 1 } : p)));
+      pushLog(`⏪ Time Twister! ${playersRef.current[t.roller].name} sent ${playersRef.current[targetIdx].name} back to square 1!`);
+    }
+    const r = twisterResolve.current;
+    twisterResolve.current = null;
+    if (r) r();
+  };
   const [boardSize, setBoardSize] = useState(100); // percent
   const [isFullscreen, setIsFullscreen] = useState(false);
   const boardContainerRef = useRef(null);
@@ -663,6 +686,11 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
       const msg = JSON.parse(e.data);
       if (msg.type === "update") {
         handleRemoteUpdate(msg);
+      } else if (msg.type === "reset_applied") {
+        setPlayers(msg.room.players.map((p, i) => ({ ...p, color: TOKENS[i].color, isBot: false, country: p.country || "🌍" })));
+        sfx.mystery();
+        pushLog(msg.message);
+        setMystery({ type: "reset", message: msg.message });
       } else if (msg.type === "opponent_left") {
         setOpponentLeft(true);
         pushLog(mode === "spectate" ? "The game ended — a player left." : "Your rival left the expedition.");
@@ -738,7 +766,33 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
       else if (ev.type === "ladder") sfx.ladder();
       else if (ev.type === "bounce") sfx.snake();
       else if (ev.type === "freeze") { sfx.freeze(); setMystery(ev); }
-      else if (["lucky", "swap", "shield", "shield_block", "double", "teleport"].includes(ev.type)) { sfx.mystery(); setMystery(ev); }
+      else if (ev.type === "reset_pending" && extra) {
+        sfx.mystery();
+        if (extra.online) {
+          // online: server already skipped turn order correctly; only the roller picks
+          if (extra.roller === extra.youIdx) {
+            setTwisterChoice({ roller: extra.roller, online: true });
+            await new Promise((resolve) => { twisterResolve.current = resolve; });
+          } else {
+            pushLog(ev.message);
+            await delay(600);
+          }
+        } else {
+          const rollerP = playersRef.current[extra.roller];
+          if (rollerP?.isBot) {
+            const others = playersRef.current.map((_, i) => i).filter((i) => i !== extra.roller);
+            const j = others[Math.floor(Math.random() * others.length)];
+            playersRef.current[j].pos = 1;
+            setPlayers((ps) => ps.map((p, i) => (i === j ? { ...p, pos: 1 } : p)));
+            pushLog(`⏪ Time Twister! ${rollerP.name} sent ${playersRef.current[j].name} back to square 1!`);
+            await delay(500);
+          } else {
+            setTwisterChoice({ roller: extra.roller });
+            await new Promise((resolve) => { twisterResolve.current = resolve; });
+          }
+        }
+      }
+      else if (["lucky", "swap", "shield", "shield_block", "double", "teleport", "reset"].includes(ev.type)) { sfx.mystery(); setMystery(ev); }
       else if (ev.type === "win") sfx.win();
       pushLog(ev.message);
       if ((ev.type === "snake" || ev.type === "ladder") && extra && ev.from === cursor) {
@@ -773,7 +827,7 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
       ...p, color: TOKENS[i].color,
       name: youIdx !== null && i === youIdx ? `${p.name.replace(" (You)", "")} (You)` : p.name.replace(" (You)", ""),
     })));
-    await processEvents(msg.events, { roller: msg.roller, path: msg.path || [] });
+    await processEvents(msg.events, { roller: msg.roller, path: msg.path || [], online: true, youIdx });
     setTurn(msg.room.turn);
     if (msg.room.over && msg.room.winner !== null && msg.room.winner !== undefined) {
       const w = msg.room.players[msg.room.winner];
@@ -843,6 +897,7 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
         if (result.winner) {
           setWinner({ ...draft[turn] });
           maybeRecordWin(draft[turn]);
+          if (draft[turn].isBot) reportLocalResult("loss", draft[turn].name);
         } else {
           setTurn(result.next);
         }
@@ -889,8 +944,28 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
         country: badge?.country || "🌍",
         theme,
         rolls: w.rolls,
+        mode,
+        players: players.map((p) => ({ name: p.name, avatar: p.avatar, country: p.country, pos: p.pos, isBot: Boolean(p.isBot) })),
       }),
     }).then(() => onWinRecorded()).catch(() => {});
+  };
+
+  const reportLocalResult = (result, winnerName = null) => {
+    if (resultSent.current || !user || mode === "online" || mode === "pass" || mode === "spectate") return;
+    resultSent.current = true;
+    fetch(`${API}/history/result`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify({
+        theme,
+        mode,
+        result,
+        won: false,
+        rolls: players[0]?.rolls || 0,
+        players: players.map((p) => `${p.avatar} ${p.name}${winnerName && p.name === winnerName ? " 🏆" : ""}`),
+      }),
+    }).catch(() => {});
   };
 
   // Track rolls per player (local games count via applyRoll; online counts locally from updates)
@@ -965,7 +1040,7 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
           <div className="text-xs font-bold uppercase tracking-[0.25em] text-slate-500">{t.flag} {t.place} Board</div>
           <h2 className="font-display font-extrabold text-2xl sm:text-3xl tracking-tight">{t.name}</h2>
         </div>
-        <button data-testid="exit-game-button" onClick={onExit} className="toy-btn rounded-xl bg-white px-5 py-2.5 font-display font-bold hover:bg-rose-500 hover:text-white">
+        <button data-testid="exit-game-button" onClick={() => { if (mode === "bots" && !winner && players.some((p) => p.pos > 0)) reportLocalResult("abandoned"); onExit(); }} className="toy-btn rounded-xl bg-white px-5 py-2.5 font-display font-bold hover:bg-rose-500 hover:text-white">
           Leave Game
         </button>
       </div>
@@ -1223,9 +1298,33 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
           </div>
         </div>
       )}
+      {twisterChoice && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4" data-testid="twister-choice-modal">
+          <div className="mystery-pop bg-white border-[3px] border-slate-900 rounded-3xl p-8 max-w-sm w-full text-center shadow-[0_8px_0_0_rgba(15,23,42,0.9)]">
+            <div className="text-6xl mb-3">⏪</div>
+            <div className="font-display font-bold text-2xl mb-1 on-bright">Time Twister!</div>
+            <p className="font-semibold mb-5 on-bright-soft">Choose a player to send back to square 1:</p>
+            <div className="flex flex-col gap-2" data-testid="twister-target-list">
+              {players.map((p, i) => i !== twisterChoice.roller && (
+                <button
+                  key={i}
+                  data-testid={`twister-pick-${i}`}
+                  onClick={() => pickTwisterTarget(i)}
+                  className="toy-btn rounded-xl bg-amber-100 px-4 py-3 font-display font-bold flex items-center gap-3 hover:bg-slate-900 hover:text-white"
+                >
+                  <span className="text-2xl">{p.avatar}</span>
+                  <span className="flex-1 text-left truncate">{p.name}</span>
+                  <span className="text-xs font-mono-micro opacity-60">cell {p.pos}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
       <MysteryModal event={mystery} onClose={() => setMystery(null)} />
       <WinnerDialog
         winner={showWinDialog ? winner : null}
+        players={players}
         rematchLabel={mode === "online" ? (rematchState === "waiting" ? "Waiting for rival..." : "Rematch!") : mode === "spectate" ? "Back to Home" : "Play Again"}
         onPlayAgain={() => { if (mode === "online") { requestRematch(); } else if (mode === "spectate") { onExit(); } else { winSent.current = false; replayDone.current = false; winnerPosRef.current = null; setLocalRolls({}); setPlayers(buildPlayers(mode, config.count, user?.name)); setTurn(0); setWinner(null); setLastRoll(null); setDiceFace(1); setLog(["New game begins!"]); } }}
         onHome={onExit}
@@ -1976,6 +2075,7 @@ function AppRouter() {
       <Route path="/" element={<Home />} />
       <Route path="/world/:key" element={<WorldPage />} />
       <Route path="/hall-of-fame" element={<HallOfFame />} />
+      <Route path="/history" element={<HistoryPage />} />
       <Route path="/print" element={<PrintIndex />} />
       <Route path="/print/:key" element={<PrintBoard />} />
       <Route path="/privacy" element={<LegalPage kind="privacy" />} />

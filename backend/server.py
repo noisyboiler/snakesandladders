@@ -89,7 +89,7 @@ THEME_RULES = {
         "ladders": {4: 14, 9: 31, 20: 38, 28: 84, 51: 67, 71: 91, 80: 100},
     },
 }
-MYSTERY = {15: "lucky", 25: "double", 44: "freeze", 60: "teleport", 65: "swap", 83: "shield"}
+MYSTERY = {15: "lucky", 25: "double", 44: "freeze", 60: "teleport", 65: "swap", 83: "shield", 56: "reset"}
 
 SNAKE_MSG = "Slippery snake! Sliding down..."
 LADDER_MSG = "Yay! Climbing a magic ladder!"
@@ -148,6 +148,8 @@ def apply_roll(players: list[dict], idx: int, roll: int, theme: str = "default")
             j = random.choice(others)
             players[j]["pos"], p["pos"] = p["pos"], players[j]["pos"]
             events.append({"type": "swap", "with": players[j]["name"], "message": f"Cosmic Tornado! Swapped spots with {players[j]['name']}!"})
+        elif kind == "reset" and len(players) > 1:
+            events.append({"type": "reset_pending", "message": f"⏪ Time Twister! {p['name']} may send a rival back to square 1!"})
         elif kind == "shield":
             p["shield"] = True
             events.append({"type": "shield", "message": "Snake Shield! Protected from the next snake!"})
@@ -346,9 +348,11 @@ class WinRecord(BaseModel):
     country: str = "🌍"
     theme: str = "egypt"
     rolls: int = 0
+    mode: str = "bots"
+    players: list = []
 
 
-async def record_win(rec: WinRecord):
+async def record_win(rec: WinRecord, history: Optional[dict] = None):
     name_key = rec.name.strip().lower()[:30]
     now = datetime.now(timezone.utc)
     await db.wins_log.insert_one({
@@ -365,6 +369,17 @@ async def record_win(rec: WinRecord):
         },
         upsert=True,
     )
+    if history and history.get("user_id"):
+        await db.game_history.insert_one({
+            "user_id": history["user_id"],
+            "theme": rec.theme,
+            "mode": history.get("mode", "bots"),
+            "result": "win",
+            "won": True,
+            "rolls": rec.rolls,
+            "players": history.get("players", []),
+            "ts": now,
+        })
 
 
 class ClassCodeCreate(BaseModel):
@@ -467,8 +482,54 @@ async def post_win(rec: WinRecord, request: Request):
         rec.name = user.get("name", rec.name)
         if user.get("picture"):
             rec.avatar = user["picture"]
-    await record_win(rec)
+    await record_win(rec, history={"user_id": user["user_id"], "mode": rec.mode, "players": rec.players} if user else None)
     return {"ok": True}
+
+
+class GameResultIn(BaseModel):
+    theme: str = "egypt"
+    mode: str = "bots"
+    result: str = "loss"  # win | loss | abandoned
+    won: bool = False
+    rolls: int = 0
+    players: list = []
+
+
+@api.post("/history/result")
+async def post_history_result(body: GameResultIn, request: Request):
+    user = await current_user(request)
+    if not user:
+        return {"ok": True, "saved": False}
+    if body.result == "win":
+        return {"ok": True, "saved": False}  # wins recorded via record_win
+    now = datetime.now(timezone.utc)
+    await db.game_history.insert_one({
+        "user_id": user["user_id"], "theme": body.theme[:20], "mode": body.mode[:12],
+        "result": body.result[:12], "won": False, "rolls": body.rolls,
+        "players": [str(p)[:40] for p in body.players[:12]], "ts": now,
+    })
+    return {"ok": True, "saved": True}
+
+
+@api.get("/history")
+async def get_history(request: Request):
+    user = await current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Sign in to see your game history")
+    docs = await db.game_history.find({"user_id": user["user_id"]}, {"_id": 0}).sort("ts", -1).limit(60).to_list(60)
+    out = []
+    for d in docs:
+        out.append({
+            "theme": d.get("theme", "egypt"),
+            "mode": d.get("mode", "bots"),
+            "result": d.get("result", "loss"),
+            "won": bool(d.get("won")),
+            "rolls": d.get("rolls", 0),
+            "players": d.get("players", []),
+            "ts": d["ts"].isoformat() if hasattr(d.get("ts"), "isoformat") else str(d.get("ts", "")),
+        })
+    wins = sum(1 for d in out if d["won"])
+    return {"games": out, "total": len(out), "wins": wins}
 
 
 class RobotChampionClaim(BaseModel):
@@ -1023,6 +1084,7 @@ def make_room_many(members: list) -> dict:
     room_id = uuid.uuid4().hex[:10]
     room = {
         "id": room_id,
+        "members": [{"user_id": m.get("user_id")} for m in members],
         "theme": members[0].get("theme", "egypt"),
         "sockets": [m["ws"] for m in members],
         "spectators": [],
@@ -1200,6 +1262,7 @@ async def game_ws(ws: WebSocket):
                     me.update({k: str(msg.get(k, me[k]))[:40] for k in ("name", "avatar", "country")})
                     room["players"].append({"name": me["name"], "avatar": me["avatar"], "country": me["country"], "pos": 0, "shield": False, "frozen": False, "rolls": 0})
                     room["sockets"].append(ws)
+                    room.setdefault("members", []).append({"user_id": me.get("user_id")})
                     me["room"] = room["id"]
                     me["busy"] = True
                     you_idx = len(room["sockets"]) - 1
@@ -1281,10 +1344,21 @@ async def game_ws(ws: WebSocket):
                 roll = random.randint(1, 6)
                 result = apply_roll(room["players"], idx, roll, room["theme"])
                 room["turn"] = result["next"]
+                if any(e.get("type") == "reset_pending" for e in result["events"]):
+                    room["pending_twister"] = idx
                 if result["winner"]:
                     room["over"] = True
                     room["winner"] = idx
                     w = room["players"][idx]
+                    room_players = [{"name": p["name"], "avatar": p["avatar"], "country": p["country"], "pos": p["pos"]} for p in room["players"]]
+                    for i, m in enumerate(room.get("members", [])):
+                        if m.get("user_id"):
+                            won = i == idx
+                            asyncio.create_task(db.game_history.insert_one({
+                                "user_id": m["user_id"], "theme": room["theme"], "mode": "online",
+                                "result": "win" if won else "loss", "won": won,
+                                "rolls": room["players"][i]["rolls"], "players": room_players, "ts": datetime.now(timezone.utc),
+                            }))
                     asyncio.create_task(record_win(WinRecord(name=w["name"], avatar=w["avatar"], country=w["country"], theme=room["theme"], rolls=w["rolls"])))
                 await broadcast(room, {
                     "type": "update", "roll": roll, "roller": idx, "path": result["path"],
@@ -1292,6 +1366,31 @@ async def game_ws(ws: WebSocket):
                 })
                 if room["over"]:
                     await push_live_games()
+            elif mtype == "reset_choice":
+                my_room = me.get("room")
+                if not my_room or my_room not in rooms:
+                    continue
+                room = rooms[my_room]
+                roller = room.get("pending_twister")
+                if roller is None:
+                    continue
+                # only the player who triggered the twister may choose
+                if roller >= len(room["sockets"]) or room["sockets"][roller] is not ws:
+                    continue
+                try:
+                    target = int(msg.get("target", -1))
+                except Exception:
+                    continue
+                if target < 0 or target >= len(room["players"]) or target == roller:
+                    continue
+                room["pending_twister"] = None
+                room["players"][target]["pos"] = 1
+                tn = room["players"][target]["name"]
+                await broadcast(room, {
+                    "type": "reset_applied", "roller": roller, "target": target,
+                    "message": f"⏪ Time Twister! {room['players'][roller]['name']} sent {tn} back to square 1!",
+                    "room": public_room(room),
+                })
             elif mtype == "reaction":
                 my_room = me.get("room")
                 if my_room and my_room in rooms:

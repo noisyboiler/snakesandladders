@@ -37,15 +37,21 @@ export function DiceShaker({ canRoll, label, onRelease, externalFace, tumbling }
   };
 
   useEffect(() => {
-    const key = (e) => {
-      if (e.code === "Space" && canRoll && !holding) {
-        e.preventDefault();
-        onRelease();
-      }
+    const down = (e) => {
+      if (e.code !== "Space" || e.repeat || !canRoll || holding) return;
+      const tag = (e.target?.tagName || "").toUpperCase();
+      if (tag === "INPUT" || tag === "TEXTAREA") return;
+      e.preventDefault();
+      start(e);
     };
-    window.addEventListener("keydown", key);
-    return () => window.removeEventListener("keydown", key);
-  }, [canRoll, holding, onRelease]);
+    const up = (e) => {
+      if (e.code !== "Space") return;
+      end();
+    };
+    window.addEventListener("keydown", down);
+    window.addEventListener("keyup", up);
+    return () => { window.removeEventListener("keydown", down); window.removeEventListener("keyup", up); };
+  }, [canRoll, holding]);
 
   useEffect(() => () => { cancelAnimationFrame(raf.current); clearInterval(tickRef.current); }, []);
 
@@ -75,7 +81,7 @@ export function DiceShaker({ canRoll, label, onRelease, externalFace, tumbling }
           <div className="h-full bg-gradient-to-r from-amber-300 via-orange-400 to-rose-500 transition-none" style={{ width: `${power}%` }} />
         </div>
       </div>
-      <p className="text-sm font-semibold text-slate-600">Hold the dice, charge it, release!</p>
+      <p className="text-sm font-semibold text-slate-600">Hold the dice (or the spacebar), charge it, release! <kbd className="bg-slate-900 text-amber-300 rounded-md px-2 py-0.5 text-xs font-mono-micro" data-testid="spacebar-hint">SPACE</kbd></p>
     </div>
   );
 }

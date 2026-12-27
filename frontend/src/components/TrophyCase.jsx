@@ -108,9 +108,14 @@ export function TrophyCase({ onBack }) {
 
   return (
     <section className="max-w-4xl mx-auto px-4 sm:px-6 py-12" data-testid="trophy-case">
-      <button data-testid="profile-back-button" onClick={onBack} className="toy-btn rounded-xl bg-white px-5 py-2.5 font-display font-bold hover:bg-slate-900 hover:text-white flex items-center gap-2 mb-8">
-        <ArrowLeft size={18} /> Back
-      </button>
+      <div className="flex items-center gap-3 mb-8">
+        <button data-testid="profile-back-button" onClick={onBack} className="toy-btn rounded-xl bg-white px-5 py-2.5 font-display font-bold hover:bg-slate-900 hover:text-white flex items-center gap-2">
+          <ArrowLeft size={18} /> Back
+        </button>
+        <a href="/history" data-testid="profile-history-link" className="toy-btn rounded-xl bg-sky-300 px-5 py-2.5 font-display font-bold hover:bg-slate-900 hover:text-white flex items-center gap-2">
+          📜 Game History
+        </a>
+      </div>
 
       <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} className="border-[3px] border-slate-900 rounded-3xl bg-white p-6 sm:p-8 shadow-[0_8px_0_0_rgba(15,23,42,0.9)] mb-8">
         <div className="flex flex-col sm:flex-row items-center gap-6">

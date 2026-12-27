@@ -7,3 +7,5 @@
 - Pilot class age: 11-13 (older kids: leaderboards, competition, more independence).
 - Class account setup (teacher vs student sign-in): not sure yet. Revisit after pilot.
 - Classroom features: HIDDEN by user until they figure out safety. Don't pitch school features until user raises it.
+- Status: only the user is testing so far (no real kids playing on live site yet).
+- First testers: friends' / family's kids.

@@ -199,3 +199,20 @@ Context: in Step 3 · Game Mode, the Robot level picker (Easy / Medium / Hard) s
 - (User, verbatim) "only show "how many players" when selected "pass and play""
 - Decision (user chose): "Keep a "how many robots" picker just for robot games"
 Context: Step 3 · Game Mode. Pass & Play shows "How many players?" (2–10). vs Robot Players shows its own "How many robots?" picker (1–9) next to Robot level. World Match shows neither.
+
+## Round 36 (user request, verbatim)
+"add summary after game ends
+add rare special feature to allow player to chose another player to move back to the start"
+Context: games currently end with the Winning Replay (Round 31) followed by the winner celebration dialog. The "rare special feature" applies across robot games, pass & play and online matches.
+
+## Round 37 (user request, verbatim)
+"create a history page for signed in players"
+Context: signed-in players already have a Trophy Case (wins, best rolls, badges, Flag Passport, Robot Champion badge). This is a separate history page for their past games.
+
+## Bug (user, verbatim)
+"keep the set player name in local storage so it doesn't reset to the signed in users profile name"
+Expected: the player name a signed-in player sets stays as their name (on leaderboards, online list, games) until they change it — it never reverts to their Google/email profile name.
+
+## Round 38 (user request, verbatim)
+"use the spacebar to roll the dice"
+Context: the dice is currently rolled by tap/press and hold, then release (with a Roll Force bar).

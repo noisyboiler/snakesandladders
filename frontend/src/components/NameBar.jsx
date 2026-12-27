@@ -17,7 +17,25 @@ export function NameBar({ user, onNameSaved }) {
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    setName(user?.name || "");
+    // A name the player set themselves always wins over the profile name —
+    // signing in / reloading / new tabs must never overwrite it.
+    let custom = null;
+    try { custom = localStorage.getItem("slw-player-name"); } catch (e) {}
+    const shown = custom || user?.name || "";
+    setName(shown);
+    // If the server lost the custom name (e.g. fresh sign-in), re-apply it silently.
+    if (custom && user && user.name !== custom) {
+      fetch(`${API}/profile/update`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ name: custom }),
+      })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => { if (d?.name) onNameSaved(d.name); })
+        .catch(() => {});
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user]);
 
   const save = async () => {
@@ -25,6 +43,7 @@ export function NameBar({ user, onNameSaved }) {
     if (cleaned.length < 2) { toast.error("Pick a name with at least 2 letters"); return; }
     setSaving(true);
     sfx.click();
+    try { localStorage.setItem("slw-player-name", cleaned); } catch (e) {}
     const res = await fetch(`${API}/profile/update`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -98,7 +117,7 @@ export function NameBar({ user, onNameSaved }) {
         >
           <Pencil size={14} />
           <span className="hidden sm:inline">Set Player Name</span>
-          <span className="max-w-[110px] truncate text-xs opacity-70">({user.name})</span>
+          <span className="max-w-[110px] truncate text-xs opacity-70">({(() => { try { return localStorage.getItem("slw-player-name") || user.name; } catch (e) { return user.name; } })()})</span>
         </button>
       )}
     </div>

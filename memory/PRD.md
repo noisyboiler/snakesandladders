@@ -137,6 +137,22 @@
 - Randomise player name: GET /api/names/random?category=animals|film|book (adjective + themed noun + number); category chips (🦁 Animals, 🎬 Film, 📚 Book) + "Randomise!" button in the name editor
 - Trophy Case name input removed (top-of-page editor is now the single place)
 
+## Implemented (2026-12-27, Round 38 — spacebar dice roll)
+- Spacebar rolls the dice with the same press-and-hold charge-up as the mouse/touch: hold SPACE to charge the Roll Force bar (key-repeat ignored, typing in inputs doesn't trigger), release to roll; hint text under the dice now shows "Hold the dice (or the spacebar), charge it, release!" with a SPACE key chip
+- Verified: held spacebar → power charged to ~39% → released → "Rolled 4!" and the game advanced
+
+## Implemented (2026-12-27, Round 36-fix + Round 37 — Time Twister choice + Game History)
+- Time Twister now lets the TRIGGERING player choose the target: landing on square 56 opens a chooser modal ("Choose a player to send back to square 1") listing every other player with their current cell; robots pick automatically; online the chooser picks from the other real players via ws reset_choice (server tracks room.pending_twister so only the roller may choose even after turn advances), and everyone gets the reset_applied broadcast + mystery card. Verified: online ws test — TwistA hit square 56, chose TwistB, both clients got the broadcast and TwistB went to square 1; bot auto-pick code-verified
+- Game History page (/history) for signed-in players: last 60 games with board flag+name, mode (vs Robots / Pass & Play / World Match), date-time, opponent line, and result chip (🏆 Won / ✖ Lost / ⤺ Left early), plus "N recent games · M wins" summary. Linked from the Trophy Case ("📜 Game History" button)
+- Recording: local robot-game wins saved via /leaderboard/win (now carries mode+players into game_history); losses when a bot wins and mid-game quits reported via POST /history/result; online games record win+loss for every signed-in room member server-side (room.members with user_ids)
+- Verified: /history renders Won/Lost/Left-early rows (fixed an [object Object] player-line bug for win entries); 401 unauthenticated → friendly sign-in prompt; trophy-case link present
+
+## Implemented (2026-12-27, Round 36 + player-name fix — game summary, Time Twister, sticky names)
+- Game Summary: the winner dialog now shows a 📋 Game Summary card — every player ranked by final square (🥇🥈🥉 medals), with cell + roll count per player; appears after the Winning Replay, before Play Again/Home
+- Time Twister (rare special square): new mystery square 56 (⏪) — landing on it sends a randomly chosen rival back to square 1; works in robot games (gameLogic.applyRoll), pass & play, and online matches (server apply_roll), with a mystery modal + adventure-log message; trace includes reset for future replay
+- Player-name stickiness fix: the chosen player name is now saved to localStorage (slw-player-name) on save; on every load the custom name wins over the profile name, and if the server lost it (e.g. a fresh sign-in created a new user), it's silently re-applied to the profile — the header button shows the custom name everywhere
+- Verified name fix with real session: set StickyName99 → reload shows it; force server name back to ProfileName + reload → header still shows StickyName99 AND server was silently re-applied; new tab shows it too
+
 ## Implemented (2026-12-27, Round 35 + 2 Step-3 fixes — classic board, mode-specific pickers)
 - Classic board: new 8th world "Classic Family Board" (🎲) — warm cream squares, green snakes, wooden ladders, classic snake/ladder layout (egypt-style rules) in frontend + backend THEME_RULES; dark palette override (deep warm-brown night, golden ladders, bright green snakes); WORLD_COPY intro/tips; /world/classic page; sitemap entry
 - Step 3 fix A: "Robot level" picker verified to show ONLY for vs Robot Players (hidden for Pass & Play and World Match — was already correct, confirmed by switching all three modes)
