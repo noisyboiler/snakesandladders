@@ -601,7 +601,8 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
         name: i === config.you ? `${p.name} (You)` : p.name,
         country: p.country || "🌍",
       })));
-      pushLog(`Matched with ${room.players[1 - config.you].name} ${room.players[1 - config.you].country || ""}! You are ${TOKENS[config.you].avatar} ${TOKENS[config.you].name}.`);
+      const others = room.players.filter((_, i) => i !== config.you).map((p) => `${p.name} ${p.country || ""}`.trim());
+      pushLog(room.players.length > 2 ? `Group game! Playing with ${others.join(", ")}! You are ${TOKENS[config.you].avatar} ${TOKENS[config.you].name}.` : `Matched with ${others[0] || "an explorer"}! You are ${TOKENS[config.you].avatar} ${TOKENS[config.you].name}.`);
     } else {
       setYouIdx(null);
       setPlayers(room.players.map((p, i) => ({ ...p, color: TOKENS[i].color, isBot: false, country: p.country || "🌍" })));
@@ -623,6 +624,18 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
         setOpponentLeft(true);
         pushLog(mode === "spectate" ? "The game ended — a player left." : "Your rival left the expedition.");
         toast.info("Opponent left the game");
+      } else if (msg.type === "player_joined") {
+        setPlayers((ps) => {
+          const joined = msg.room.players.slice(ps.length);
+          joined.forEach((p) => pushLog(`${p.avatar} ${p.name} ${p.country || ""} joined the game!`));
+          toast.success(`${joined[joined.length - 1]?.name || "An explorer"} joined the game!`);
+          return msg.room.players.map((p, i) => {
+            const existing = ps[i];
+            return existing
+              ? { ...existing, ...p, color: TOKENS[i].color }
+              : { ...p, color: TOKENS[i].color, isBot: false, country: p.country || "🌍" };
+          });
+        });
       } else if (msg.type === "spectator_count") {
         setSpectatorCount(msg.count);
       } else if (msg.type === "cheer") {
@@ -1049,6 +1062,7 @@ function Home() {
   const [onlineUsers, setOnlineUsers] = useState([]);
   const [invite, setInvite] = useState(null); // {key,name,avatar,country,theme}
   const [challenging, setChallenging] = useState(null);
+  const [selectedExplorers, setSelectedExplorers] = useState([]);
   const [liveGames, setLiveGames] = useState([]);
   const [stampCelebration, setStampCelebration] = useState(null);
   const [friendCode, setFriendCode] = useState("");
@@ -1096,8 +1110,12 @@ function Home() {
       setChallenging(null);
       gameRef.current = { theme: msg.room.theme, mode: "online", ws, room: msg.room, you: msg.you };
       setGame(gameRef.current);
-      const opp = msg.room.players[1 - msg.you];
-      toast.success(msg.new_friend ? `New friend from ${opp.country}! Matched with ${opp.name}!` : `Matched with ${opp.name}!`);
+      const others = msg.room.players.filter((_, i) => i !== msg.you);
+      toast.success(msg.new_friend
+        ? `New friend from ${others[0].country}! Matched with ${others[0].name}!`
+        : others.length > 1
+          ? `Group game with ${others.map((o) => o.name).join(", ")}!`
+          : `Matched with ${others[0].name}!`);
       window.scrollTo({ top: 0, behavior: "instant" });
     } else if (msg.type === "challenge_invite") {
       sfx.mystery();
@@ -1113,7 +1131,7 @@ function Home() {
       });
       toast.info(msg.to ? `No answer from ${msg.to} — invite cancelled.` : "The game invite timed out.");
     } else if (msg.type === "challenge_error") {
-      setChallenging(null);
+      if (!msg.reason?.includes("invite went to the rest")) setChallenging(null);
       toast.error(msg.reason || "That explorer is busy!");
     } else if (msg.type === "challenge_sent") {
       toast.success(msg.new_friend ? `New Friend invite sent to ${msg.to}!` : `Invite sent to ${msg.to}!`);
@@ -1138,6 +1156,7 @@ function Home() {
       setOnlineUsers([]);
       setInvite(null);
       setChallenging(null);
+      setSelectedExplorers([]);
     };
     return ws;
   }, [handleWsMessage]);
@@ -1151,6 +1170,18 @@ function Home() {
     setChallengeTarget(target);
   };
 
+  const openGroupChallengePicker = () => {
+    if (!selectedExplorers.length) return;
+    sfx.click();
+    const picked = onlineUsers.filter((u) => selectedExplorers.includes(u.key) && !u.busy);
+    setChallengeTarget({ group: true, targets: picked.map((u) => ({ key: u.key, name: u.name })), name: `${picked.length} explorers` });
+  };
+
+  const toggleExplorer = (u) => {
+    sfx.click();
+    setSelectedExplorers((sel) => (sel.includes(u.key) ? sel.filter((k) => k !== u.key) : sel.length >= 4 ? sel : [...sel, u.key]));
+  };
+
   const sendChallenge = (theme) => {
     const ws = connectWs();
     const target = challengeTarget;
@@ -1158,8 +1189,14 @@ function Home() {
     if (!target) return;
     if (!ws || ws.readyState !== WebSocket.OPEN) { toast.error("Still connecting... try again!"); return; }
     sfx.go();
-    setChallenging(target.key);
-    ws.send(JSON.stringify({ type: "challenge", target: target.key, theme }));
+    if (target.group) {
+      setChallenging(target.targets.map((t) => t.key).join(","));
+      setSelectedExplorers([]);
+      ws.send(JSON.stringify({ type: "challenge", targets: target.targets.map((t) => t.key), theme }));
+    } else {
+      setChallenging(target.key);
+      ws.send(JSON.stringify({ type: "challenge", target: target.key, theme }));
+    }
   };
 
   const startSpectate = (roomId) => {
@@ -1376,9 +1413,8 @@ function Home() {
       ) : (
         <>
           <Hero onPlay={scrollToPlay} onQuickStart={quickStart} />
-          <Setup user={user} onGoogle={onGoogle} onStart={startLocal} onOnline={startOnline} onlineState={onlineState} onCancelSearch={cleanupWs} onMagicRequest={requestMagicLink} />
           {user && (
-            <section className="max-w-5xl mx-auto px-4 sm:px-6 pb-14" data-testid="online-players-section">
+            <section className="max-w-5xl mx-auto px-4 sm:px-6 pb-10" data-testid="online-players-section">
               <div className="border-[3px] border-slate-900 rounded-3xl bg-white p-6 shadow-[0_8px_0_0_rgba(15,23,42,0.9)]">
                 <div className="flex items-center gap-3 mb-4">
                   <span className="relative flex h-3.5 w-3.5">
@@ -1418,37 +1454,84 @@ function Home() {
                     )}
                   </div>
                 )}
-                {onlineUsers.length <= 1 ? (
-                  <p className="font-semibold text-slate-500 text-sm">You're the only explorer here right now — invite a friend or start a World Match!</p>
-                ) : (
-                  <div className="grid sm:grid-cols-2 gap-3">
-                    {onlineUsers.map((u, i) => {
-                      const isMe = (u.name || "").trim().toLowerCase() === (user?.name || "").trim().toLowerCase();
-                      return (
-                        <div key={u.key || i} className="flex items-center gap-3 border-[3px] border-slate-900 rounded-2xl px-4 py-3 bg-slate-50" data-testid={`online-player-${i}`}>
-                          <span className="text-2xl">{String(u.avatar || "🦊").startsWith("http") ? "🧭" : u.avatar}</span>
-                          <div className="flex-1 min-w-0">
-                            <div className="font-display font-bold truncate">{u.name}{isMe ? " (You)" : ""}</div>
-                            <div className="text-xs font-semibold text-slate-500">{u.country} {u.busy ? "· in a game" : "· ready to play"}</div>
+                {(() => {
+                  const sorted = [...onlineUsers].sort((a, b) => Number(Boolean(a.busy)) - Number(Boolean(b.busy)));
+                  const readyCount = sorted.filter((u) => !u.busy && (u.name || "").trim().toLowerCase() !== (user?.name || "").trim().toLowerCase()).length;
+                  return (
+                    <>
+                      {onlineUsers.length <= 1 ? (
+                        <p className="font-semibold text-slate-500 text-sm">You're the only explorer here right now — invite a friend or start a World Match!</p>
+                      ) : (
+                        <>
+                          <p className="text-xs font-semibold text-slate-500 mb-3" data-testid="online-select-hint">
+                            Tap explorers to pick them, then challenge everyone at once — or use ⚔️ Play! for a one-on-one game. Explorers already in a game sit at the bottom.
+                          </p>
+                          <div className="grid sm:grid-cols-2 gap-3">
+                            {sorted.map((u, i) => {
+                              const isMe = (u.name || "").trim().toLowerCase() === (user?.name || "").trim().toLowerCase();
+                              const selected = selectedExplorers.includes(u.key);
+                              return (
+                                <div
+                                  key={u.key || i}
+                                  className={`flex items-center gap-3 border-[3px] rounded-2xl px-4 py-3 transition-colors ${u.busy ? "border-slate-900/20 bg-slate-100 opacity-60" : selected ? "border-slate-900 bg-emerald-100 shadow-[0_3px_0_0_rgba(15,23,42,0.9)]" : "border-slate-900 bg-slate-50"}`}
+                                  data-testid={`online-player-${i}`}
+                                >
+                                  {!isMe && !u.busy ? (
+                                    <button
+                                      data-testid={`select-explorer-${i}`}
+                                      onClick={() => toggleExplorer(u)}
+                                      aria-label={`Pick ${u.name} for a group game`}
+                                      className={`w-6 h-6 shrink-0 rounded-lg border-[3px] border-slate-900 flex items-center justify-center font-bold text-sm ${selected ? "bg-emerald-400" : "bg-white hover:bg-emerald-100"}`}
+                                    >
+                                      {selected ? "✓" : ""}
+                                    </button>
+                                  ) : (
+                                    <span className="w-6 shrink-0" />
+                                  )}
+                                  <span className="text-2xl">{String(u.avatar || "🦊").startsWith("http") ? "🧭" : u.avatar}</span>
+                                  <div className="flex-1 min-w-0">
+                                    <div className="font-display font-bold truncate">{u.name}{isMe ? " (You)" : ""}</div>
+                                    <div className="text-xs font-semibold text-slate-500" data-testid={`online-status-${i}`}>{u.country} {u.busy ? "· 🎮 in a game — not selectable" : "· ready to play"}</div>
+                                  </div>
+                                  {!isMe && !u.busy && (
+                                    <button
+                                      data-testid={`challenge-button-${i}`}
+                                      onClick={() => openChallengePicker(u)}
+                                      disabled={challenging === u.key}
+                                      className="toy-btn rounded-xl bg-emerald-400 px-3.5 py-2 font-display font-bold text-sm hover:bg-slate-900 hover:text-white shrink-0"
+                                    >
+                                      {challenging === u.key ? "Invited..." : "⚔️ Play!"}
+                                    </button>
+                                  )}
+                                </div>
+                              );
+                            })}
                           </div>
-                          {!isMe && !u.busy && (
-                            <button
-                              data-testid={`challenge-button-${i}`}
-                              onClick={() => openChallengePicker(u)}
-                              disabled={challenging === u.key}
-                              className="toy-btn rounded-xl bg-emerald-400 px-3.5 py-2 font-display font-bold text-sm hover:bg-slate-900 hover:text-white shrink-0"
-                            >
-                              {challenging === u.key ? "Invited..." : "⚔️ Play!"}
-                            </button>
+                          {selectedExplorers.length > 0 && (
+                            <div className="mt-4 flex flex-wrap items-center gap-3 bg-emerald-100 border-[3px] border-slate-900 rounded-2xl px-4 py-3" data-testid="group-challenge-bar">
+                              <span className="font-display font-bold on-bright" data-testid="group-selected-count">{selectedExplorers.length} explorer{selectedExplorers.length > 1 ? "s" : ""} picked</span>
+                              <button
+                                data-testid="group-challenge-button"
+                                onClick={openGroupChallengePicker}
+                                className="toy-btn rounded-xl bg-slate-900 text-amber-300 px-5 py-2.5 font-display font-bold hover:bg-emerald-500 hover:text-white"
+                              >
+                                ⚔️ Challenge them all!
+                              </button>
+                              <button data-testid="group-clear-button" onClick={() => setSelectedExplorers([])} className="font-bold text-sm underline on-bright-soft hover:opacity-70">clear</button>
+                            </div>
                           )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
+                          {readyCount === 0 && onlineUsers.length > 1 && (
+                            <p className="mt-3 text-sm font-semibold text-slate-500">Everyone else is in a game right now — check back in a moment!</p>
+                          )}
+                        </>
+                      )}
+                    </>
+                  );
+                })()}
               </div>
             </section>
           )}
+          <Setup user={user} onGoogle={onGoogle} onStart={startLocal} onOnline={startOnline} onlineState={onlineState} onCancelSearch={cleanupWs} onMagicRequest={requestMagicLink} />
           {user && liveGames.length > 0 && (
             <section className="max-w-5xl mx-auto px-4 sm:px-6 pb-14" data-testid="live-games-section">
               <div className="border-[3px] border-slate-900 rounded-3xl bg-white p-6 shadow-[0_8px_0_0_rgba(15,23,42,0.9)]">
@@ -1555,7 +1638,7 @@ function Home() {
               >
                 <div className="mystery-pop bg-white border-[3px] border-slate-900 rounded-3xl p-6 max-w-lg w-full shadow-[0_8px_0_0_rgba(15,23,42,0.9)]" onClick={(e) => e.stopPropagation()}>
                   <div className="font-display font-bold text-xl mb-1 on-bright">Pick the World Board</div>
-                  <p className="font-semibold mb-4 on-bright-soft text-sm">Challenge {challengeTarget.avatar} {challengeTarget.name} — which world will you play on?</p>
+                  <p className="font-semibold mb-4 on-bright-soft text-sm">{challengeTarget.group ? `Group game! Challenge ${challengeTarget.targets.map((t) => t.name).join(", ")} — which world will you all play on?` : `Challenge ${challengeTarget.avatar} ${challengeTarget.name} — which world will you play on?`}</p>
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 mb-4">
                     {Object.values(THEMES).map((t) => (
                       <button

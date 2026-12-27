@@ -137,6 +137,12 @@
 - Randomise player name: GET /api/names/random?category=animals|film|book (adjective + themed noun + number); category chips (🦁 Animals, 🎬 Film, 📚 Book) + "Randomise!" button in the name editor
 - Trophy Case name input removed (top-of-page editor is now the single place)
 
+## Implemented (2026-12-27, Round 28 — group challenges + busy players at bottom)
+- Explorers Online list moved above the game setup (top of page under the hero)
+- Multi-select: every ready explorer gets a checkbox; picking 1–4 shows a "Challenge them all!" bar → theme picker → ONE group invite to all selected; busy explorers are greyed out, marked "🎮 in a game — not selectable", have no checkbox/Play button, and sort to the bottom
+- Backend: challenge now accepts targets[] (up to 4, busy ones skipped with a notice); accepters join the challenger's room one-by-one (up to 10 players); player_joined broadcast updates all clients; turn rotation/winner/leaving already generic (rooms with >2 sockets no longer end when someone leaves)
+- Verified: ws test — Challenger group-challenged FriendA+FriendB (theme space), both invited, A accepted (2 players), B accepted → player_joined (3 players), roll broadcast to all 3, turn advanced; browser test with two live pages — list at top, checkbox + group bar + theme modal + FriendA's invite modal all confirmed; test accounts cleaned up
+
 ## Implemented (2026-12-27, Round 27 — robot levels + passport world map)
 - Robot Levels: Easy/Medium/Hard picker under "vs Robot Players" mode (Easy = random rolls; Medium = 25% chance a robot aims for a reachable ladder; Hard = 50%). Difficulty flows Setup → game config; bot-roll logic in doLocalRoll picks a ladder-landing roll when triggered; robots banner shows the chosen level in-game
 - Passport Map: Flag Passport in the Trophy Case now shows a colourful dotted world map (sky-blue oceans, mint continents) with a flag pin per country — collected stamps glow in full colour with a golden halo, unvisited flags stay grey/faded; stamp grid + count badge kept below

@@ -894,23 +894,26 @@ async def expire_invite(challenger_key: str, target_key: str):
 
 
 def make_room(a: dict, b: dict) -> dict:
+    return make_room_many([a, b])
+
+
+def make_room_many(members: list) -> dict:
     room_id = uuid.uuid4().hex[:10]
     room = {
         "id": room_id,
-        "theme": a.get("theme", "egypt"),
-        "sockets": [a["ws"], b["ws"]],
+        "theme": members[0].get("theme", "egypt"),
+        "sockets": [m["ws"] for m in members],
         "spectators": [],
         "players": [
-            {"name": a["name"], "avatar": a["avatar"], "country": a["country"], "pos": 0, "shield": False, "frozen": False, "rolls": 0},
-            {"name": b["name"], "avatar": b["avatar"], "country": b["country"], "pos": 0, "shield": False, "frozen": False, "rolls": 0},
+            {"name": m["name"], "avatar": m["avatar"], "country": m["country"], "pos": 0, "shield": False, "frozen": False, "rolls": 0}
+            for m in members
         ],
         "turn": 0, "over": False,
     }
     rooms[room_id] = room
-    a["room"] = room_id
-    b["room"] = room_id
-    a["busy"] = True
-    b["busy"] = True
+    for m in members:
+        m["room"] = room_id
+        m["busy"] = True
     return room
 
 
@@ -1015,33 +1018,73 @@ async def game_ws(ws: WebSocket):
                     waiting.remove(me)
                 me["nf"] = False
             elif mtype == "challenge":
-                target = online_users.get(str(msg.get("target", "")))
-                if not target or target["ws"] is ws or target.get("busy") or target.get("room"):
+                raw_targets = msg.get("targets")
+                if isinstance(raw_targets, list) and raw_targets:
+                    target_keys = [str(t) for t in raw_targets][:4]
+                else:
+                    target_keys = [str(msg.get("target", ""))]
+                targets = []
+                skipped = 0
+                for tk in target_keys:
+                    cand = online_users.get(tk)
+                    if not cand or cand["ws"] is ws or cand.get("busy") or cand.get("room"):
+                        skipped += 1
+                        continue
+                    targets.append(cand)
+                if not targets:
                     await ws.send_json({"type": "challenge_error", "reason": "That explorer is busy right now!"})
                     continue
                 me.update({k: str(msg.get(k, me[k]))[:40] for k in ("name", "avatar", "country", "theme")})
                 me["busy"] = True
-                me["pending_invite"] = {"to": online_key(target), "expires": asyncio.get_event_loop().time() + 60}
-                target["incoming_invite"] = {"from": online_key(me)}
-                asyncio.create_task(expire_invite(online_key(me), online_key(target)))
+                invited = []
+                for target in targets:
+                    me["pending_invite"] = {"to": online_key(target), "expires": asyncio.get_event_loop().time() + 60}
+                    target["incoming_invite"] = {"from": online_key(me)}
+                    asyncio.create_task(expire_invite(online_key(me), online_key(target)))
+                    invited.append(target["name"])
+                    await target["ws"].send_json({
+                        "type": "challenge_invite",
+                        "from": {"key": online_key(me), "name": me["name"], "avatar": me["avatar"], "country": me["country"], "theme": me["theme"]},
+                    })
                 await push_online_list()
-                await target["ws"].send_json({
-                    "type": "challenge_invite",
-                    "from": {"key": online_key(me), "name": me["name"], "avatar": me["avatar"], "country": me["country"], "theme": me["theme"]},
+                await ws.send_json({
+                    "type": "challenge_sent",
+                    "to": targets[0]["name"] if len(targets) == 1 else f"{len(targets)} explorers ({', '.join(invited)})",
                 })
-                await ws.send_json({"type": "challenge_sent", "to": target["name"]})
+                if skipped:
+                    await ws.send_json({"type": "challenge_error", "reason": f"{skipped} explorer(s) were busy — invite went to the rest!"})
             elif mtype == "challenge_accept":
                 challenger = online_users.get(str(msg.get("from_key", "")))
-                if not challenger or challenger.get("room") or me.get("room"):
+                if not challenger or me.get("room"):
                     continue
                 challenger["pending_invite"] = None
                 me["incoming_invite"] = None
                 me.update({k: str(msg.get(k, me[k]))[:40] for k in ("name", "avatar", "country")})
-                room = make_room(challenger, me)
-                await push_online_list()
-                await push_live_games()
-                await challenger["ws"].send_json({"type": "matched", "you": 0, "room": public_room(room), "via": "challenge"})
-                await ws.send_json({"type": "matched", "you": 1, "room": public_room(room), "via": "challenge"})
+                if challenger.get("room") and challenger["room"] in rooms:
+                    # join the challenger's already-started group game (one seat reserved)
+                    room = rooms[challenger["room"]]
+                    if room["over"] or len(room["players"]) >= 10:
+                        continue
+                    me.update({k: str(msg.get(k, me[k]))[:40] for k in ("name", "avatar", "country")})
+                    room["players"].append({"name": me["name"], "avatar": me["avatar"], "country": me["country"], "pos": 0, "shield": False, "frozen": False, "rolls": 0})
+                    room["sockets"].append(ws)
+                    me["room"] = room["id"]
+                    me["busy"] = True
+                    you_idx = len(room["sockets"]) - 1
+                    await push_online_list()
+                    await push_live_games()
+                    await ws.send_json({"type": "matched", "you": you_idx, "room": public_room(room), "via": "challenge"})
+                    for i, s in enumerate(room["sockets"][:-1]):
+                        try:
+                            await s.send_json({"type": "player_joined", "room": public_room(room)})
+                        except Exception:
+                            pass
+                else:
+                    room = make_room(challenger, me)
+                    await push_online_list()
+                    await push_live_games()
+                    await challenger["ws"].send_json({"type": "matched", "you": 0, "room": public_room(room), "via": "challenge"})
+                    await ws.send_json({"type": "matched", "you": 1, "room": public_room(room), "via": "challenge"})
                 asyncio.create_task(stamp_pair(challenger, me))
             elif mtype == "challenge_decline":
                 challenger = online_users.get(str(msg.get("from_key", "")))
@@ -1159,7 +1202,7 @@ async def game_ws(ws: WebSocket):
                 if s_me.get("room") == my_room:
                     s_me["room"] = None
                     s_me["busy"] = False
-            if not room["over"]:
+            if not room["over"] and len(room["sockets"]) <= 2:
                 room["over"] = True
                 await broadcast(room, {"type": "opponent_left", "room": public_room(room)})
         spec_room = rooms.get(me.get("spectating") or "")
