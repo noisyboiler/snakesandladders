@@ -110,6 +110,16 @@
 - /data-protection page: protection measures, what other players see, retention, your choices, children's data
 - Footer Privacy + Data Protection links on home and legal pages; both pages added to sitemap (now 11 URLs) and llms.txt; legal pages share LegalPage component with dark-mode support and cross-links
 
+## Implemented (2026-12-27, Round 17 — parents' corner)
+- Contact page (/contact): parent form (name, email, 4 topic chips incl. "Remove my child's data", message), POST /api/contact saves to contact_messages collection (no team email yet — messages stored, not emailed; rate-limited 2/2min), success state
+- Fair Play Rules (/fair-play): 6 kid-friendly rule cards + links to privacy/data/contact; footer now has Privacy, Data Protection, Fair Play, Contact; both pages in sitemap (13 URLs) + llms.txt
+- Grown-Up Check: modal before first sign-in (Google and magic link) — "My grown-up says yes!" proceeds and is remembered (localStorage slw-grownup-ok); "Not yet" returns to guest play
+
+## Implemented (2026-12-27, Round 18 — custom explorer names)
+- Signed-in players can set a custom display name in the Trophy Case badge picker ("Your explorer name (shown worldwide)", max 20 chars, emoji stripped, kind-name filter)
+- Server: POST /api/profile/update accepts name; on change it migrates player_stats (merges wins/best_rolls under new name_key) and rewrites wins_log entries, so leaderboard, Hall of Fame, online list and live games all show the new name
+- Name is also used for online matchmaking (server reads user.name from profile) and saved to localStorage
+
 ## Verified
 - curl: leaderboard (all/week/today), win post, auth/me 401 unauthenticated
 - WS test script: matchmaking, turn enforcement, updates broadcast to both, opponent_left

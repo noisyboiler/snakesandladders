@@ -18,6 +18,8 @@ import { TrophyCase } from "./components/TrophyCase";
 import { WorldPage } from "./components/WorldPage";
 import { HallOfFame } from "./components/HallOfFame";
 import { LegalPage } from "./components/LegalPage";
+import { ContactPage } from "./components/ContactPage";
+import { FairPlayPage } from "./components/FairPlayPage";
 import { THEMES, TOKENS, BOT_NAMES, applyRoll, delay, themePalette, isDarkMode } from "./gameLogic";
 import { Link } from "react-router-dom";
 import { sfx, setMuted, isMuted } from "./sounds";
@@ -294,7 +296,7 @@ function Hero({ onPlay }) {
 }
 
 // ---------------- Setup ----------------
-function Setup({ user, onGoogle, onStart, onOnline, onlineState, onCancelSearch }) {
+function Setup({ user, onGoogle, onStart, onOnline, onlineState, onCancelSearch, onMagicRequest }) {
   const [theme, setTheme] = useState("egypt");
   const [mode, setMode] = useState("bots"); // bots | pass | online
   const [count, setCount] = useState(2);
@@ -306,18 +308,11 @@ function Setup({ user, onGoogle, onStart, onOnline, onlineState, onCancelSearch 
     if (!magicEmail.includes("@")) { toast.error("Please enter a valid email address"); return; }
     setMagicSending(true);
     sfx.click();
-    const res = await fetch(`${API}/auth/magic/request`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: magicEmail }),
-    }).catch(() => null);
+    const res = await onMagicRequest(magicEmail);
     setMagicSending(false);
-    if (res && res.ok) {
+    if (res === true) {
       setMagicSent(true);
       sfx.mystery();
-    } else {
-      const err = res ? await res.json().catch(() => ({})) : {};
-      toast.error(err.detail || "Could not send the magic link. Try again!");
     }
   };
 
@@ -1098,10 +1093,58 @@ function Home() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const [grownupGate, setGrownupGate] = useState(null); // null | "google" | "magic"
+
+  const readGrownupOk = () => {
+    try {
+      return localStorage.getItem("slw-grownup-ok") === "1";
+    } catch (e) {
+      return false;
+    }
+  };
+
   const onGoogle = () => {
+    if (!readGrownupOk()) {
+      setGrownupGate("google");
+      return;
+    }
+    proceedGoogle();
+  };
+
+  const proceedGoogle = () => {
     // REMINDER: DO NOT HARDCODE THE URL, OR ADD ANY FALLBACKS OR REDIRECT URLS, THIS BREAKS THE AUTH
     const redirectUrl = window.location.origin + "/";
     window.location.href = `https://auth.emergentagent.com/?redirect=${encodeURIComponent(redirectUrl)}`;
+  };
+
+  const confirmGrownup = () => {
+    try {
+      localStorage.setItem("slw-grownup-ok", "1");
+    } catch (e) {}
+    sfx.win();
+    const gate = grownupGate;
+    setGrownupGate(null);
+    if (gate === "google") proceedGoogle();
+  };
+
+  const requestMagicLink = async (email) => {
+    if (!readGrownupOk()) {
+      setGrownupGate("magic");
+      return "gated";
+    }
+    return sendMagicRequest(email);
+  };
+
+  const sendMagicRequest = async (email) => {
+    const res = await fetch(`${API}/auth/magic/request`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email }),
+    }).catch(() => null);
+    if (res && res.ok) return true;
+    const err = res ? await res.json().catch(() => ({})) : {};
+    toast.error(err.detail || "Could not send the magic link. Try again!");
+    return false;
   };
 
   const scrollToPlay = () => {
@@ -1178,7 +1221,7 @@ function Home() {
       ) : (
         <>
           <Hero onPlay={scrollToPlay} />
-          <Setup user={user} onGoogle={onGoogle} onStart={startLocal} onOnline={startOnline} onlineState={onlineState} onCancelSearch={cleanupWs} />
+          <Setup user={user} onGoogle={onGoogle} onStart={startLocal} onOnline={startOnline} onlineState={onlineState} onCancelSearch={cleanupWs} onMagicRequest={requestMagicLink} />
           {user && (
             <section className="max-w-5xl mx-auto px-4 sm:px-6 pb-14" data-testid="online-players-section">
               <div className="border-[3px] border-slate-900 rounded-3xl bg-white p-6 shadow-[0_8px_0_0_rgba(15,23,42,0.9)]">
@@ -1293,6 +1336,31 @@ function Home() {
             </section>
           )}
           <AnimatePresence>
+            {grownupGate && (
+              <motion.div
+                className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4"
+                initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+                data-testid="grownup-check-modal"
+              >
+                <div className="mystery-pop bg-white border-[3px] border-slate-900 rounded-3xl p-8 max-w-sm w-full text-center shadow-[0_8px_0_0_rgba(15,23,42,0.9)]">
+                  <div className="text-6xl mb-3">👨‍👩‍👧</div>
+                  <div className="font-display font-bold text-2xl mb-2 on-bright">Ask a Grown-Up First!</div>
+                  <p className="font-semibold mb-6 on-bright-soft">
+                    Signing in saves your trophies and lets you play with kids worldwide. Please ask a parent or guardian if it's okay before continuing.
+                  </p>
+                  <div className="flex flex-col gap-2.5">
+                    <button data-testid="grownup-confirm-button" onClick={confirmGrownup} className="toy-btn rounded-xl bg-emerald-400 px-6 py-3 font-display font-bold hover:bg-slate-900 hover:text-white">
+                      My grown-up says yes! ✅
+                    </button>
+                    <button data-testid="grownup-not-yet-button" onClick={() => { sfx.click(); setGrownupGate(null); toast.info("No problem! You can keep playing as a guest."); }} className="toy-btn rounded-xl bg-white px-6 py-3 font-display font-bold hover:bg-slate-900 hover:text-white">
+                      Not yet — I'll play as a guest
+                    </button>
+                  </div>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+          <AnimatePresence>
             {challengeTarget && (
               <motion.div
                 className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4"
@@ -1365,6 +1433,8 @@ function Home() {
                 <div className="flex gap-4 text-sm font-bold">
                   <Link to="/privacy" className="text-slate-400 hover:text-amber-300" data-testid="footer-privacy-link">Privacy</Link>
                   <Link to="/data-protection" className="text-slate-400 hover:text-amber-300" data-testid="footer-data-protection-link">Data Protection</Link>
+                  <Link to="/fair-play" className="text-slate-400 hover:text-amber-300" data-testid="footer-fair-play-link">Fair Play</Link>
+                  <Link to="/contact" className="text-slate-400 hover:text-amber-300" data-testid="footer-contact-link">Contact</Link>
                 </div>
               </div>
             </div>
@@ -1424,6 +1494,8 @@ function AppRouter() {
       <Route path="/hall-of-fame" element={<HallOfFame />} />
       <Route path="/privacy" element={<LegalPage kind="privacy" />} />
       <Route path="/data-protection" element={<LegalPage kind="data-protection" />} />
+      <Route path="/contact" element={<ContactPage />} />
+      <Route path="/fair-play" element={<FairPlayPage />} />
       <Route path="/auth/magic" element={<MagicVerify />} />
     </Routes>
   );

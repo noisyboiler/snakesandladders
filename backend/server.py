@@ -396,6 +396,7 @@ async def get_leaderboard(period: str = Query("all", pattern="^(all|week|today)$
 class ProfileUpdate(BaseModel):
     avatar: str = "🦊"
     country: str = "🌍"
+    name: Optional[str] = None
 
 
 @api.get("/profile/me")
@@ -425,6 +426,16 @@ async def get_my_profile(request: Request):
     }
 
 
+BAD_WORDS = {"stupid", "idiot", "dumb", "hate", "ugly", "loser", "suck", "shut up"}
+
+
+def sanitize_display_name(raw: str) -> str:
+    import re
+    name = re.sub(r"[^\w\s'!.\-]", "", raw, flags=re.UNICODE).strip()
+    name = " ".join(name.split())[:20]
+    return name
+
+
 @api.post("/profile/update")
 async def update_profile(body: ProfileUpdate, request: Request):
     user = await current_user(request)
@@ -432,10 +443,34 @@ async def update_profile(body: ProfileUpdate, request: Request):
         raise HTTPException(status_code=401, detail="Not signed in")
     avatar = body.avatar[:8]
     country = body.country[:8]
-    await db.users.update_one({"user_id": user["user_id"]}, {"$set": {"avatar": avatar, "country": country}})
-    name_key = user.get("name", "").strip().lower()[:30]
+    updates = {"avatar": avatar, "country": country}
+    new_name = None
+    if body.name is not None:
+        cleaned = sanitize_display_name(body.name)
+        low = cleaned.lower()
+        if len(cleaned) < 2:
+            raise HTTPException(status_code=422, detail="Please pick a name with at least 2 letters")
+        if any(w in low for w in BAD_WORDS):
+            raise HTTPException(status_code=422, detail="That name isn't very friendly — try a kinder one!")
+        new_name = cleaned
+        updates["name"] = cleaned
+    await db.users.update_one({"user_id": user["user_id"]}, {"$set": updates})
+    old_key = user.get("name", "").strip().lower()[:30]
+    name_key = old_key
+    if new_name and new_name.strip().lower() != old_key:
+        new_key = new_name.strip().lower()[:30]
+        old_stats = await db.player_stats.find_one({"name_key": old_key}, {"_id": 0})
+        if old_stats:
+            merged = dict(old_stats)
+            merged.pop("name_key", None)
+            merged.update({"name_key": new_key, "name": new_name, "avatar": avatar, "country": country})
+            await db.player_stats.delete_one({"name_key": old_key})
+            await db.player_stats.update_one({"name_key": new_key}, {"$set": merged}, upsert=True)
+        await db.wins_log.update_many({"name_key": old_key}, {"$set": {"name_key": new_key, "name": new_name}})
+        name_key = new_key
     await db.player_stats.update_one({"name_key": name_key}, {"$set": {"avatar": avatar, "country": country}})
-    return {"ok": True, "avatar": avatar, "country": country}
+    updated = await db.users.find_one({"user_id": user["user_id"]}, {"_id": 0})
+    return {"ok": True, "avatar": avatar, "country": country, "name": updated.get("name")}
 
 
 # ---------------- Daily rewards ----------------
@@ -605,6 +640,33 @@ async def get_tournament():
         "days_left": 7 - now.weekday(),
         "week_start": week_start.isoformat(),
     }
+
+
+# ---------------- Parent contact messages ----------------
+class ContactMessage(BaseModel):
+    name: str
+    email: str
+    topic: str = "question"
+    message: str
+
+
+@api.post("/contact")
+async def post_contact(body: ContactMessage, request: Request):
+    name = body.name.strip()[:60]
+    email = body.email.strip().lower()[:120]
+    topic = body.topic.strip()[:30] or "question"
+    message = body.message.strip()[:2000]
+    if not name or "@" not in email or len(message) < 5:
+        raise HTTPException(status_code=422, detail="Please fill in your name, a valid email and a message")
+    since = datetime.now(timezone.utc) - timedelta(minutes=2)
+    recent = await db.contact_messages.count_documents({"email": email, "created_at": {"$gte": since}})
+    if recent >= 2:
+        raise HTTPException(status_code=429, detail="Two messages just sent — please wait a moment")
+    await db.contact_messages.insert_one({
+        "name": name, "email": email, "topic": topic, "message": message,
+        "created_at": datetime.now(timezone.utc),
+    })
+    return {"ok": True}
 
 
 SEED_EXPLORERS = [

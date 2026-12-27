@@ -96,3 +96,13 @@ Decisions:
 ## Round 16 (user request, verbatim)
 "add privacy and data protection links in footer"
 Context: the links need real pages to open (this is a public kids' site at https://snakesandladders.world with Google/email sign-in, online play, leaderboards and GTM analytics). Add the pages to the sitemap.
+
+## Round 17 (user request, verbatim)
+- "Contact Page: Add a page where parents can message the game team with questions"
+- "Fair Play Rules: Add a simple terms page with kind, fair-play rules next to the privacy links"
+- "Grown-Up Check: Add a friendly "ask a grown-up" step before a child signs in"
+Context: the team's contact email hasn't been provided yet — save contact messages so they aren't lost; an email address for notifications may be added later. Add new pages to the footer and sitemap.
+
+## Round 18 (user request, verbatim)
+"allow signed in users to customise their player name"
+Context: kids' site with names shown publicly on the leaderboard, online list, live games and Hall of Fame.

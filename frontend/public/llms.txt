@@ -36,4 +36,6 @@ Each world has its own colors and its own snake and ladder layout.
 - /hall-of-fame — past weekly World Cup champions.
 - /privacy — privacy policy (child-friendly: no ads, no free chat, minimal data).
 - /data-protection — data protection practices for players and parents.
+- /contact — parents can message the game team (messages saved for the team).
+- /fair-play — simple kind, fair-play rules for kids.
 - /robots.txt, /sitemap.xml — crawler guidance for search engines.
