@@ -221,3 +221,11 @@ Context: the dice is currently rolled by tap/press and hold, then release (with 
 - "Turn Chime: Play a short, friendly chime when it becomes your turn"
 - "Traditional Classic: Give Classic its own snake and ladder layout with no mystery squares, like the real game"
 Context: the Classic board (Round 35) currently uses the same snake and ladder positions as the Egypt board, and still has the mystery/special squares (including Double Roll, Star Portal and Time Twister). Its world page, printable board and tips should match the new layout. The sound mute toggle in the header already exists.
+
+## Round 40 (user request, verbatim)
+"make the snakes look like real species and when hover mouse tell player what specie of snake it is"
+Context: applies to all 8 boards (Egypt, Japan, Brazil, Arctic, Space, Safari, Underwater, Classic). Snakes currently have wavy coloured bodies with heads, eyes and forked tongues.
+
+## Round 41 (user decision)
+User chose: each snake species also comes with a short fun fact (e.g. "Anacondas can be as long as a bus!"), shown with the species name when the player hovers over a snake.
+(Round 41 note: already delivered in Round 40 — each species tooltip includes a fun fact.)

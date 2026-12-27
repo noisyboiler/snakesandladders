@@ -28,6 +28,50 @@ export const THEME_RULES = {
   },
 };
 
+// Real snake species per board — hover a snake to learn its name!
+// body/pattern/belly drive the markings; pattern: "bands" | "diamonds" | "spots" | "stripes" | "plain"
+export const SNAKE_SPECIES = {
+  egypt: [
+    { name: "Egyptian Cobra", fact: "The cobra on the pharaohs' crown!", body: "#B45309", pattern: "plain", belly: "#FDE68A" },
+    { name: "Horned Viper", fact: "Hides under the desert sand.", body: "#D97706", pattern: "spots", belly: "#FEF3C7" },
+  ],
+  japan: [
+    { name: "Japanese Rat Snake", fact: "A gentle climber, often near temples.", body: "#16A34A", pattern: "plain", belly: "#D1FAE5" },
+    { name: "Tiger Keelback", fact: "Pretty flowers, but keep your distance!", body: "#EA580C", pattern: "bands", belly: "#FFEDD5" },
+  ],
+  brazil: [
+    { name: "Green Anaconda", fact: "The heaviest snake in the world!", body: "#15803D", pattern: "spots", belly: "#BBF7D0" },
+    { name: "Rainbow Boa", fact: "Its scales shimmer like a rainbow.", body: "#A21CAF", pattern: "diamonds", belly: "#F5D0FE" },
+  ],
+  arctic: [
+    { name: "Common European Adder", fact: "The only snake tough enough for the far north!", body: "#334155", pattern: "diamonds", belly: "#CBD5E1" },
+    { name: "Grass Snake", fact: "A swimmer that loves cool ponds.", body: "#4D7C0F", pattern: "bands", belly: "#ECFCCB" },
+  ],
+  space: [
+    { name: "California Kingsnake", fact: "Wears space-suit stripes and eats other snakes!", body: "#1F2937", pattern: "bands", belly: "#F9FAFB" },
+    { name: "Corn Snake", fact: "Rocket-orange and very friendly.", body: "#EA580C", pattern: "diamonds", belly: "#FED7AA" },
+  ],
+  safari: [
+    { name: "African Rock Python", fact: "Africa's biggest snake — over 6 metres!", body: "#713F12", pattern: "diamonds", belly: "#FDE68A" },
+    { name: "Black Mamba", fact: "The fastest snake on Earth.", body: "#27272A", pattern: "plain", belly: "#D4D4D8" },
+    { name: "Boomslang", fact: "A bright green tree snake.", body: "#16A34A", pattern: "plain", belly: "#BBF7D0" },
+  ],
+  underwater: [
+    { name: "Yellow-bellied Sea Snake", fact: "Lives its whole life in the ocean!", body: "#EAB308", pattern: "plain", belly: "#FEF9C3" },
+    { name: "Banded Sea Krait", fact: "Striped like a lighthouse and a great diver.", body: "#1E3A8A", pattern: "bands", belly: "#DBEAFE" },
+  ],
+  classic: [
+    { name: "Common Garter Snake", fact: "The friendly garden snake from the original game!", body: "#16A34A", pattern: "stripes", belly: "#D1FAE5" },
+    { name: "Common European Viper", fact: "Wears a zigzag down its back.", body: "#365314", pattern: "diamonds", belly: "#ECFCCB" },
+  ],
+};
+
+// deterministic species pick for a snake at a given start square
+export function snakeSpecies(theme, from) {
+  const list = SNAKE_SPECIES[theme] || SNAKE_SPECIES.classic;
+  return list[Math.abs(Number(from)) % list.length];
+}
+
 export function themeRules(theme) {
   return THEME_RULES[theme] || THEME_RULES.default;
 }

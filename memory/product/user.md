@@ -9,3 +9,4 @@
 - Classroom features: HIDDEN by user until they figure out safety. Don't pitch school features until user raises it.
 - Status: only the user is testing so far (no real kids playing on live site yet).
 - First testers: friends' / family's kids.
+- Likes educational touches: snake species + fun facts (chose yes).

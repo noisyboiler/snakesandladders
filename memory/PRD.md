@@ -137,6 +137,11 @@
 - Randomise player name: GET /api/names/random?category=animals|film|book (adjective + themed noun + number); category chips (🦁 Animals, 🎬 Film, 📚 Book) + "Randomise!" button in the name editor
 - Trophy Case name input removed (top-of-page editor is now the single place)
 
+## Implemented (2026-12-27, Round 40 — real snake species with hover names)
+- Every board's snakes are now real species with distinct looks and hover tooltips: SNAKE_SPECIES per theme (Egypt: Egyptian Cobra + Horned Viper; Japan: Rat Snake + Tiger Keelback; Brazil: Green Anaconda + Rainbow Boa; Arctic: Common Adder + Grass Snake; Space: California Kingsnake + Corn Snake; Safari: African Rock Python + Black Mamba + Boomslang; Underwater: Yellow-bellied Sea Snake + Banded Sea Krait; Classic: Common Garter Snake + Common European Viper)
+- BoardSvg colors each snake by its species (body colour), draws markings by pattern (bands / zigzag diamonds / spots / stripes / plain) and adds an SVG <title> so hovering shows "🐍 Species — fun fact"; deterministic species per start square
+- Verified: Safari board shows black mambas, green boomslangs, brown pythons; underwater shows blue banded sea kraits; classic shows green garter snakes with zigzag vipers; all 8 boards' tooltips present in DOM; hover trigger confirmed
+
 ## Implemented (2026-12-27, Round 39 — turn chime + traditional Classic)
 - Turn Chime: a short two-note friendly chime (sfx.turnChime, respects the header mute toggle) plays when it becomes YOUR turn — robots' and rivals' turns stay silent; works in bot games, pass & play, and online matches
 - Traditional Classic: the Classic board now has its own snake/ladder layout (9 snakes, 9 ladders based on the original 19th-century board — square 2→38, 28→84, 80→100; snakes at 99, 95, 92, 74...) and ZERO mystery squares — Double Roll, Star Portal, Time Twister etc. never fire on Classic (gameLogic + backend apply_roll both skip MYSTERY for theme "classic"); board renderer + printable board hide mystery icons; world page shows "0 Mystery Squares", "no mystery squares — pure traditional race" copy and updated tips; printable Classic shows "The traditional game" legend instead of surprise squares

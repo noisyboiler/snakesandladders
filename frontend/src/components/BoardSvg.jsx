@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { MYSTERY, themeRules, themePalette, isDarkMode } from "../gameLogic";
+import { MYSTERY, themeRules, themePalette, isDarkMode, snakeSpecies } from "../gameLogic";
 import { useDarkTick } from "../useDarkMode";
 
 const MYSTERY_ICONS = { lucky: "🎁", freeze: "🧊", swap: "🌀", shield: "🛡️", double: "🎲", teleport: "🌟" };
@@ -86,27 +86,24 @@ export function BoardSvg({ theme, players, turn }) {
       })}
 
       {Object.entries(SNAKES).map(([from, to]) => {
+        const species = snakeSpecies(theme, Number(from));
+        const bodyColor = species.body || t.snake;
         const a = center(Number(from));
         const b = center(to);
         const dx = b.cx - a.cx;
         const dy = b.cy - a.cy;
         const len = Math.hypot(dx, dy) || 1;
-        // perpendicular unit vector
         const px = -dy / len;
         const py = dx / len;
-        // wavy snake body: sine-offset polyline with ~5 undulations
         const amp = Math.min(3, len / 12);
         const segs = 22;
         const pts = [];
         for (let s = 0; s <= segs; s++) {
           const f = s / segs;
           const w = Math.sin(f * Math.PI * 5) * amp * Math.sin(f * Math.PI);
-          // taper: thicker near head
-          const taper = 1 - f * 0.55;
-          pts.push({ x: a.cx + dx * f + px * w, y: a.cy + dy * f + py * w, taper });
+          pts.push({ x: a.cx + dx * f + px * w, y: a.cy + dy * f + py * w });
         }
         const bodyPath = pts.map((pt, i) => `${i === 0 ? "M" : "L"} ${pt.x.toFixed(2)} ${pt.y.toFixed(2)}`).join(" ");
-        // head triangle (fangs-forward) at start point, oriented along body
         const ang = Math.atan2(dy, dx);
         const hx = a.cx, hy = a.cy;
         const headSize = 2.6;
@@ -116,24 +113,47 @@ export function BoardSvg({ theme, players, turn }) {
         const hy2 = hy + Math.sin(ang - Math.PI * 0.82) * headSize;
         const noseX = hx + Math.cos(ang) * headSize * 0.6;
         const noseY = hy + Math.sin(ang) * headSize * 0.6;
-        // tail: thin curve beyond end
         const tail = pts[segs];
+        // species markings
+        const marks = [];
+        if (species.pattern === "bands") {
+          for (let s = 3; s < segs - 1; s += 4) {
+            const pt = pts[s];
+            marks.push(<line key={`b${s}`} x1={pt.x + px * 0.95} y1={pt.y + py * 0.95} x2={pt.x - px * 0.95} y2={pt.y - py * 0.95} stroke={species.belly} strokeWidth="1.1" strokeLinecap="round" />);
+          }
+        } else if (species.pattern === "stripes") {
+          [0.5, -0.5].forEach((off) => {
+            const stripe = pts.map((pt, i) => `${i === 0 ? "M" : "L"} ${(pt.x + px * off).toFixed(2)} ${(pt.y + py * off).toFixed(2)}`).join(" ");
+            marks.push(<path key={`st${off}`} d={stripe} fill="none" stroke={species.belly} strokeWidth="0.35" strokeLinecap="round" />);
+          });
+        } else if (species.pattern === "spots") {
+          for (let s = 2; s < segs - 1; s += 3) {
+            const pt = pts[s];
+            marks.push(<circle key={`sp${s}`} cx={pt.x} cy={pt.y} r="0.45" fill={species.belly} opacity="0.85" />);
+          }
+        } else if (species.pattern === "diamonds") {
+          for (let s = 2; s < segs - 1; s += 3) {
+            const pt = pts[s];
+            const c = Math.cos(ang), si = Math.sin(ang);
+            const rx = c * 0.75, ry = si * 0.75;
+            const wx = px * 0.7, wy = py * 0.7;
+            marks.push(
+              <path key={`d${s}`} d={`M ${(pt.x + rx).toFixed(2)} ${(pt.y + ry).toFixed(2)} L ${(pt.x + wx).toFixed(2)} ${(pt.y + wy).toFixed(2)} L ${(pt.x - rx).toFixed(2)} ${(pt.y - ry).toFixed(2)} L ${(pt.x - wx).toFixed(2)} ${(pt.y - wy).toFixed(2)} Z`} fill={species.belly} opacity="0.85" />
+            );
+          }
+        }
         return (
-          <g key={`s${from}`}>
-            {/* wavy body with outline for contrast */}
+          <g key={`s${from}`} data-testid={`snake-${from}`} style={{ cursor: "help" }}>
+            <title>{`🐍 ${species.name} — ${species.fact}`}</title>
             <path d={bodyPath} fill="none" stroke="#0F172A" strokeOpacity="0.35" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-            <path d={bodyPath} fill="none" stroke={t.snake} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-            {/* belly stripe */}
-            <path d={bodyPath} fill="none" stroke="#FFFDF7" strokeOpacity="0.35" strokeWidth="0.45" strokeLinecap="round" strokeDasharray="1.2 1.6" />
-            {/* head */}
-            <path d={`M ${hx1.toFixed(2)} ${hy1.toFixed(2)} L ${noseX.toFixed(2)} ${noseY.toFixed(2)} L ${hx2.toFixed(2)} ${hy2.toFixed(2)} Z`} fill={t.snake} stroke="#0F172A" strokeWidth="0.35" strokeLinejoin="round" />
-            {/* eyes */}
+            <path d={bodyPath} fill="none" stroke={bodyColor} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+            {marks}
+            <path d={bodyPath} fill="none" stroke="#FFFDF7" strokeOpacity="0.25" strokeWidth="0.35" strokeLinecap="round" strokeDasharray="1.2 1.6" />
+            <path d={`M ${hx1.toFixed(2)} ${hy1.toFixed(2)} L ${noseX.toFixed(2)} ${noseY.toFixed(2)} L ${hx2.toFixed(2)} ${hy2.toFixed(2)} Z`} fill={bodyColor} stroke="#0F172A" strokeWidth="0.35" strokeLinejoin="round" />
             <circle cx={hx + Math.cos(ang + Math.PI / 2) * 0.7} cy={hy + Math.sin(ang + Math.PI / 2) * 0.7} r="0.32" fill="#FFFDF7" />
             <circle cx={hx + Math.cos(ang - Math.PI / 2) * 0.7} cy={hy + Math.sin(ang - Math.PI / 2) * 0.7} r="0.32" fill="#FFFDF7" />
-            {/* forked tongue */}
             <path d={`M ${noseX.toFixed(2)} ${noseY.toFixed(2)} l ${Math.cos(ang) * 1.1} ${Math.sin(ang) * 1.1} m 0 0 l ${Math.cos(ang + 0.5) * 0.55} ${Math.sin(ang + 0.5) * 0.55} m ${-Math.cos(ang + 0.5) * 0.55} ${-Math.sin(ang + 0.5) * 0.55} l ${Math.cos(ang - 0.5) * 0.55} ${Math.sin(ang - 0.5) * 0.55}`} stroke="#EF4444" strokeWidth="0.28" fill="none" strokeLinecap="round" />
-            {/* tail rattle */}
-            <circle cx={tail.x} cy={tail.y} r="0.55" fill={t.snake} stroke="#0F172A" strokeWidth="0.25" />
+            <circle cx={tail.x} cy={tail.y} r="0.55" fill={bodyColor} stroke="#0F172A" strokeWidth="0.25" />
           </g>
         );
       })}
