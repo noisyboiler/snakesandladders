@@ -1,0 +1,1 @@
+- World game pages (SEO), weekly tournaments, safe chat, world badges, daily streak, parent premium pack (new worlds) / ads-free plan
