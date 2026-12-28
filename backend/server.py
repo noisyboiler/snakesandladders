@@ -351,7 +351,7 @@ async def admin_who_is_online(request: Request):
 async def admin_registered_players(request: Request):
     # Round 73: list ALL registered players and their details (owner only).
     await require_owner(request)
-    docs = await db.users.find({}, {"_id": 0, "user_id": 1, "email": 1, "name": 1, "name_chosen": 1, "avatar": 1, "country": 1, "picture": 1}).to_list(500)
+    docs = await db.users.find({}, {"_id": 0, "user_id": 1, "email": 1, "name": 1, "name_chosen": 1, "avatar": 1, "country": 1, "picture": 1, "last_seen": 1}).to_list(500)
     # enrich with win counts (player_stats is keyed by name_key = lowercased chosen name)
     name_keys = [(d.get("name") or "").strip().lower()[:30] for d in docs]
     stats = await db.player_stats.find({"name_key": {"$in": name_keys}}, {"_id": 0, "name_key": 1, "wins": 1}).to_list(500)
@@ -365,6 +365,7 @@ async def admin_registered_players(request: Request):
             "avatar": d.get("avatar", "🦊"),
             "country": d.get("country", ""),
             "email": d.get("email", ""),
+            "last_seen": d.get("last_seen"),
             "wins": wins_map.get((d.get("name") or "").strip().lower()[:30], 0),
         })
     players.sort(key=lambda p: (-p["wins"], (p["name"] or "").lower()))
@@ -448,6 +449,77 @@ async def magic_verify(body: MagicVerify, response: Response):
     response.set_cookie("session_token", session_token, httponly=True, secure=True, samesite="none", path="/", max_age=7 * 24 * 3600)
     user = await db.users.find_one({"user_id": user_id}, {"_id": 0})
     return {"session_token": session_token, "user": user}
+
+
+# ---------------- Email + password sign-in (Round 77) ----------------
+import hashlib as _hashlib
+import hmac as _hmac
+
+def _hash_password(password: str, salt: str) -> str:
+    return _hashlib.pbkdf2_hmac("sha256", password.encode(), salt.encode(), 60000).hex()
+
+
+class PasswordSignUp(BaseModel):
+    email: str
+    password: str
+    name: str = ""
+
+
+class PasswordSignIn(BaseModel):
+    email: str
+    password: str
+
+
+async def _issue_session(response: Response, user_id: str):
+    session_token = uuid.uuid4().hex + uuid.uuid4().hex
+    await db.user_sessions.insert_one({
+        "session_token": session_token,
+        "user_id": user_id,
+        "expires_at": datetime.now(timezone.utc) + timedelta(days=7),
+        "created_at": datetime.now(timezone.utc),
+    })
+    response.set_cookie("session_token", session_token, httponly=True, secure=True, samesite="none", path="/", max_age=7 * 24 * 3600)
+    user = await db.users.find_one({"user_id": user_id}, {"_id": 0})
+    return {"session_token": session_token, "user": user}
+
+
+@api.post("/auth/password/signup")
+async def password_signup(body: PasswordSignUp, response: Response):
+    email = (body.email or "").strip().lower()
+    password = body.password or ""
+    if "@" not in email:
+        raise HTTPException(status_code=422, detail="Please enter a valid email address")
+    if len(password) < 6:
+        raise HTTPException(status_code=422, detail="Password needs at least 6 characters")
+    existing = await db.users.find_one({"email": email}, {"_id": 0})
+    if existing and existing.get("password_hash"):
+        raise HTTPException(status_code=409, detail="That email already has a password — sign in instead!")
+    salt = uuid.uuid4().hex
+    pw_hash = _hash_password(password, salt)
+    if existing:
+        # link a password to an existing (Google / magic-link) account
+        user_id = existing["user_id"]
+        await db.users.update_one({"user_id": user_id}, {"$set": {"password_hash": pw_hash, "password_salt": salt}})
+    else:
+        user_id = f"user_{uuid.uuid4().hex[:12]}"
+        name = (body.name or "").strip()[:30] or email.split("@")[0][:20].title()
+        await db.users.insert_one({
+            "user_id": user_id, "email": email, "name": name, "picture": "",
+            "password_hash": pw_hash, "password_salt": salt, "name_chosen": bool((body.name or "").strip()),
+        })
+    return await _issue_session(response, user_id)
+
+
+@api.post("/auth/password/signin")
+async def password_signin(body: PasswordSignIn, response: Response):
+    email = (body.email or "").strip().lower()
+    password = body.password or ""
+    user = await db.users.find_one({"email": email}, {"_id": 0})
+    if not user or not user.get("password_hash"):
+        raise HTTPException(status_code=401, detail="No password account for that email — sign up first!")
+    if not _hmac.compare_digest(_hash_password(password, user.get("password_salt", "")), user["password_hash"]):
+        raise HTTPException(status_code=401, detail="That password doesn't match — try again!")
+    return await _issue_session(response, user["user_id"])
 
 
 # ---------------- History of Snakes & Ladders (AI Q&A, child friendly) ----------------
@@ -1605,6 +1677,7 @@ async def online_checkin(request: Request):
     except Exception:
         body = {}
     if user:
+        await db.users.update_one({"user_id": user["user_id"]}, {"$set": {"last_seen": now}})
         http_presence[user["user_id"]] = {
             "user_id": user["user_id"],
             "name": public_name(user),

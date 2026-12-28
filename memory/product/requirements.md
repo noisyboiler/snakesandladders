@@ -475,3 +475,24 @@ Context (assumed): the 🌍 globe shown in the right-side "Online now" panel —
 Context: spectating was built in Round 14 ("Live Games Now" list with 👀 Watch, emoji cheers, watching counter) but the user can't find it now — the online area was redesigned into the small right-side panel (Round 69), where players in a game show as busy. Watching live games must be easy to find and work on desktop and phone, including on the live site.
 - (Round 74, user verbatim) "add "voyeur" mode to watch other players games"
 Context: a watch/spectator mode for other players' live games (same as above). Mode NAME pending user decision — "voyeur" has a sexual meaning and is unsuitable for a children's site; suggested alternatives offered.
+- (Round 74 default, user didn't pick a name) The watch mode is called "Watch Live". The word "voyeur" is not used anywhere.
+
+## Round 75 (user request, verbatim) — build together with Round 74
+- "Player Search: Add a search box to the admin list so you can find any player quickly"
+- "Rematch Button: After a game, let everyone play the same group again with one tap"
+- "Pick a Name Nudge: Remind players without a chosen name to pick a fun player name"
+- "Last Seen: Show on the admin page when each registered player was last online"
+
+## Round 76 (user request, verbatim)
+"add social media share buttons"
+Decision (user chose "Both"): show the share buttons higher up where they're easy to see (e.g. near the play buttons), AND add more networks — Pinterest, Reddit and Telegram — alongside the existing WhatsApp, Facebook, X, Email and Copy Link (footer row from Round 60; personal invite links for signed-in players from Round 61 still apply).
+
+## Round 77 (user request, verbatim)
+"add additional sign in options"
+Context: current sign-in options are Google (Emergent-managed) and email magic link (Round 13). Decision (user chose): add "Email and password" sign-in, alongside Google and the email magic link. Same grown-up check before sign-in; chosen player names and privacy rules apply as for other accounts.
+
+Note: Rounds 74–75 were interrupted (execution paused) before finishing — check what is already done, then finish 74–75 and build 76–77.
+
+## Round 78 (user request, verbatim)
+"add meta sign in"
+Context: Facebook/Meta login needs the owner's own Meta developer app (App ID + App Secret). Meta accounts are only for ages 13+. PENDING: user confirmation + keys.

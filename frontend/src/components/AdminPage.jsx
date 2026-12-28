@@ -7,9 +7,21 @@ import { ArrowLeft, Lock } from "lucide-react";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
+function timeAgo(ts) {
+  if (!ts) return "never";
+  try {
+    const secs = Math.floor((Date.now() / 1000) - ts);
+    if (secs < 60) return "just now";
+    if (secs < 3600) return `${Math.floor(secs / 60)}m ago`;
+    if (secs < 86400) return `${Math.floor(secs / 3600)}h ago`;
+    return `${Math.floor(secs / 86400)}d ago`;
+  } catch { return "never"; }
+}
+
 function AdminBody() {
   const [data, setData] = useState(null);
   const [players, setPlayers] = useState(null);
+  const [playerQuery, setPlayerQuery] = useState("");
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(true);
 
@@ -98,17 +110,30 @@ function AdminBody() {
       </div>
 
       <div className="border-[3px] border-slate-900 rounded-3xl bg-white p-6 shadow-[0_8px_0_0_rgba(15,23,42,0.9)] mt-6">
-        <div className="flex items-center justify-between mb-4">
+        <div className="flex items-center justify-between mb-3 gap-3">
           <div className="font-display font-bold">All registered players</div>
           <span className="text-xs font-bold text-slate-500" data-testid="admin-registered-total">{players ? players.length : "…"} total</span>
         </div>
+        <input
+          data-testid="admin-player-search"
+          value={playerQuery}
+          onChange={(e) => setPlayerQuery(e.target.value)}
+          placeholder="Search players by name or email…"
+          className="w-full mb-3 border-2 border-slate-900 rounded-xl px-3 py-2 font-semibold text-sm bg-white text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-300"
+        />
         {!players ? (
           <p className="font-semibold text-slate-500 text-sm">Loading…</p>
         ) : players.length === 0 ? (
           <p className="font-semibold text-slate-500 text-sm" data-testid="admin-no-players">No registered players yet.</p>
         ) : (
           <div className="space-y-2 max-h-[420px] overflow-y-auto" data-testid="admin-registered-list">
-            {players.map((p) => (
+            {players
+              .filter((p) => {
+                const q = playerQuery.trim().toLowerCase();
+                if (!q) return true;
+                return (p.name || "").toLowerCase().includes(q) || (p.email || "").toLowerCase().includes(q);
+              })
+              .map((p) => (
               <div key={p.user_id} className="flex items-center gap-3 border-2 border-slate-900/15 rounded-xl px-4 py-2.5 bg-slate-50" data-testid={`admin-player-${p.user_id}`}>
                 <span className="text-2xl">{String(p.avatar || "🦊").startsWith("/api/") ? "🧭" : p.avatar}</span>
                 <div className="flex-1 min-w-0">
@@ -117,6 +142,7 @@ function AdminBody() {
                     {!p.name_chosen && <span className="ml-1.5 text-[10px] font-bold text-slate-400 uppercase">(account name)</span>}
                   </div>
                   <div className="text-xs font-semibold text-slate-500 truncate">{p.email || "—"}</div>
+                  <div className="text-[10px] font-semibold text-slate-400" data-testid={`admin-lastseen-${p.user_id}`}>Last online: {timeAgo(p.last_seen)}</div>
                 </div>
                 <span className="text-base">{p.country}</span>
                 <span className="text-xs font-bold px-2 py-1 rounded-lg border-2 bg-amber-100 border-amber-400 text-amber-800" data-testid={`admin-wins-${p.user_id}`}>🏆 {p.wins}</span>

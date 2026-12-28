@@ -446,6 +446,21 @@
 - The owner-only admin page (/admin) now lists ALL registered players with their details: chosen name (or account name flagged), email, avatar, country flag and win count, sorted by wins. New endpoint /api/admin/registered-players (owner only — 403 otherwise). Verified: owner saw 2 players with details; non-owner got 403
 - Removed the lone globe 🌍 from the online panel: the flags row now hides the placeholder globe and only shows real country flags, and players with no flag set no longer show a globe under their name (in the panel, the friend finder and the World Match picker). Verified: the panel no longer contains the globe emoji and the countries row hides when only globes are present
 
+## Implemented (2026-12-28, Round 74 — Watch Live spectating easy to find)
+- "Watch Live" mode (the user-facing name; "voyeur" is NOT used anywhere). The online panel now has a "Watch Live" section listing live games with a 👀 Watch button each (players + watcher count), so watching others' games is easy to find on desktop and phone. The existing "Live Games Now" section lower on the page still works. Spectating uses the same live flow (emoji cheers, watching counter)
+
+## Implemented (2026-12-28, Round 75 — admin search, rematch, name nudge, last seen)
+- Admin player search: a search box on the admin registered-players list filters by name or email
+- Rematch: group games already support one-tap rematch (all players vote, board resets) — the "Rematch!" button shows after online/group games
+- Pick-a-name nudge: players without a chosen name see a friendly banner reminding them to pick a player name (shows what they're currently displayed as)
+- Last seen: the admin registered-players list shows "Last online: …" per player (tracked on check-in). Verified: a check-in set last_seen and the endpoint returns it
+
+## Implemented (2026-12-28, Round 76 — more share buttons, higher up)
+- Share buttons now appear high up right after the hero (easy to see), plus the existing footer row. Added Pinterest, Reddit and Telegram alongside WhatsApp, Facebook, X, Email and Copy Link. Signed-in sharers still get their personal invite link (Round 61). Verified all 8 buttons render near the top
+
+## Implemented (2026-12-28, Round 77 — email + password sign-in)
+- New "Email & Password" sign-in alongside Google and the email magic link, with the same grown-up check first. Sign up (optional player name) and sign in; passwords are pbkdf2-hashed, never stored plain. Signing up with an email that already has a password is rejected; wrong passwords rejected. Chosen-name and privacy rules apply as for other accounts. Verified: signup works (name chosen), duplicate signup rejected, correct signin works, wrong password rejected
+
 ## Backlog (prioritized)
 - P0: none blocking
 - P1: Player profile page (trophy history, avatar pick, country flag pick so leaderboard shows real flags)

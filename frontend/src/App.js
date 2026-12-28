@@ -39,7 +39,7 @@ import { THEMES, TOKENS, BOT_NAMES, BOARD_SIZES, applyRoll, delay, themePalette,
 import { Link } from "react-router-dom";
 import { sfx, setMuted, isMuted } from "./sounds";
 import { useDarkMode } from "./useDarkMode";
-import { Globe, Users, Bot, Sparkles, Play, X, Mail, Maximize, Minimize, Minus, Plus } from "lucide-react";
+import { Globe, Users, Bot, Sparkles, Play, X, Mail, Maximize, Minimize, Minus, Plus, Lock } from "lucide-react";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
@@ -357,12 +357,17 @@ function Hero({ onPlay, onQuickStart, onWorldStart }) {
 }
 
 // ---------------- Setup ----------------
-function Setup({ user, onGoogle, onStart, onOnline, onlineState, onCancelSearch, onMagicRequest, onlineUsers = [], onChallengePlayers }) {
+function Setup({ user, onGoogle, onStart, onOnline, onlineState, onCancelSearch, onMagicRequest, onlineUsers = [], onChallengePlayers, onPasswordAuth }) {
   const [theme, setTheme] = useState("egypt");
   const [mode, setMode] = useState(null); // null until picked | bots | pass | online
   const [count, setCount] = useState(2);
   const [boardLen, setBoardLen] = useState(100);
   const [magicEmail, setMagicEmail] = useState("");
+  const [pwMode, setPwMode] = useState("signin"); // signin | signup
+  const [pwName, setPwName] = useState("");
+  const [pwEmail, setPwEmail] = useState("");
+  const [pwPassword, setPwPassword] = useState("");
+  const [pwBusy, setPwBusy] = useState(false);
   const [picked, setPicked] = useState([]); // Round 72: online players chosen for World Match
   const togglePick = (key) => setPicked((p) => (p.includes(key) ? p.filter((k) => k !== key) : [...p, key]));
   const freePlayers = onlineUsers.filter((u) => u.key !== user?.user_id && !u.busy);
@@ -378,6 +383,15 @@ function Setup({ user, onGoogle, onStart, onOnline, onlineState, onCancelSearch,
     if (res === true) {
       setMagicSent(true);
     }
+  };
+
+  const onPasswordSubmit = async () => {
+    if (!pwEmail.includes("@")) { toast.error("Please enter a valid email address"); return; }
+    if (pwPassword.length < 6) { toast.error("Password needs at least 6 characters"); return; }
+    setPwBusy(true);
+    sfx.click();
+    await onPasswordAuth(pwMode, pwEmail, pwPassword, pwName);
+    setPwBusy(false);
   };
 
   return (
@@ -429,6 +443,59 @@ function Setup({ user, onGoogle, onStart, onOnline, onlineState, onCancelSearch,
                 ✨ Magic link sent! Check your inbox and tap the link to sign in.
               </div>
             )}
+          </div>
+          <div className="toy-card rounded-2xl bg-white p-6" data-testid="password-signin-card">
+            <div className="flex items-center gap-4 mb-4">
+              <div className="w-12 h-12 rounded-xl border-[3px] border-slate-900 bg-emerald-200 flex items-center justify-center shrink-0">
+                <Lock size={24} />
+              </div>
+              <div>
+                <div className="font-display font-bold text-lg">Email &amp; Password</div>
+                <div className="text-sm text-slate-600 font-medium">{pwMode === "signin" ? "Sign in with your password" : "Create a password account"}</div>
+              </div>
+            </div>
+            <div className="space-y-2">
+              {pwMode === "signup" && (
+                <input
+                  data-testid="pw-name-input"
+                  value={pwName}
+                  onChange={(e) => setPwName(e.target.value)}
+                  placeholder="Player name (optional)"
+                  className="w-full border-[3px] border-slate-900 rounded-xl px-4 py-2.5 font-semibold text-sm bg-white text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-4 focus:ring-emerald-300"
+                />
+              )}
+              <input
+                data-testid="pw-email-input"
+                type="email"
+                value={pwEmail}
+                onChange={(e) => setPwEmail(e.target.value)}
+                placeholder="explorer@email.com"
+                className="w-full border-[3px] border-slate-900 rounded-xl px-4 py-2.5 font-semibold text-sm bg-white text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-4 focus:ring-emerald-300"
+              />
+              <input
+                data-testid="pw-password-input"
+                type="password"
+                value={pwPassword}
+                onChange={(e) => setPwPassword(e.target.value)}
+                placeholder="Password (6+ characters)"
+                className="w-full border-[3px] border-slate-900 rounded-xl px-4 py-2.5 font-semibold text-sm bg-white text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-4 focus:ring-emerald-300"
+              />
+              <button
+                data-testid="pw-submit-button"
+                onClick={onPasswordSubmit}
+                disabled={pwBusy}
+                className="toy-btn w-full rounded-xl bg-emerald-400 px-4 py-2.5 font-display font-bold text-sm hover:bg-slate-900 hover:text-white"
+              >
+                {pwBusy ? "..." : pwMode === "signin" ? "Sign In" : "Sign Up"}
+              </button>
+              <button
+                data-testid="pw-toggle-button"
+                onClick={() => setPwMode(pwMode === "signin" ? "signup" : "signin")}
+                className="w-full text-xs font-bold text-slate-500 underline hover:text-slate-900"
+              >
+                {pwMode === "signin" ? "New here? Create a password account" : "Already have a password? Sign in"}
+              </button>
+            </div>
           </div>
         </div>
         )}
@@ -2214,6 +2281,32 @@ function Home() {
     return false;
   };
 
+  // Round 77: email + password sign-in (grown-up check first, like other sign-ins).
+  const passwordAuth = async (mode, email, password, name) => {
+    if (!readGrownupOk()) {
+      setGrownupGate("password");
+      return "gated";
+    }
+    return doPasswordAuth(mode, email, password, name);
+  };
+
+  const doPasswordAuth = async (mode, email, password, name) => {
+    const res = await fetch(`${API}/auth/password/${mode === "signup" ? "signup" : "signin"}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify(mode === "signup" ? { email, password, name } : { email, password }),
+    }).catch(() => null);
+    if (res && res.ok) {
+      toast.success(mode === "signup" ? "Account created — welcome! 🎉" : "Welcome back! 🎉");
+      window.location.reload();
+      return true;
+    }
+    const err = res ? await res.json().catch(() => ({})) : {};
+    toast.error(err.detail || "Couldn't sign in. Try again!");
+    return false;
+  };
+
   const scrollToPlay = () => {
     document.getElementById("play")?.scrollIntoView({ behavior: "smooth" });
   };
@@ -2309,9 +2402,24 @@ function Home() {
         <TrophyCase onBack={closeProfile} />
       ) : (
         <>
+          {user && !user.name_chosen && (
+            <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-4" data-testid="pick-name-nudge">
+              <div className="border-[3px] border-slate-900 bg-amber-200 px-4 py-3 flex items-center gap-3 shadow-[0_4px_0_0_rgba(15,23,42,0.9)]">
+                <span className="text-2xl">✏️</span>
+                <div className="flex-1">
+                  <span className="font-display font-bold text-sm text-slate-900">Pick your player name!</span>
+                  <span className="text-xs font-semibold text-slate-700 ml-1.5">You're showing as "{user.name?.split(" ")[0] || "Snake"}" — tap "Set Player Name" above to choose a fun name friends will see.</span>
+                </div>
+              </div>
+            </div>
+          )}
           <div className="flex flex-col lg:flex-row items-start gap-6 max-w-6xl mx-auto px-4 sm:px-6 pt-6 sm:pt-10">
             <div className="flex-1 min-w-0 w-full">
               <Hero onPlay={scrollToPlay} onQuickStart={() => quickStart()} onWorldStart={(themeKey) => quickStart(themeKey)} />
+              {/* Round 76: share buttons high up where they're easy to see */}
+              <div className="mt-4 flex justify-center lg:justify-start" data-testid="share-row-top">
+                <ShareButtons compact user={user} />
+              </div>
             </div>
             {checked && (
               <OnlinePanel
@@ -2336,10 +2444,12 @@ function Home() {
                 setSelectedExplorers={setSelectedExplorers}
                 challenging={challenging}
                 wsLive={wsLive}
+                liveGames={liveGames}
+                onWatch={startSpectate}
               />
             )}
           </div>
-          <Setup user={user} onGoogle={onGoogle} onStart={startLocal} onOnline={startOnline} onlineState={onlineState} onCancelSearch={cleanupWs} onMagicRequest={requestMagicLink} onlineUsers={onlineUsers} onChallengePlayers={challengeOnlinePlayers} />
+          <Setup user={user} onGoogle={onGoogle} onStart={startLocal} onOnline={startOnline} onlineState={onlineState} onCancelSearch={cleanupWs} onMagicRequest={requestMagicLink} onlineUsers={onlineUsers} onChallengePlayers={challengeOnlinePlayers} onPasswordAuth={passwordAuth} />
           {user && liveGames.length > 0 && (
             <section className="max-w-5xl mx-auto px-4 sm:px-6 pb-14" data-testid="live-games-section">
               <div className="border-[3px] border-slate-900 rounded-3xl bg-white p-6 shadow-[0_8px_0_0_rgba(15,23,42,0.9)]">

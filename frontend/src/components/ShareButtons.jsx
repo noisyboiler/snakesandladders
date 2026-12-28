@@ -50,6 +50,9 @@ export function ShareButtons({ compact = false, user = null }) {
     { key: "whatsapp", label: "WhatsApp", color: "#25D366", onClick: () => open(`https://wa.me/?text=${text}%20${url}`) },
     { key: "facebook", label: "Facebook", color: "#1877F2", onClick: () => open(`https://www.facebook.com/sharer/sharer.php?u=${url}`) },
     { key: "x", label: "X", color: "#000000", onClick: () => open(`https://twitter.com/intent/tweet?text=${text}&url=${url}`) },
+    { key: "pinterest", label: "Pinterest", color: "#E60023", onClick: () => open(`https://pinterest.com/pin/create/button/?url=${url}&description=${text}`) },
+    { key: "reddit", label: "Reddit", color: "#FF4500", onClick: () => open(`https://www.reddit.com/submit?url=${url}&title=${text}`) },
+    { key: "telegram", label: "Telegram", color: "#229ED9", onClick: () => open(`https://t.me/share/url?url=${url}&text=${text}`) },
     { key: "email", label: "Email", color: "#F59E0B", onClick: () => { sfx.click(); window.location.href = `mailto:?subject=${encodeURIComponent("Come play Snakes & Ladders with me!")}&body=${text}%0A%0A${url}`; } },
   ];
 
