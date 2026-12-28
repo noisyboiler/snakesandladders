@@ -1518,7 +1518,7 @@ online_users: dict[str, dict] = {}  # key: user_id or guest-uuid -> {ws, name, a
 # Round 69: presence via plain HTTPS check-in, so the online list/counts work even when
 # the live WebSocket upgrade is blocked on a custom domain. key: user_id or guest token.
 http_presence: dict[str, dict] = {}  # key -> {name, avatar, country, user_id, last_seen}
-HTTP_PRESENCE_TTL = 45  # seconds; clients check in every ~20s
+HTTP_PRESENCE_TTL = 30  # seconds; clients check in every ~20s
 
 
 def _prune_http_presence():

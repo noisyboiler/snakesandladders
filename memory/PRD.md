@@ -429,6 +429,11 @@
 - Root cause of "no tip": the tip was always rendered next to the dice in every mode, but in DARK MODE its text was washed out (light text on a light-yellow card — bg-amber-200 had no dark override while .dark .text-slate-900 turned the text light), so it looked missing. Fixed: added a dark override for bg-amber-200 so the tip card is dark with readable light text. Verified readable in dark mode on the normal page
 - Robustness: the tip now shows from the very start of the player's turn (decoupled from the rolling edge), stays until they roll, sits right next to the dice, and ALWAYS gives a helpful note — near the finish it recommends the exact winning roll ("A 3 takes you to the finish — you win! 🏆"), when no ladder is reachable it recommends the roll that dodges snakes or gets furthest, and on plain boards it recommends the biggest move. Verified: bots mode (normal + fullscreen), pass mode every player's turn, phone compact fullscreen dice, dark mode, and near-finish logic all show a clear tip. The live-site "missing" report is the older deploy — a Deploy carries this fix
 
+## Implemented (2026-12-28, Round 70 fix — online count and list always match)
+- Cause: the panel count used a separate signed_count number while the list used the onlineUsers array, and these were updated from the WebSocket and the HTTPS summary at different times — so the count could be > 0 while the list was empty (or vice versa). The header and panel also used different sources
+- Fix: the count is now derived from the same list that renders the rows (count = named rows + the guest count), so they always match. The viewer's own row is marked "You" by their user_id (not name, so duplicate "Snake" names don't break it). Guests show as one grouped line. Verified with 1, 2 and mixed browsers: signed-in PlayerOne saw count 2 = 2 rows (Daring Robot 88 + PlayerOne-You); signed-out saw the same; single signed-out guest saw count 1 = "1 guest watching"
+- Also: reduced the HTTPS presence TTL to 30s and restarted the backend, which cleared a stale ghost entry; presence now freshens faster
+
 ## Backlog (prioritized)
 - P0: none blocking
 - P1: Player profile page (trophy history, avatar pick, country flag pick so leaderboard shows real flags)

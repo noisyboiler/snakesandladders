@@ -52,7 +52,7 @@ export function OnlinePanel({
         <div className="flex items-center gap-2 mb-2">
           {onlineDot}
           <span className="font-display font-bold text-sm">Online now</span>
-          <span className="text-xs font-bold text-slate-500 ml-auto"><TickingNumber value={signedCount + anonCount} testid="online-count" /></span>
+          <span className="text-xs font-bold text-slate-500 ml-auto"><TickingNumber value={sorted.length + anonCount} testid="online-count" /></span>
         </div>
         {liveNote}
         <div className="mb-2"><CountryFlags countries={onlineCountries} testid="guest-online-countries" /></div>
@@ -89,7 +89,7 @@ export function OnlinePanel({
       <div className="flex items-center gap-2 mb-2">
         {onlineDot}
         <span className="font-display font-bold text-sm">Online now</span>
-        <span className="text-xs font-bold text-slate-500 ml-auto"><TickingNumber value={onlineUsers.length + anonCount} testid="online-count" /></span>
+        <span className="text-xs font-bold text-slate-500 ml-auto"><TickingNumber value={sorted.length + anonCount} testid="online-count" /></span>
       </div>
       {liveNote}
       <div className="mb-2"><CountryFlags countries={onlineCountries} testid="online-countries" /></div>
@@ -126,7 +126,9 @@ export function OnlinePanel({
           <p className="font-semibold text-slate-500 text-xs">Only you here — invite a friend or start a World Match!</p>
         ) : (
           sorted.map((u, i) => {
-            const isMe = (u.name || "").trim().toLowerCase() === (user?.name || "").trim().toLowerCase();
+            // Round 70 fix: mark the viewer's own row by their user_id (u.key is the user_id
+            // for signed-in players), not by name — names can repeat ("Snake").
+            const isMe = !!user && u.key === user.user_id;
             const selected = selectedExplorers.includes(u.key);
             return (
               <div key={u.key || i} className={`flex items-center gap-2 border-2 px-2 py-1.5 ${u.busy ? "border-slate-900/15 bg-slate-100 opacity-60" : selected ? "border-slate-900 bg-emerald-100" : "border-slate-900/20 bg-slate-50"}`} data-testid={`online-player-${i}`}>

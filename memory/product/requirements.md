@@ -451,3 +451,7 @@ Context: in the online players list (and wherever a player's chosen name is show
 "tell player what the best dice roll they need"
 User reports: NO best-roll tip appears at all on their turn (built in Round 64 as a "🎯 Best roll" card above the dice).
 Expected: on every one of the player's own turns, in every mode (robot games, Instant Game, Play with Friends on This Device, World Match), on the normal page and in full screen, on desktop and phone, a clear tip tells them the best roll they need.
+
+## Bug (user, verbatim)
+"online now list is empty when count is greater than zero"
+Expected: whenever the online count (header badge or panel) is above zero, the "Online now" list shows an entry for every counted visitor — each signed-in player by chosen name (or "Snake"), the viewer's own row (marked as them), and one grouped line for anonymous guests. Count and list must always match.
