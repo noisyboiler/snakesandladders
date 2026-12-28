@@ -361,3 +361,7 @@ Context: sounds today include dice shake/roll, random sad snake / happy ladder s
 - (Round 55, user verbatim) "replace "pass and play" with "play with friends and share this device""
 Context: the "Pass & Play" game mode name in Step 3 and anywhere else it appears (history, banners, rules).
 - (Round 55, user verbatim) "replace "Play with friends and share this device" with "Play with friends on this device"" — final mode name is "Play with friends on this device".
+
+## Bug (user, verbatim)
+"just ensure music does not go crazy when in full screen"
+Expected: in full screen, sounds behave exactly like on the normal page — dice sounds during a roll, one short snake/ladder sound on landing, then silence. No repeated, doubled, overlapping or looping sounds.

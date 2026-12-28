@@ -94,22 +94,25 @@ const WIN_SOUNDS = [
 ];
 
 export const sfx = {
-  click() { tone(660, 0.08, "triangle", 0.12); },
-  shakeTick() { noise(0.05, 0.1); tone(300 + Math.random() * 300, 0.05, "square", 0.05); },
-  roll() { pick(ROLL_SOUNDS)(); },
-  step() { tone(520 + Math.random() * 80, 0.09, "triangle", 0.12); },
-  ladder() { pick(HAPPY_SOUNDS)(); },
-  snake() { pick(SAD_SOUNDS)(); },
-  mystery() { pick(MYSTERY_SOUNDS)(); },
-  freeze() { tone(1200, 0.4, "sine", 0.12, 0, 500); },
-  win() { pick(WIN_SOUNDS)(); },
+  // test hook: records every sound so automated checks can verify "plays once, then silence"
+  _log(name) { if (typeof window !== "undefined" && window.__sfxLog) window.__sfxLog.push([name, Math.round(performance.now())]); },
+  click() { sfx._log("click"); tone(660, 0.08, "triangle", 0.12); },
+  shakeTick() { sfx._log("tick"); noise(0.05, 0.1); tone(300 + Math.random() * 300, 0.05, "square", 0.05); },
+  roll() { sfx._log("roll"); pick(ROLL_SOUNDS)(); },
+  step() { sfx._log("step"); tone(520 + Math.random() * 80, 0.09, "triangle", 0.12); },
+  ladder() { sfx._log("ladder"); pick(HAPPY_SOUNDS)(); },
+  snake() { sfx._log("snake"); pick(SAD_SOUNDS)(); },
+  mystery() { sfx._log("mystery"); pick(MYSTERY_SOUNDS)(); },
+  freeze() { sfx._log("freeze"); tone(1200, 0.4, "sine", 0.12, 0, 500); },
+  win() { sfx._log("win"); pick(WIN_SOUNDS)(); },
   disco() {
+    sfx._log("disco");
     // funky disco riff: four-on-the-floor kick + offbeat hats + rising groove
     [0, 0.25, 0.5, 0.75].forEach((t) => tone(150, 0.14, "sine", 0.3, t, 55));
     [0.125, 0.375, 0.625, 0.875].forEach((t) => noise(0.05, 0.08, t));
     [392, 494, 587, 784, 988].forEach((f, i) => tone(f, 0.16, "sawtooth", 0.07, 0.1 + i * 0.12));
     [1568, 1976].forEach((f, i) => tone(f, 0.12, "triangle", 0.1, 0.7 + i * 0.1));
   },
-  go() { tone(440, 0.1, "square", 0.1); tone(660, 0.14, "square", 0.12, 0.12); },
+  go() { sfx._log("go"); tone(440, 0.1, "square", 0.1); tone(660, 0.14, "square", 0.12, 0.12); },
   turnChime() { tone(784, 0.16, "triangle", 0.16); tone(988, 0.22, "triangle", 0.16, 0.12); },
 };

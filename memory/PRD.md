@@ -346,6 +346,11 @@
 - Mode rename: "Pass & Play" is now "Play with Friends on This Device" in the Step 3 mode tile (final name after two user corrections); all other mentions updated (history label "Play with Friends", saved-moves hints, start-game error toast); verified neither "Pass & Play" nor "share this device" appears anywhere
 - Verified: setup shows the three renamed modes, rolls and ladder lands still work with no runtime errors; no background music existed in the app so nothing else to stop
 
+## Implemented (2026-12-28, full-screen sound fix)
+- Root causes of "music goes crazy in full screen": (1) two DiceShaker instances are mounted in full screen (main page behind + panel) — both answered the spacebar and both ran shake-tick timers, doubling/looping sounds; (2) a pointer released outside the dice fired BOTH the window pointerup and the button's own mouseup handler, rolling twice; (3) releasing outside or exiting full screen mid-charge could leave the shake-tick interval looping forever
+- Fix: one shared charge owner across all dice instances; the hidden dice never answers the spacebar (visibility check); the roll fires exactly once per press (rollOnce dedupe); safety nets stop ticks on pointerup/pointercancel anywhere, page hidden, fullscreen exit mid-charge, and unmount
+- Verified with a real sound log: panel click = exactly 1 roll + steps; release-outside = 1 roll, ticks stop; spacebar = 5 ticks during hold + 1 roll, ticks stop; exit-full-screen mid-charge = ticks stop, no looping; zoom = zero sounds; phone 390px = 1 roll, ticks stop (earlier double counts were the bot's own turn, not a double)
+
 ## Backlog (prioritized)
 - P0: none blocking
 - P1: Player profile page (trophy history, avatar pick, country flag pick so leaderboard shows real flags)

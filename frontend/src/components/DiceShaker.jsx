@@ -2,6 +2,10 @@ import { useRef, useState, useEffect } from "react";
 import { DiceFace } from "./DiceFace";
 import { sfx } from "../sounds";
 
+// one shared holder across all dice instances (full screen mounts two: main page + panel)
+// so shake ticks can never double, overlap or loop from two dice at once
+const sharedHold = { active: false };
+
 export function DiceShaker({ canRoll, label, onRelease, externalFace, tumbling, onAfterRoll }) {
   const [holding, setHolding] = useState(false);
   const [power, setPower] = useState(0);
@@ -9,6 +13,12 @@ export function DiceShaker({ canRoll, label, onRelease, externalFace, tumbling, 
   const [rolled, setRolled] = useState(false);
   const raf = useRef(null);
   const tickRef = useRef(null);
+  const rootRef = useRef(null);
+  const isVisible = () => {
+    // the dice hidden behind full screen must stay silent (esp. for spacebar)
+    const el = rootRef.current;
+    return el ? el.offsetParent !== null : true;
+  };
 
   useEffect(() => {
     if (externalFace) {
@@ -19,9 +29,22 @@ export function DiceShaker({ canRoll, label, onRelease, externalFace, tumbling, 
     }
   }, [externalFace]);
 
+  const stopCharge = () => {
+    // always silences the shake ticks and stops the power bar, whatever happens
+    cancelAnimationFrame(raf.current);
+    if (tickRef.current) clearInterval(tickRef.current);
+    tickRef.current = null;
+    sharedHold.active = false;
+    setHolding(false);
+    setPower(0);
+  };
+
   const start = (e) => {
     if (!canRoll) return;
     e.preventDefault();
+    if (sharedHold.active) return; // another dice instance owns the charge
+    sharedHold.active = true;
+    sharedHold.rolled = false;
     setHolding(true);
     const t0 = performance.now();
     tickRef.current = setInterval(() => sfx.shakeTick(), 90);
@@ -33,15 +56,18 @@ export function DiceShaker({ canRoll, label, onRelease, externalFace, tumbling, 
     raf.current = requestAnimationFrame(step);
   };
 
-  const end = () => {
-    if (!holding) return;
-    setHolding(false);
-    cancelAnimationFrame(raf.current);
-    clearInterval(tickRef.current);
-    setPower(0);
+  const rollOnce = () => {
+    if (sharedHold.rolled) return; // pointerup raced the button's own mouseup — fire the roll exactly once
+    sharedHold.rolled = true;
     onRelease();
     // rolling (esp. via spacebar) must never move the page — the game snaps back to the board
     if (onAfterRoll) onAfterRoll();
+  };
+
+  const end = () => {
+    if (!holding) return;
+    stopCharge();
+    rollOnce();
   };
 
   useEffect(() => {
@@ -49,6 +75,7 @@ export function DiceShaker({ canRoll, label, onRelease, externalFace, tumbling, 
       if (e.code !== "Space" || e.repeat || !canRoll || holding) return;
       const tag = (e.target?.tagName || "").toUpperCase();
       if (tag === "INPUT" || tag === "TEXTAREA") return;
+      if (!isVisible()) return; // only the on-screen dice answers the spacebar
       e.preventDefault();
       start(e);
     };
@@ -61,10 +88,28 @@ export function DiceShaker({ canRoll, label, onRelease, externalFace, tumbling, 
     return () => { window.removeEventListener("keydown", down); window.removeEventListener("keyup", up); };
   }, [canRoll, holding]);
 
-  useEffect(() => () => { cancelAnimationFrame(raf.current); clearInterval(tickRef.current); }, []);
+  // safety nets so ticks can never keep looping: pointer released anywhere,
+  // page hidden, or the dice unmounted/hidden (e.g. leaving full screen mid-charge)
+  useEffect(() => {
+    const release = () => { if (holding) { stopCharge(); rollOnce(); } };
+    const hide = () => { if (holding && document.hidden) stopCharge(); };
+    const fsChange = () => { if (holding && !isVisible()) stopCharge(); };
+    window.addEventListener("pointerup", release);
+    window.addEventListener("pointercancel", release);
+    document.addEventListener("visibilitychange", hide);
+    document.addEventListener("fullscreenchange", fsChange);
+    return () => {
+      window.removeEventListener("pointerup", release);
+      window.removeEventListener("pointercancel", release);
+      document.removeEventListener("visibilitychange", hide);
+      document.removeEventListener("fullscreenchange", fsChange);
+    };
+  }, [holding, canRoll]);
+
+  useEffect(() => () => { stopCharge(); }, []);
 
   return (
-    <div className="flex flex-col items-center gap-4" data-testid="dice-shaker-container">
+    <div ref={rootRef} className="flex flex-col items-center gap-4" data-testid="dice-shaker-container">
       <div className="dice-perspective">
         <button
           data-testid="dice-shaker-hold-button"
