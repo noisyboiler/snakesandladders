@@ -582,3 +582,20 @@ Give each guest (anonymous player) a random animal avatar instead of always the 
 ## Round 96 (user request, verbatim)
 "tell anon users what their random name is and urge them to create an account or sign in"
 - Show each guest their own random name and animal clearly (e.g. "You're playing as Jolly Dragon 27"), with a friendly push to create an account or sign in (e.g. to keep coins, pick a unique name, get on the leaderboard), with a button that goes to the sign-in options. Child-friendly tone; don't block play.
+
+## Round 97 (user request, verbatim)
+"on mobile, when shake phone, the dice rolls, and remove the dice image on mobile builds"
+- On phones, shaking the phone rolls the dice on the player's turn (like spacebar on desktop: never on a bot's turn, while watching, or typing). Tapping to roll should still work as a backup. iPhones ask permission for motion, so ask in a friendly way once.
+- "Remove the dice image on mobile": exact image to be confirmed with the user (see answer below).
+
+## Round 98 (user request, verbatim)
+"replace "My Home" with "My Face""
+- Rename the "My Home" header link/page title (the player home page) to "My Face" everywhere it shows. Link and page stay the same otherwise.
+
+## Round 99 (user request, verbatim)
+"replace "play the world & friends" with "PLay the World""
+- Rename the "Play the World & Friends" button to "Play the World" (fixing the capital L typo) everywhere it appears.
+
+## Round 100 (user request, verbatim)
+"replace "instant game vs robots" with "Instant Game!""
+- Rename the "Instant Game vs Robots" button to "Instant Game!" everywhere it appears.

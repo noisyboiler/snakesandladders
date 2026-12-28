@@ -546,6 +546,18 @@
 - The guest's name + animal come straight from the server over the live connection (a "you_are" hello), so it always matches what everyone else sees in the list. Play is never blocked
 - Verified: card shows the exact random name + matching animal on desktop and phone; the sign-in button goes to the existing sign-in options
 
+## Bug fix (2026-12-28, post-deploy report — guest challenging a signed-in player saw a "pale screen")
+- Reproduced in preview first: the guest→signed-in challenge flow itself worked every time (invite arrived, accept → both in the same live game), so the report was traced to its real failure mode: when a guest's live connection has dropped (flaky network, custom-domain hiccup), the Online panel falls back to HTTP-presence rows, the ⚔️ button still opens the theme picker, and the send silently failed after dismissing the modal — a dim screen with nothing usable
+- Fixes: (1) picking a theme while the live connection is down now keeps the picker open and shows a clear "connection isn't up — retry or refresh" message instead of dying; (2) an amber warning strip appears inside the picker whenever the connection is down; (3) a 4-second reconnect watchdog heals a dropped socket automatically
+- Re-verified after the fix: guest→signed-in, guest→guest, signed-in→guest — all three reach the same live game; phone (390px) guest→signed-in also verified; no offline warning shows when the connection is healthy
+
+## Implemented (2026-12-28, Rounds 97–100)
+- Round 97 — shake-to-roll: shaking the phone rolls the dice on the player's own turn (same guards as spacebar: never a bot's turn, never while spectating). iPhones are asked for motion permission once, from the first tap, in a friendly way; Android works straight away. Tap-to-roll still works as the backup. The dice helper text now says "On your phone, just give it a shake!". Verified with a synthetic motion spike: the dice rolled and the turn passed. The "remove the dice image on mobile" half is deferred pending the user confirming which image
+- Round 98 — header link "My Home" → "My Face" (same page, same link)
+- Round 99 — hero button "Play the World & Friends" → "Play the World"
+- Round 100 — quick button "Instant Game vs Robots" → "Instant Game!"
+- Verified: all three renames show on the home page (desktop), shake rolled in a robot game
+
 ## Backlog (prioritized)
 - OAuth sign-ins: awaiting each provider's free developer-app secrets (Microsoft/Discord/GitHub/Twitch/X) — code is ready, buttons appear when keys are set
 - Passkeys: full create/get flow needs a real device authenticator to test end-to-end (not testable headless); begin/complete endpoints verified

@@ -330,10 +330,10 @@ function Hero({ onPlay, onQuickStart, onWorldStart }) {
           </motion.p>
           <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.95 }} className="mt-8 flex flex-wrap gap-3 items-center">
             <button data-testid="hero-play-button" onClick={onPlay} className="toy-btn rounded-2xl bg-amber-400 px-7 py-4 font-display font-bold text-lg hover:bg-slate-900 hover:text-white flex items-center gap-2">
-              <Play size={20} /> Play the World &amp; Friends
+              <Play size={20} /> Play the World
             </button>
             <button data-testid="quick-start-button" onClick={onQuickStart} className="toy-btn rounded-2xl bg-emerald-400 px-7 py-4 font-display font-bold text-lg hover:bg-slate-900 hover:text-white flex items-center gap-2">
-              <Bot size={20} /> Instant Game vs Robots
+              <Bot size={20} /> Instant Game!
             </button>
           </motion.div>
           <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.1 }} className="mt-3 text-sm font-bold text-slate-500 flex items-center gap-1.5" data-testid="spacebar-hint">
@@ -2292,6 +2292,15 @@ function Home() {
     connectWs();
   }, [user, connectWs]);
 
+  // Reconnect watchdog: if the live connection drops (flaky network, server restart,
+  // custom-domain hiccup) heal it within a few seconds so challenges keep working.
+  useEffect(() => {
+    const t = setInterval(() => {
+      if (!wsRef.current || wsRef.current.readyState > WebSocket.OPEN) connectWs();
+    }, 4000);
+    return () => clearInterval(t);
+  }, [connectWs]);
+
   // Round 87: after a signed-out visitor joins to watch a game, start watching it.
   useEffect(() => {
     if (user && pendingSpectate) {
@@ -2414,9 +2423,15 @@ function Home() {
   const sendChallenge = (theme) => {
     const ws = connectWs();
     const target = challengeTarget;
-    setChallengeTarget(null);
     if (!target) return;
-    if (!ws || ws.readyState !== WebSocket.OPEN) { toast.error("Still connecting... try again!"); return; }
+    if (!ws || ws.readyState !== WebSocket.OPEN) {
+      // Keep the modal open with a clear message instead of a dead pale screen —
+      // this is the custom-domain case where the live connection dropped and the
+      // online list was showing HTTP-presence rows that can't be challenged.
+      toast.error("The live game connection isn't up — challenges need it. Tap ⚔️ to retry once it reconnects, or refresh the page.", { duration: 6000 });
+      return;
+    }
+    setChallengeTarget(null);
     sfx.go();
     if (target.group) {
       setChallenging(target.targets.map((t) => t.key).join(","));
@@ -2876,6 +2891,11 @@ function Home() {
                       </button>
                     ))}
                   </div>
+                  {!wsLive && (
+                    <div className="mb-3 rounded-xl border-2 border-amber-500 bg-amber-100 px-3 py-2 text-xs font-bold text-slate-900" data-testid="challenge-offline-note">
+                      ⚠️ The live game connection is down — challenges can't send right now. It usually reconnects in a few seconds; if not, refresh the page.
+                    </div>
+                  )}
                   <button data-testid="challenge-theme-cancel" onClick={() => setChallengeTarget(null)} className="toy-btn rounded-xl bg-white px-5 py-2 font-display font-bold hover:bg-rose-500 hover:text-white w-full">
                     Cancel
                   </button>

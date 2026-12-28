@@ -42,7 +42,7 @@ export function Header({ user, muted, onToggleMute, onLogout, onProfile, dark, o
               aria-label="My home page"
               className="toy-btn rounded-xl px-3 py-2 bg-emerald-400 font-display font-bold text-sm text-slate-900 hover:bg-slate-900 hover:text-white flex items-center gap-1.5 border-[3px] border-slate-900"
             >
-              <Home size={16} /> <span>My Home</span>
+              <Home size={16} /> <span>My Face</span>
             </a>
           )}
           {user && nameSlot}
