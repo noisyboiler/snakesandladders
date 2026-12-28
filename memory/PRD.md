@@ -486,6 +486,9 @@
 ## Implemented (2026-12-28, Round 83 — "no Meta sign-in" note)
 - A small, calm note near the sign-in options explains why there's no Facebook/Instagram sign-in, stated politely as our choice: "Why no Facebook or Instagram sign-in? We've chosen not to offer Meta sign-in because we disagree with how Meta's fees and taxes treat artists and creators." Shown only to signed-out visitors. Verified it renders under the sign-in cards
 
+## Implemented (2026-12-28, Round 84 — Our Values page)
+- New /values page "What this game stands for" with 5 short, child-friendly cards: Uniting the world, Real people/real friendship, Kept safe for kids, Fair play for everyone, and Supporting artists & creators (the reason there's no Meta sign-in). Linked from the "Why no Facebook or Instagram sign-in?" note ("Read our values →"), added to the footer ("Our Values") and to sitemap.xml. Verified: the page renders all 5 cards, the note link navigates to it, and the footer link exists
+
 ## Backlog (prioritized)
 - None outstanding for Facebook sign-in; user must add the two redirect URIs above in their Meta app settings
 - P0: none blocking

@@ -521,3 +521,8 @@ Home-page dice is mainly for new visitors as a quick "just play" button. Add a s
 ## Round 83 (user request, verbatim)
 "add disclaier that meta sign in/join is not possible because of their riddiculous taxation links to artists and creators"
 - Show a small, calm note near the sign-in options. Keep it polite and child-friendly, stated as our choice/opinion. Suggested wording: "Why no Facebook or Instagram sign-in? We've chosen not to offer Meta sign-in because we disagree with how Meta's fees and taxes treat artists and creators."
+
+## Round 84 (user request, verbatim)
+"Our Values Page: Add a short page explaining what the game stands for, linked from the sign-in note"
+- Short, child-friendly page, based on what the user has said the game stands for: uniting the world / international friendship is the heart of the game ("uniting the world"); real human beings playing together across countries; kept safe for kids (preset safe messages, parent switch, grown-up check, cartoon avatars only); fair play (only robot and World Match wins count for rankings); supporting artists and creators (the reason there's no Meta sign-in).
+- Link it from the "Why no Facebook or Instagram sign-in?" note. Add it to the footer and sitemap if that fits.

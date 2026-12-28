@@ -22,6 +22,7 @@ import { TickingNumber, CountryFlags, flagOf } from "./components/OnlineBits";
 import { WorldPage } from "./components/WorldPage";
 import { HallOfFame } from "./components/HallOfFame";
 import { LegalPage } from "./components/LegalPage";
+import { ValuesPage } from "./components/ValuesPage";
 import { ContactPage } from "./components/ContactPage";
 import { FairPlayPage } from "./components/FairPlayPage";
 import { NameBar } from "./components/NameBar";
@@ -528,7 +529,8 @@ function Setup({ user, onGoogle, onStart, onOnline, onlineState, onCancelSearch,
         {!user && (
           <p className="text-xs font-medium text-slate-500 -mt-8 mb-12 max-w-2xl" data-testid="no-meta-note">
             <span className="font-bold text-slate-600">Why no Facebook or Instagram sign-in?</span>{" "}
-            We've chosen not to offer Meta sign-in because we disagree with how Meta's fees and taxes treat artists and creators.
+            We've chosen not to offer Meta sign-in because we disagree with how Meta's fees and taxes treat artists and creators.{" "}
+            <Link to="/values" data-testid="values-link" className="font-bold text-emerald-700 underline hover:text-slate-900">Read our values →</Link>
           </p>
         )}
         {user && (
@@ -2674,6 +2676,7 @@ function Home() {
                   <Link to="/privacy" className="text-slate-400 hover:text-amber-300" data-testid="footer-privacy-link">Privacy</Link>
                   <Link to="/data-protection" className="text-slate-400 hover:text-amber-300" data-testid="footer-data-protection-link">Data Protection</Link>
                   <Link to="/fair-play" className="text-slate-400 hover:text-amber-300" data-testid="footer-fair-play-link">Fair Play</Link>
+                  <Link to="/values" className="text-slate-400 hover:text-amber-300" data-testid="footer-values-link">Our Values</Link>
                   <Link to="/contact" className="text-slate-400 hover:text-amber-300" data-testid="footer-contact-link">Contact</Link>
                   <Link to="/print" className="text-slate-400 hover:text-amber-300" data-testid="footer-print-link">Printable Boards</Link>
                   <button onClick={() => { sfx.click(); setHistoryOpen(true); }} className="text-slate-400 hover:text-amber-300 font-bold" data-testid="footer-history-ai-link">History of Snakes & Ladders</button>
@@ -2797,6 +2800,7 @@ function AppRouter() {
       <Route path="/data-protection" element={<LegalPage kind="data-protection" />} />
       <Route path="/contact" element={<ContactPage />} />
       <Route path="/fair-play" element={<FairPlayPage />} />
+      <Route path="/values" element={<ValuesPage />} />
       <Route path="/auth/magic" element={<MagicVerify />} />
       <Route path="/reset-password" element={<ResetPassword />} />
       <Route path="/admin" element={<AdminPage />} />
