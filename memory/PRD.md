@@ -390,6 +390,9 @@
 ## Implemented (2026-12-28, Round 63 fix — full-screen league stays large & readable)
 - Full-screen side column now has a proper minimum width (236px desktop / 136px phone) and the board shrinks to fit whatever width remains, so Race Positions always shows full names, medal ranks and squares even on wide short boards with 10 players. Compact rows are now two-line (name on top, progress bar + square below) so names never collapse to one letter. The − / 100% / + zoom controls moved to the top-left so they never overlap the "Best roll" hint. Verified at 1920×800 on 50-square (10 players) and 100-square (4 players) boards, and on a 390px phone
 
+## Implemented (2026-12-28, Round 65 — all online players shown, anonymous grouped)
+- "Explorers Online Now" now shows everyone online. Signed-in viewers see signed-in players individually (with challenge checkboxes) plus a single grouped "N anonymous explorers" card. Signed-out visitors now also connect, so they see live counts — a "N signed-in explorers" chip and an "N anonymous explorers" chip — but no names (per the privacy decision). The backend online_list now sends signed_count and anon_count, and only sends the players' names list to signed-in viewers. Anonymous visitors can't be challenged. Verified: guest view showed "2 explorers online right now! 🧑‍🚀 0 signed-in 🕵️ 2 anonymous", and a guest WS received counts only (no users field) while signed-in receive the names list
+
 ## Backlog (prioritized)
 - P0: none blocking
 - P1: Player profile page (trophy history, avatar pick, country flag pick so leaderboard shows real flags)

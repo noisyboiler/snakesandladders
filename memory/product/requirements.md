@@ -406,3 +406,8 @@ Context: the Race Positions list appears above the Adventure Log on the game pag
 "tell the player what the ideal dice roll is"
 Context: before rolling, the player sees which roll would be best for them on the current board (e.g. which number lands on a ladder or avoids a snake). Dice stay fair and random.
 Note: Round 63 (bigger, more exciting Race Positions) was interrupted before finishing — build Round 63 and Round 64 together.
+
+## Round 65 (user request, verbatim)
+"show all Online players in the top section of the home page. group anonymous players into one field."
+Context: "Explorers Online Now" sits under the hero. Today signed-in viewers see the list of signed-in players (with challenge checkboxes); signed-out viewers see only a count and a sign-in prompt, with no names. "Anonymous players" = visitors who are online but not signed in — shown together as one entry (e.g. a count), not individually.
+- (Round 65 decision, user chose) Names of signed-in online players are shown only to signed-in viewers; signed-out visitors see counts only (no names).

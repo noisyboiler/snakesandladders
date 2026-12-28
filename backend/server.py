@@ -1399,11 +1399,18 @@ def online_key(me: dict) -> str:
 
 
 async def push_online_list():
-    lst = [{"key": k, "name": u["name"], "avatar": u["avatar"], "country": u["country"], "busy": u.get("busy", False)}
-           for k, u in online_users.items()]
+    signed = [{"key": k, "name": u["name"], "avatar": u["avatar"], "country": u["country"], "busy": u.get("busy", False)}
+              for k, u in online_users.items() if u.get("user_id")]
+    anon = sum(1 for u in online_users.values() if not u.get("user_id"))
+    total = len(online_users)
     for u in list(online_users.values()):
         try:
-            await u["ws"].send_json({"type": "online_list", "users": lst, "count": len(lst)})
+            # Signed-in viewers get names of signed-in players; everyone gets counts.
+            # Guests (not signed in) receive no names — counts only.
+            payload = {"type": "online_list", "count": total, "signed_count": len(signed), "anon_count": anon}
+            if u.get("user_id"):
+                payload["users"] = signed
+            await u["ws"].send_json(payload)
         except Exception:
             pass
 
