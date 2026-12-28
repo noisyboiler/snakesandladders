@@ -196,10 +196,16 @@ export function idealRoll(pos, theme = "default", size = DEFAULT_BOARD_SIZE) {
   };
   const opts = [1, 2, 3, 4, 5, 6].map(safe);
   const playable = opts.filter(Boolean);
+  // Round 70: near the finish, the exact roll to land on the last square wins — recommend it.
+  const toFinish = size - pos;
+  if (toFinish >= 1 && toFinish <= 6) {
+    const f = safe(toFinish);
+    if (f && f.kind !== "snake") return { best: toFinish, note: `A ${toFinish} takes you to the finish — you win! 🏆` };
+  }
   const ladder = playable.find((o) => o.kind === "ladder");
   if (ladder) return { best: ladder.r, note: `A ${ladder.r} lands on a ladder to ${ladders[pos + ladder.r]}! 🪜` };
   const maxR = playable.length ? Math.max(...playable.map((o) => o.r)) : 0;
-  if (maxR === 0) return { best: null, note: "Every roll bounces back — wait it out! 😅" };
+  if (maxR === 0) return { best: null, note: "Any roll bounces you back — the finish is very close! 🏁" };
   const plain = playable.filter((o) => o.kind !== "snake");
   if (!plain.length) {
     const least = [...playable].sort((a, b) => b.score - a.score)[0];

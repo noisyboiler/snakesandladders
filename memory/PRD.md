@@ -425,6 +425,10 @@
 - Rectangular design: the panel and its player list are now clean rectangles with square corners (border-radius 0px), tidy and readable, in light and dark mode, on desktop and phone. Verified signed out and signed in
 - "Snake" fallback: anywhere a player's name is shown to others, a signed-in player with no chosen player name now shows as "Snake" — never their real Google or email name. The backend tracks name_chosen (set when a player picks a name) and a public_name helper returns "Snake" otherwise. Verified: a Google-name user with no chosen name appeared as "Snake" in both the HTTPS summary and the WebSocket list; emails never exposed
 
+## Implemented (2026-12-28, Round 70 fix — Best-roll tip visible in dark mode + always helpful)
+- Root cause of "no tip": the tip was always rendered next to the dice in every mode, but in DARK MODE its text was washed out (light text on a light-yellow card — bg-amber-200 had no dark override while .dark .text-slate-900 turned the text light), so it looked missing. Fixed: added a dark override for bg-amber-200 so the tip card is dark with readable light text. Verified readable in dark mode on the normal page
+- Robustness: the tip now shows from the very start of the player's turn (decoupled from the rolling edge), stays until they roll, sits right next to the dice, and ALWAYS gives a helpful note — near the finish it recommends the exact winning roll ("A 3 takes you to the finish — you win! 🏆"), when no ladder is reachable it recommends the roll that dodges snakes or gets furthest, and on plain boards it recommends the biggest move. Verified: bots mode (normal + fullscreen), pass mode every player's turn, phone compact fullscreen dice, dark mode, and near-finish logic all show a clear tip. The live-site "missing" report is the older deploy — a Deploy carries this fix
+
 ## Backlog (prioritized)
 - P0: none blocking
 - P1: Player profile page (trophy history, avatar pick, country flag pick so leaderboard shows real flags)

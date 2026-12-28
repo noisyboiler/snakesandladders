@@ -446,3 +446,8 @@ Context: the "Online now" right-side panel (Round 69) already lists signed-in pl
 Context: the right-side "Online now" players list/panel — make it a clean rectangle (square corners) rather than the current rounded card.
 - (Round 71, user verbatim) "if no profile name avaiable paste "snake""
 Context: in the online players list (and wherever a player's chosen name is shown publicly), if a signed-in player has no chosen player name, show "Snake" instead — never fall back to their real Google/email name.
+
+## Bug (user, verbatim)
+"tell player what the best dice roll they need"
+User reports: NO best-roll tip appears at all on their turn (built in Round 64 as a "🎯 Best roll" card above the dice).
+Expected: on every one of the player's own turns, in every mode (robot games, Instant Game, Play with Friends on This Device, World Match), on the normal page and in full screen, on desktop and phone, a clear tip tells them the best roll they need.

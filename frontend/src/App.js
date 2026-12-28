@@ -1273,8 +1273,11 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
   const isSpectator = mode === "spectate";
   const isMyTurn = isSpectator ? false : (mode === "online" ? turn === youIdx && !opponentLeft : current && !current.isBot);
   const canRoll = !rolling && !winner && isMyTurn && !isSpectator;
-  // Round 64: tell the player the ideal roll before they roll (dice stay random)
-  const hint = canRoll && current ? idealRoll(current.pos, theme, boardLen) : null;
+  // Round 64/70: tell the player the ideal roll before they roll. Show it from the very
+  // start of their turn (before they touch the dice), right next to the dice, and keep it
+  // until they roll. Dice stay fair and random — this only advises.
+  const isPlayersTurn = isMyTurn && !winner && !isSpectator && !!current;
+  const hint = isPlayersTurn ? idealRoll(current.pos, theme, boardLen) : null;
 
   return (
     <section className="max-w-7xl mx-auto px-4 sm:px-6 py-10" data-testid="game-screen">
@@ -1471,7 +1474,7 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
                     <>
                       {hint && (
                         <div className="mb-2 w-full rounded-xl border-2 border-slate-900 bg-amber-200 px-2 py-1.5 text-center" data-testid="fs-ideal-roll-hint">
-                          <span className="font-display font-extrabold text-[11px] text-slate-900">🎯 Best roll: {hint.best ?? "—"}</span>
+                          <span className="font-display font-extrabold text-[11px] text-slate-900">🎯 {hint.best ? `Best roll: ${hint.best}` : "Almost there!"}</span>
                           <div className="text-[10px] font-semibold text-slate-700 leading-tight">{hint.note}</div>
                         </div>
                       )}
@@ -1591,7 +1594,7 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
             <>
               {hint && (
                 <div className="mb-4 w-full max-w-md rounded-2xl border-[3px] border-slate-900 bg-amber-200 px-5 py-3 text-center shadow-[0_5px_0_0_rgba(15,23,42,0.9)]" data-testid="ideal-roll-hint">
-                  <span className="font-display font-extrabold text-lg text-slate-900">🎯 Best roll: {hint.best ?? "—"}</span>
+                  <span className="font-display font-extrabold text-lg text-slate-900">🎯 {hint.best ? `Best roll: ${hint.best}` : "Almost there!"}</span>
                   <div className="text-sm font-semibold text-slate-700 mt-0.5">{hint.note}</div>
                 </div>
               )}
