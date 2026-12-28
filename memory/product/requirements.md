@@ -352,3 +352,12 @@ show the dice above the list"
 "the dice force bar should be dynamic in size
 add aniation as dice rolls"
 Context: in full screen the dice column beside the board is narrow, and the "Roll Force" bar and label spill outside the panel edges (seen at 1920x800). The force bar should fit whatever space the dice panel has (main page, full screen, compact phone version). The roll animation applies wherever the dice is rolled.
+
+## Round 55 (user request, verbatim)
+"only play sound effects during dice roll
+stop music and sound effects inbetween rolls"
+Context: sounds today include dice shake/roll, random sad snake / happy ladder sounds, Party Lights disco riff, mystery square sounds, turn chime, coin celebrations and win sounds, plus any background music. Header mute button exists.
+- (Round 55 decision, user chose) "Dice sounds, plus a short snake or ladder sound when the piece lands, then silence". Everything else (music, chime, other effects) is silent between rolls.
+- (Round 55, user verbatim) "replace "pass and play" with "play with friends and share this device""
+Context: the "Pass & Play" game mode name in Step 3 and anywhere else it appears (history, banners, rules).
+- (Round 55, user verbatim) "replace "Play with friends and share this device" with "Play with friends on this device"" — final mode name is "Play with friends on this device".

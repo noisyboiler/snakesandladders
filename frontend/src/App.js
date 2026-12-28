@@ -342,7 +342,6 @@ function Setup({ user, onGoogle, onStart, onOnline, onlineState, onCancelSearch,
     setMagicSending(false);
     if (res === true) {
       setMagicSent(true);
-      sfx.mystery();
     }
   };
 
@@ -431,7 +430,7 @@ function Setup({ user, onGoogle, onStart, onOnline, onlineState, onCancelSearch,
         <div className="grid sm:grid-cols-3 gap-4 mb-8" data-testid="player-mode-select">
           {[
             { key: "bots", icon: <Bot size={26} />, title: "vs Robot Players", desc: "Play with 1-9 computer robots — not real humans" },
-            { key: "pass", icon: <Users size={26} />, title: "Pass & Play", desc: "2-10 players on this device" },
+            { key: "pass", icon: <Users size={26} />, title: "Play with Friends on This Device", desc: "2-10 players on this device" },
             { key: "online", icon: <Globe size={26} />, title: "World Match", desc: "Live match with a real kid somewhere on Earth" },
           ].map((m) => (
             <button
@@ -520,7 +519,7 @@ function Setup({ user, onGoogle, onStart, onOnline, onlineState, onCancelSearch,
             <button
               data-testid="start-game-button"
               onClick={() => {
-                if (!mode) { toast.error("Pick a game mode first — robots, pass & play, or world match!"); return; }
+                if (!mode) { toast.error("Pick a game mode first — robots, play with friends, or world match!"); return; }
                 mode === "online" ? onOnline(theme, user, false, boardLen) : onStart(theme, mode, count, boardLen);
               }}
               className="toy-btn rounded-2xl bg-emerald-400 px-8 py-4 font-display font-bold text-xl hover:bg-slate-900 hover:text-white flex items-center justify-center gap-2 w-full"
@@ -616,7 +615,6 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
     if (hit) {
       coinMilestoneTotal.current = newTotal;
       setCoinMilestone(hit);
-      sfx.win();
     }
   };
   useEffect(() => {
@@ -634,7 +632,6 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
   const spendSavedMove = async (move) => {
     if (!user || mode === "online" || mode === "spectate" || winner || rolling) return;
     const idx = mode === "pass" ? turn : 0;
-    sfx.mystery();
     const res = await fetch(`${API}/moves/use`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -843,9 +840,8 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
       if (ev.type === "snake") sfx.snake();
       else if (ev.type === "ladder") { if (theme === "party") sfx.disco(); else sfx.ladder(); }
       else if (ev.type === "bounce") sfx.snake();
-      else if (ev.type === "freeze") { sfx.freeze(); setMystery(ev); scrollToBoard(300); }
+      else if (ev.type === "freeze") { setMystery(ev); scrollToBoard(300); }
       else if (ev.type === "reset_pending" && extra) {
-        sfx.mystery();
         if (extra.online) {
           // online: server already skipped turn order correctly; only the roller picks
           if (extra.roller === extra.youIdx) {
@@ -870,8 +866,8 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
           }
         }
       }
-      else if (["lucky", "swap", "shield", "shield_block", "double", "teleport", "reset"].includes(ev.type)) { sfx.mystery(); setMystery(ev); scrollToBoard(300); }
-      else if (ev.type === "win") sfx.win();
+      else if (["lucky", "swap", "shield", "shield_block", "double", "teleport", "reset"].includes(ev.type)) { setMystery(ev); scrollToBoard(300); }
+      else if (ev.type === "win") { /* win sound only from the celebration, keep silence between rolls */ }
       pushLog(ev.message);
       if ((ev.type === "snake" || ev.type === "ladder") && extra && ev.from === cursor) {
         await delay(420);
@@ -880,7 +876,6 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
         if (ev.type === "snake") {
           const hit = markSnakeMet(theme, ev.from);
           if (hit.isNew) {
-            sfx.mystery();
             toast.success(`🐍 New snake for your Field Guide: ${hit.species.name}!`, { duration: 5000 });
           }
         }
@@ -963,7 +958,7 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
     setPlayers((prev) => {
       const draft = prev.map((p) => ({ ...p }));
       const result = applyRoll(draft, turn, roll, theme, boardLen);
-      // saved chest moves (robot games & Pass & Play only)
+      // saved chest moves (robot games & Play with Friends only)
       if (usedLuckyRef.current === turn && !result.winner) {
         draft[turn].pos = Math.min(boardLen, draft[turn].pos + 3);
         result.events.push({ type: "lucky", message: `🎁 Saved Lucky Wind! ${draft[turn].name} blows forward 3 squares!` });
@@ -1075,7 +1070,7 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
     setTurnOverlay(true);
     // friendly chime when it becomes YOUR turn (not for bots/rivals/spectators)
     const mine = mode === "online" ? turn === youIdx : mode === "spectate" ? false : !(players[turn]?.isBot);
-    if (mine) sfx.turnChime();
+    if (mine) { /* turn chime removed (Round 55): silence between rolls */ }
     const id = setTimeout(() => setTurnOverlay(false), 2000);
     return () => clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1546,7 +1541,7 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
           {user && (mode === "bots" || mode === "pass") && savedMoves.length > 0 && !winner && (
             <div className="border-[3px] border-slate-900 rounded-3xl bg-violet-50 p-5 shadow-[0_8px_0_0_rgba(15,23,42,0.9)]" data-testid="saved-moves-panel">
               <div className="font-display font-bold mb-2 on-bright">🎒 Saved Chest Moves</div>
-              <div className="text-xs font-semibold on-bright-soft mb-3">Won in your daily treasure chest — use them here in robot games & Pass & Play!</div>
+              <div className="text-xs font-semibold on-bright-soft mb-3">Won in your daily treasure chest — use them here in robot games & Play with Friends!</div>
               <div className="flex gap-2 flex-wrap">
                 {savedMoves.map((m, i) => (
                   <button
@@ -1696,12 +1691,10 @@ function Home() {
       setLiveGames(msg.games || []);
     } else if (msg.type === "friend_found") {
       setFoundFriend(msg);
-      sfx.mystery();
     } else if (msg.type === "friend_not_found") {
       setFoundFriend(null);
       toast.error("No online explorer with that code right now.");
     } else if (msg.type === "stamp_earned") {
-      sfx.win();
       setStampCelebration(msg);
     } else if (msg.type === "spectating") {
       gameRef.current = { theme: msg.room.theme, mode: "spectate", ws, room: msg.room };
@@ -1723,7 +1716,6 @@ function Home() {
           : `Matched with ${others[0].name}!`);
       window.scrollTo({ top: 0, behavior: "instant" });
     } else if (msg.type === "challenge_invite") {
-      sfx.mystery();
       setInvite(msg.from);
     } else if (msg.type === "challenge_declined") {
       setChallenging(null);
@@ -1908,7 +1900,6 @@ function Home() {
     try {
       localStorage.setItem("slw-grownup-ok", "1");
     } catch (e) {}
-    sfx.win();
     const gate = grownupGate;
     setGrownupGate(null);
     if (gate === "google") proceedGoogle();

@@ -341,6 +341,11 @@
 - Roll Force bar is dynamic in size: fixed w-52 changed to w-full max-w-52 so the label and bar always fit the dice panel (main page card, narrow full-screen column, compact phone version); verified at 1920x800 full screen: label 138px and bar fully inside the 168px panel (previously spilled past both edges)
 - Dice roll animation: new diceRollLand keyframes (bounces in, spins, settles with a squash) plays whenever the dice face changes after a roll, on the main page and in full screen; compact phone dice use scale-aware variants (diceRollLandCompact/diceShakeCompact/diceTumbleCompact) so the die stays small and inside the panel while animating; removed the transition-transform conflict that broke animations; verified diceTumbleCompact runs mid-roll on phone with the die staying inside the panel
 
+## Implemented (2026-12-28, Round 55 — quiet between rolls + mode rename)
+- Sound policy per user: only dice sounds (shake ticks while charging, roll when released) plus a short snake/ladder landing sound (Party Lights keeps the disco riff on glow ladders); everything else is silent between rolls — removed: turn chime, mystery/freeze sounds, Time Twister chime, win fanfare on event, replay-end fanfare, Mega Robot Race fanfare, coin-milestone fanfare, friend-found/stamp/invite chimes, chest open/reward sounds, name/badge/avatar/contact success fanfares (kept: winner celebration sound, avatar-shop purchase jingle, UI click/go feedback)
+- Mode rename: "Pass & Play" is now "Play with Friends on This Device" in the Step 3 mode tile (final name after two user corrections); all other mentions updated (history label "Play with Friends", saved-moves hints, start-game error toast); verified neither "Pass & Play" nor "share this device" appears anywhere
+- Verified: setup shows the three renamed modes, rolls and ladder lands still work with no runtime errors; no background music existed in the app so nothing else to stop
+
 ## Backlog (prioritized)
 - P0: none blocking
 - P1: Player profile page (trophy history, avatar pick, country flag pick so leaderboard shows real flags)

@@ -108,7 +108,6 @@ export function TrophyCase({ onBack }) {
       } catch (e) {}
       setData((prev) => prev ? { ...prev, user: { ...prev.user, name: d.name || name } } : prev);
       toast.success("Explorer badge saved!");
-      sfx.win();
     }
     else toast.error("Could not save. Try again!");
   };

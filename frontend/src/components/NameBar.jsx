@@ -56,7 +56,6 @@ export function NameBar({ user, onNameSaved }) {
       onNameSaved(d.name || cleaned);
       setEditing(false);
       toast.success("Player name saved — the world sees it now!");
-      sfx.win();
     } else {
       const err = res ? await res.json().catch(() => ({})) : {};
       toast.error(err.detail || "Could not save that name");
@@ -64,7 +63,6 @@ export function NameBar({ user, onNameSaved }) {
   };
 
   const randomize = async () => {
-    sfx.roll();
     const res = await fetch(`${API}/names/random?category=${category}`).catch(() => null);
     if (res && res.ok) {
       const d = await res.json();

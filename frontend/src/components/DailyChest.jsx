@@ -27,16 +27,14 @@ export function DailyChest({ user, compact = false }) {
   const claim = async () => {
     if (opening) return;
     setOpening(true);
-    sfx.mystery();
     const res = await fetch(`${API}/rewards/claim`, { method: "POST", credentials: "include" }).catch(() => null);
     if (res && res.ok) {
       const d = await res.json();
-      sfx.win();
       setResult(d);
       load();
       if (d.bonus) toast.success(d.bonus);
       if (d.snake_gift) toast.success(`🐍 Snake picture gift: ${d.snake_gift}! See it on your home page.`, { duration: 6000 });
-      if (d.special_move) toast.success(`🎒 Special move saved: ${d.special_move_name}! Use it in a robot game or Pass & Play.`, { duration: 6000 });
+      if (d.special_move) toast.success(`🎒 Special move saved: ${d.special_move_name}! Use it in a robot game or Play with Friends.`, { duration: 6000 });
     } else {
       toast.error("The chest is stuck! Try again.");
     }
@@ -86,7 +84,7 @@ export function DailyChest({ user, compact = false }) {
                   {m === "shield" ? "🛡️ Snake Shield" : m === "lucky" ? "🎁 Lucky Wind" : "🎲 Double Roll"}
                 </span>
               ))}
-              <span className="text-[10px] font-semibold on-bright-soft">use them in robot games & Pass & Play</span>
+              <span className="text-[10px] font-semibold on-bright-soft">use them in robot games & Play with Friends</span>
             </div>
           )}
         </div>

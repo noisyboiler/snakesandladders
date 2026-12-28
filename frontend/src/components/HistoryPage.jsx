@@ -8,7 +8,7 @@ const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
 const MODE_META = {
   bots: { icon: <Bot size={14} />, label: "vs Robots" },
-  pass: { icon: <Users size={14} />, label: "Pass & Play" },
+  pass: { icon: <Users size={14} />, label: "Play with Friends" },
   online: { icon: <Globe size={14} />, label: "World Match" },
 };
 
