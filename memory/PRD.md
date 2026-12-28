@@ -332,6 +332,15 @@
 - New routes: GET /api/snake-photos (index) and /api/snake-photos/{slug} (disk first, object-storage fallback)
 - Snake Fact Card now shows the real photo (with the drawn illustration as fallback if a photo is missing); Snake Picture Wall and Snake Field Guide cards also use the photos; verified the card shows a real Common European Adder photo (1408px wide) and all 19 guide photos load
 
+## Implemented (2026-12-28, Round 53 — dice + positions in full screen)
+- Full-screen layout (final, per user): the board stays centred; a tidy column sits flush against the board's right edge with the dice card on top and the race positions list below it, tops aligned; implemented as a flex row (board column incl. chips + side column) inside the fullscreen container
+- Race positions table shown by default in full screen (✕ closes, 🏁 reopens); rolls work from the full-screen dice with a "Rolled N!" badge; spectators see a "players roll here" note
+- Zoom-safe: at board sizes 100%, 130% and 150% the side column stays flush (16px gap at 1920x800, zero board cells covered, nothing off-screen); on a 390px phone the dice compacts (small die, no meter/label text) and the column shrinks so board + dice + standings all fit at every zoom; verified rolls on both, light and dark mode (white cards keep dark ink)
+
+## Implemented (2026-12-28, Round 54 — dynamic force bar + dice roll animation)
+- Roll Force bar is dynamic in size: fixed w-52 changed to w-full max-w-52 so the label and bar always fit the dice panel (main page card, narrow full-screen column, compact phone version); verified at 1920x800 full screen: label 138px and bar fully inside the 168px panel (previously spilled past both edges)
+- Dice roll animation: new diceRollLand keyframes (bounces in, spins, settles with a squash) plays whenever the dice face changes after a roll, on the main page and in full screen; compact phone dice use scale-aware variants (diceRollLandCompact/diceShakeCompact/diceTumbleCompact) so the die stays small and inside the panel while animating; removed the transition-transform conflict that broke animations; verified diceTumbleCompact runs mid-roll on phone with the die staying inside the panel
+
 ## Backlog (prioritized)
 - P0: none blocking
 - P1: Player profile page (trophy history, avatar pick, country flag pick so leaderboard shows real flags)

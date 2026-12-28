@@ -338,3 +338,17 @@ Integration: AI images with Nano Banana on the Emergent universal key (no user k
 Expected: hovering over the green "Instant Game vs Robots" hero button in dark mode shows a clear, readable hover effect, like it does in light mode.
 - (Round 51, user verbatim) "show race positions in full screen mode"
 Context: the live standings being built in Round 51 (above the Adventure Log) should also be visible while the board is in full screen.
+
+## Round 53 (user request, verbatim)
+"show the dice and players position league table when in full screen"
+Context: full screen currently shows the board, player chips, size controls and a 🏁 button that opens a compact positions overlay (Round 51); the dice stays outside full screen, so players exit to roll (Round 34). This updates the earlier "full screen mode should be just the board" rule: the dice and the race positions table should now be shown in full screen too.
+- (Round 53, user verbatim) "keep the board centred in full screen
+puth the standings as a list to the right of the board
+show the dice above the list"
+- (Round 53, user verbatim) "tuck the dice and list neatly on the right of the board when in full screen"
+- (Round 53, user verbatim) "in full screen, when zoom in, move dice and list so everything shows"
+
+## Round 54 (user request, verbatim)
+"the dice force bar should be dynamic in size
+add aniation as dice rolls"
+Context: in full screen the dice column beside the board is narrow, and the "Roll Force" bar and label spill outside the panel edges (seen at 1920x800). The force bar should fit whatever space the dice panel has (main page, full screen, compact phone version). The roll animation applies wherever the dice is rolled.

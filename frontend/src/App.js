@@ -695,7 +695,7 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
     if (r) r();
   };
   const [boardSize, setBoardSize] = useState(100); // percent
-  const [showFsPositions, setShowFsPositions] = useState(false); // race positions overlay in full screen
+  const [showFsPositions, setShowFsPositions] = useState(true); // race positions always shown in full screen (closable, reopens with 🏁)
   const [isFullscreen, setIsFullscreen] = useState(false);
   const boardContainerRef = useRef(null);
 
@@ -1193,7 +1193,7 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
       <div className="grid lg:grid-cols-[1fr_360px] gap-8 items-start">
         <div
           ref={boardContainerRef}
-          className={`relative border-[3px] border-slate-900 rounded-3xl p-3 sm:p-5 shadow-[0_8px_0_0_rgba(15,23,42,0.9)] ${isFullscreen ? "flex flex-col items-center justify-center overflow-auto" : ""}`}
+          className={`relative border-[3px] border-slate-900 rounded-3xl p-3 sm:p-5 shadow-[0_8px_0_0_rgba(15,23,42,0.9)] ${isFullscreen ? "flex flex-row items-stretch justify-center gap-4 overflow-auto" : ""}`}
           style={{ background: t.surface }}
           data-testid="game-board-container"
         >
@@ -1270,28 +1270,113 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
           {isFullscreen && (
             <SnakeFactCard species={snakeCard} onClose={() => setSnakeCard(null)} />
           )}
-          {isFullscreen && showFsPositions && (
-            <div className="absolute left-3 top-3 z-30 w-56 max-h-[70%] overflow-y-auto rounded-2xl border-[3px] border-slate-900 bg-white/95 p-3 shadow-[0_6px_0_0_rgba(15,23,42,0.9)]" data-testid="fs-positions-overlay">
-              <div className="font-display font-bold text-xs mb-2 uppercase tracking-widest on-bright flex items-center justify-between">
-                <span>🏁 Race Positions</span>
-                <button data-testid="fs-positions-close" onClick={() => setShowFsPositions(false)} aria-label="Hide race positions" className="text-slate-500 hover:text-slate-900 font-extrabold">✕</button>
+          {isFullscreen ? (
+            <div className="flex flex-col items-center justify-center relative" style={{ width: `calc(min(94vmin, 100%) * ${boardSize / 100})`, transition: "width 0.25s ease" }} data-testid="board-size-wrapper">
+                <BoardDecorations decorations={decorations} />
+                <BoardSvg
+                  theme={theme}
+                  players={players}
+                  turn={winner ? undefined : turn}
+                  meIdx={mode === "spectate" ? null : mode === "online" ? youIdx : 0}
+                  onSnakeClick={(species) => {
+                    sfx.click();
+                    setSnakeCard(species);
+                    if (user && mode !== "spectate") {
+                      fetch(`${API}/snakes/collect`, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        credentials: "include",
+                        body: JSON.stringify({ species: species.name }),
+                      })
+                        .then((r) => r.json().catch(() => ({})))
+                        .then((d) => {
+                          if (d.ok && !d.already) toast.success(`🐍 ${species.name} collected! It's on your home page wall.`, { duration: 5000 });
+                          else if (d.full) toast.info("Your wall is full of today's snakes — come back tomorrow for more!", { duration: 4000 });
+                        })
+                        .catch(() => {});
+                    }
+                  }}
+                  size={boardLen}
+                />
+              <div className="flex flex-wrap gap-2 mt-4 justify-center">
+                {players.map((p, i) => (
+                  <div key={i} className={`flex items-center gap-2 rounded-xl border-[3px] px-3 py-1.5 text-sm font-bold ${i === turn && !winner ? "active-glow bg-amber-100" : "border-slate-900/20 bg-white/60"}`} data-testid={`player-chip-${i}`}>
+                    <span>{p.avatar}</span> {p.name} <span>{p.country}</span>
+                    {i === turn && !winner && <span className="text-[10px] font-extrabold uppercase tracking-widest bg-slate-900 text-amber-300 rounded-md px-1.5 py-0.5" data-testid={`rolling-tag-${i}`}>▶ Rolling</span>}
+                    {crownKey && p.name.replace(" (You)", "").trim().toLowerCase() === crownKey && <span title="World Cup leader" data-testid={`crown-chip-${i}`}>👑</span>}
+                    <span className="font-mono-micro text-xs text-slate-500">cell {p.pos}</span>
+                    {p.shield && <span title="Snake Shield">🛡️</span>}
+                    {p.frozen && <span title="Frozen">🧊</span>}
+                  </div>
+                ))}
               </div>
-              <div className="space-y-1.5">
-                {[...players]
-                  .map((p, idx) => ({ ...p, idx }))
-                  .sort((a, b) => b.pos - a.pos)
-                  .map((p, rank) => (
-                    <div key={p.idx} className={`flex items-center gap-2 rounded-lg border-2 px-2 py-1 ${p.idx === turn && !winner ? "border-slate-900 bg-amber-100" : "border-slate-900/15 bg-white"}`} data-testid={`fs-position-row-${rank}`}>
-                      <span className="w-4 text-center text-xs font-extrabold text-slate-500">{rank === 0 ? "🥇" : rank === 1 ? "🥈" : rank === 2 ? "🥉" : `${rank + 1}`}</span>
-                      <span className="text-sm">{p.avatar}</span>
-                      <span className="flex-1 truncate font-display font-bold text-xs on-bright">{p.name}</span>
-                      <span className="font-mono-micro text-[10px] text-slate-500">{p.pos}/{boardLen}</span>
+              {turnOverlay && current && !winner && (
+                <div className="absolute inset-0 z-20 flex items-center justify-center pointer-events-none" data-testid="turn-overlay">
+                  <div className="turn-overlay-pop bg-slate-900/90 border-[3px] border-amber-400 rounded-3xl px-8 py-5 flex items-center gap-4 shadow-2xl">
+                    <div className="w-14 h-14 rounded-full border-[3px] border-amber-400 flex items-center justify-center text-3xl" style={{ background: current.color }}>
+                      {current.avatar}
                     </div>
-                  ))}
+                    <div>
+                      <div className="font-display font-extrabold text-2xl text-amber-300">
+                        {canRoll ? "Your turn!" : `${current.name}'s turn`}
+                      </div>
+                      <div className="text-sm font-semibold text-amber-100/80">{canRoll ? "Shake the dice!" : isSpectator ? "You're watching live" : current.isBot ? "Your bot buddy is rolling..." : "Rolling next..."}</div>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : null}
+          {isFullscreen && (
+            <div className="flex flex-col gap-3 items-stretch self-center shrink-0 max-h-full pt-1 sm:pt-2" data-testid="fs-side-column">
+              <div className="touch-none select-none" data-testid="fs-dice-panel">
+                <div className="rounded-2xl border-[3px] border-slate-900 bg-white/95 px-3 py-2 shadow-[0_6px_0_0_rgba(15,23,42,0.9)] w-[168px]" data-testid="fs-dice-card">
+                  {isSpectator ? (
+                    <div className="flex flex-col items-center gap-1 py-2" data-testid="fs-spectator-note">
+                      <div className="text-3xl">📺</div>
+                      <div className="font-display font-bold text-xs on-bright">Live — players roll here</div>
+                    </div>
+                  ) : (
+                    <DiceShaker
+                      canRoll={canRoll}
+                      label="Shake the dice"
+                      onRelease={mode === "online" ? doOnlineRoll : doLocalRoll}
+                      externalFace={diceFace}
+                      tumbling={tumbling}
+                    />
+                  )}
+                  {lastRoll && (
+                    <div className="result-bounce mt-2 bg-slate-900 text-amber-300 font-display font-extrabold text-sm rounded-xl px-3 py-1 text-center" data-testid="fs-dice-result-badge">
+                      Rolled {lastRoll}!
+                    </div>
+                  )}
+                </div>
               </div>
+              {showFsPositions && (
+                <div className="overflow-y-auto rounded-2xl border-[3px] border-slate-900 bg-white/95 p-2 sm:p-3 shadow-[0_6px_0_0_rgba(15,23,42,0.9)] w-28 sm:w-48 max-h-[30vh] sm:max-h-[46vh]" data-testid="fs-positions-overlay">
+                  <div className="font-display font-bold text-[10px] sm:text-xs mb-1.5 uppercase tracking-widest on-bright flex items-center justify-between">
+                    <span>🏁 Race Positions</span>
+                    <button data-testid="fs-positions-close" onClick={() => setShowFsPositions(false)} aria-label="Hide race positions" className="text-slate-500 hover:text-slate-900 font-extrabold">✕</button>
+                  </div>
+                  <div className="space-y-1">
+                    {[...players]
+                      .map((p, idx) => ({ ...p, idx }))
+                      .sort((a, b) => b.pos - a.pos)
+                      .map((p, rank) => (
+                        <div key={p.idx} className={`flex items-center gap-1.5 rounded-lg border-2 px-1.5 py-0.5 ${p.idx === turn && !winner ? "border-slate-900 bg-amber-100" : "border-slate-900/15 bg-white"}`} data-testid={`fs-position-row-${rank}`}>
+                          <span className="w-4 text-center text-[10px] font-extrabold text-slate-500">{rank === 0 ? "🥇" : rank === 1 ? "🥈" : rank === 2 ? "🥉" : `${rank + 1}`}</span>
+                          <span className="text-sm">{p.avatar}</span>
+                          <span className="flex-1 truncate font-display font-bold text-[10px] sm:text-xs on-bright">{p.name}</span>
+                          <span className="font-mono-micro text-[9px] sm:text-[10px] text-slate-500">{p.pos}/{boardLen}</span>
+                        </div>
+                      ))}
+                  </div>
+                </div>
+              )}
             </div>
           )}
-          <div style={isFullscreen ? { width: `calc(min(94vmin, 100%) * ${boardSize / 100})`, transition: "width 0.25s ease" } : { width: `${boardSize}%`, margin: "0 auto", transition: "width 0.25s ease" }} data-testid="board-size-wrapper">
+          {!isFullscreen && (
+          <div style={{ width: `${boardSize}%`, margin: "0 auto", transition: "width 0.25s ease" }} data-testid="board-size-wrapper">
             <BoardDecorations decorations={decorations} />
             <BoardSvg
               theme={theme}
@@ -1319,7 +1404,8 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
               size={boardLen}
             />
           </div>
-          {turnOverlay && current && !winner && (
+          )}
+          {!isFullscreen && turnOverlay && current && !winner && (
             <div className="absolute inset-0 z-20 flex items-center justify-center pointer-events-none rounded-3xl" data-testid="turn-overlay">
               <div className="turn-overlay-pop bg-slate-900/90 border-[3px] border-amber-400 rounded-3xl px-8 py-5 flex items-center gap-4 shadow-2xl">
                 <div className="w-14 h-14 rounded-full border-[3px] border-amber-400 flex items-center justify-center text-3xl" style={{ background: current.color }}>
@@ -1334,6 +1420,7 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
               </div>
             </div>
           )}
+          {!isFullscreen && (
           <div className="flex flex-wrap gap-2 mt-4">
             {players.map((p, i) => (
               <div key={i} className={`flex items-center gap-2 rounded-xl border-[3px] px-3 py-1.5 text-sm font-bold ${i === turn && !winner ? "active-glow bg-amber-100" : "border-slate-900/20 bg-white/60"}`} data-testid={`player-chip-${i}`}>
@@ -1346,6 +1433,7 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
               </div>
             ))}
           </div>
+          )}
         </div>
 
         <div className="flex flex-col gap-6">

@@ -6,11 +6,17 @@ export function DiceShaker({ canRoll, label, onRelease, externalFace, tumbling, 
   const [holding, setHolding] = useState(false);
   const [power, setPower] = useState(0);
   const [face, setFace] = useState(1);
+  const [rolled, setRolled] = useState(false);
   const raf = useRef(null);
   const tickRef = useRef(null);
 
   useEffect(() => {
-    if (externalFace) setFace(externalFace);
+    if (externalFace) {
+      setFace(externalFace);
+      setRolled(true);
+      const t = setTimeout(() => setRolled(false), 550);
+      return () => clearTimeout(t);
+    }
   }, [externalFace]);
 
   const start = (e) => {
@@ -68,13 +74,13 @@ export function DiceShaker({ canRoll, label, onRelease, externalFace, tumbling, 
           onTouchStart={start}
           onTouchEnd={end}
           disabled={!canRoll}
-          className={`rounded-3xl ${holding ? "dice-shaking" : ""} ${tumbling ? "dice-tumbling" : ""} ${canRoll ? "cursor-pointer" : "cursor-not-allowed opacity-70"} transition-transform`}
+          className={`rounded-3xl ${holding ? "dice-shaking" : ""} ${tumbling ? "dice-tumbling" : ""} ${rolled ? "dice-roll-land" : ""} ${canRoll ? "cursor-pointer" : "cursor-not-allowed opacity-70"}`}
           aria-label={label}
         >
           <DiceFace value={face} size={132} />
         </button>
       </div>
-      <div className="w-52">
+      <div className="w-full max-w-52">
         <div className="flex justify-between text-[11px] font-bold uppercase tracking-widest text-slate-500 mb-1">
           <span>Roll Force</span>
           <span>{Math.round(power)}%</span>
@@ -83,7 +89,7 @@ export function DiceShaker({ canRoll, label, onRelease, externalFace, tumbling, 
           <div className="h-full bg-gradient-to-r from-amber-300 via-orange-400 to-rose-500 transition-none" style={{ width: `${power}%` }} />
         </div>
       </div>
-      <p className="text-sm font-semibold text-slate-600">Hold the dice (or the spacebar), charge it, release! <kbd className="bg-slate-900 text-amber-300 rounded-md px-2 py-0.5 text-xs font-mono-micro" data-testid="spacebar-hint">SPACE</kbd></p>
+      <p className="text-sm font-semibold text-slate-600 text-center">Hold the dice (or the spacebar), charge it, release! <kbd className="bg-slate-900 text-amber-300 rounded-md px-2 py-0.5 text-xs font-mono-micro" data-testid="spacebar-hint">SPACE</kbd></p>
     </div>
   );
 }
