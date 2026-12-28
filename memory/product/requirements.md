@@ -513,3 +513,7 @@ Home-page dice is mainly for new visitors as a quick "just play" button. Add a s
 "Forgot Password: Let password players reset their password with a quick email link"
 - Forgot Password: build now, using the existing email sending used by the magic link.
 - Meta/Facebook sign-in: the user is creating their own Meta developer app. Keys will be provided as secrets META_APP_ID and META_APP_SECRET. Build the Facebook sign-in option alongside the others (with the same grown-up check); it should only appear/activate when those keys are set. Note Facebook accounts are 13+.
+
+## Round 82 (user request, verbatim)
+"remove facebook sign in"
+- Remove the Facebook/Meta sign-in button and flow completely. Keep Google, email magic link, and email & password (with forgot password). Existing accounts must keep working.
