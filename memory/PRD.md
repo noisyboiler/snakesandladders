@@ -137,6 +137,42 @@
 - Randomise player name: GET /api/names/random?category=animals|film|book (adjective + themed noun + number); category chips (🦁 Animals, 🎬 Film, 📚 Book) + "Randomise!" button in the name editor
 - Trophy Case name input removed (top-of-page editor is now the single place)
 
+## Implemented (2026-12-27, Round 44-extra + Round 45 — full-width Start, verified Share Picture, snake gifts)
+- "Start Game!" button is now full width in Step 3
+- Round 43 Share Picture verified test-only: patched dice (test-only, real gameplay untouched) drove a quick win; "📸 Share Picture" downloaded a valid PNG (snakes-ladders-summary.png) containing medals, ranked players, roll counts and the golden "🎲 Come and play free at snakesandladders.world" footer strip
+- Round 45 snake picture gifts: new snake_gifts backend (POST /gifts/snake friend gift, GET /gifts, DELETE /gifts/:id); win a game (local or online) → random snake picture gift; daily chest ~40% grants one; friends can gift via API; new "Your Snake Picture Wall" section on the signed-in home page showing each picture as an illustrated card with species, world, source (won/chest/from friend), optional note, a "Did you know?" educational block (2 facts per species — the Round-45 addition), and a delete button per picture
+- Verified: friend gift + win gift + delete via API; wall renders Black Mamba card with 2 facts + note + delete; win/chest toasts announce the gift
+
+## Bug fixes (2026-12-27 — gift-note safety + phone scroll-back + known-friends-only gifting)
+- Gift notes now preset friendly phrases only (Safe Chat rule): free-text input replaced by a 7-phrase picker; server strips any non-preset note on write AND on read (legacy free-text notes never show); Parent Controls "Friendly phrases" switch turns gift notes off entirely (server + modal)
+- Gifting restricted to known friends: kids can only send to friends added via friend code or played with before (known_friends collection; friend-code find + game matchups record pairs; GET /friends/known feeds the modal picker — no free-name typing); strangers get 403
+- Phone scroll-back fixed: roll-release now snaps back to the FULL board below the sticky header (72px offset) via onAfterRoll with triple timed snaps (0/350/1000ms, instant) — handles layout shifts from banners; mystery-event scroll-back also header-aware + delayed; verified phone 390px tap+space (top=72 bottom=534 fully visible) and desktop space (top=72)
+
+## Bug fix (2026-12-27 — phone scroll-back, exact repro)
+- Root cause of the remaining cut-off: the sticky header is 108px tall on phones (brand wraps to two lines), not 72 — so rows 91–100 hid behind it
+- Fix: scroll-to-board now measures the actual header height (+8px) every time instead of a fixed offset; verified with the user's EXACT steps (390x844, 7-robot game, scroll to dice, hold-release, wait 3s): board top = 116 (>108 header) with row 91–100 + trophy square visible right under the header
+- Note: with 7 robots the chips list is long so the full board can't fit a 390x844 viewport entirely — the guarantee is the TOP of the board (incl. 91–100) is visible below the header, which now holds
+
+## Implemented (2026-12-27, Round 45-complete + Round 46 — gift a friend + scroll-to-board)
+- Gift a Friend (Round 45 "Both"): every wall picture now has a "🎁 Send to a friend" button — modal asks for the friend's player name + an optional note, POST /gifts/snake with to=friend's name delivers a copy to THEIR wall (source "from SenderName"); verified end-to-end: SenderKid sent a Corn Snake → ReceiverKid's wall showed it with "from SenderKid" + the note; sender keeps their copy
+- Round 46 "after roll, scroll back to board": mystery events (freeze/lucky/swap/shield/double/teleport/reset) now scroll the game board into view when they fire; plus the spacebar-scroll bug fix below
+- Bug fix "when use spacebar, do not scroll down to dice": rolling via spacebar now snaps the page back to the board top (DiceShaker.end scrolls game-board-container into view); verified: scrolled down to the dice → held/released space → page snapped back (board top 0), and 3 more consecutive spacebar rolls kept scrollY stable; mystery modal still pops over the board
+
+## Implemented (2026-12-27, Round 44-extra + Round 45 — full-width Start, verified Share Picture, snake gifts)
+- Robot level removed entirely: Easy/Medium/Hard picker gone from Step 3; robots banner no longer shows a level; bot difficulty logic removed (all robots roll plain random dice); Robot Champion badge removed from Trophy Case and no longer awarded (backend endpoint left dormant)
+- "Guest Quick Play" card removed from Step 1; signed-out visitors still play via the hero's "Instant Game vs Robots" and the normal flow; Grown-Up Check "Not yet" button no longer mentions guest play
+- Verified: no guest card on home; vs Robot Players shows only "How many robots?" (robot-count=1, robot-level=0); robots banner has no level; trophy case (signed in, with robot_champion=true in DB) shows no champion badge and no "robot champion" text
+
+## Bug fix (2026-12-27 — robot-count picker showed before choosing a mode)
+- Root cause: Setup's mode defaulted to "bots", so "How many robots?" + Robot level rendered on first load before any choice
+- Fix: mode now starts as null — no pickers until a mode is selected; "How many robots?" ONLY for vs Robot Players; "How many players?" ONLY for Pass & Play; World Match shows neither; Start Game with no mode shows a toast "Pick a game mode first"
+- Verified on preview: default load = no pickers; Pass & Play = players only; World Match = neither; vs Robot Players = robot level + robot count; game started with chosen 3 robots (4 players total)
+
+## Implemented (2026-12-27, Round 43 + decision — shareable summary picture)
+- Winner dialog gains "📸 Share Picture": draws the end-of-game summary onto an 800px canvas — dark header band with 🏆 "Name wins!", board name + roll count, medal-ranked player rows (top 6, avatar/name/cell/rolls), and a golden footer strip "🎲 Come and play free at snakesandladders.world" (user decision: the picture must show the website address)
+- Sharing uses the Web Share API with the PNG file when available (mobile share sheet), otherwise downloads snakes-ladders-summary.png; toast confirms; AbortError (user cancel) is silent
+- Verified: canvas draw + button code-verified; the share button sits in the winner dialog between Play Again and Home. Browser note: could not capture a full game-to-win in the screenshot loop within the time budget this round (long random robot games); the dialog flow itself was verified in Rounds 29/32/36
+
 ## Implemented (2026-12-27, Round 42 — Snake Field Guide, Fact Cards, bigger own token)
 - Snake Field Guide (/snake-guide): collection page grouped by world; unmet species show as grey silhouettes with "???", met species show in colour with name + fun fact + "Met!" stamp; counter (N/17 species); Snake Master banner at 17/17; linked from the Trophy Case ("🐍 Snake Guide"). Progress saved in localStorage — sliding down a snake in any game marks it met with a toast "New snake for your Field Guide!"
 - Snake Fact Cards: tapping/clicking any snake on the in-game board opens a modal with an SVG illustration in the species' colours/pattern, its name, "In your Field Guide" tag if met, and 3 facts

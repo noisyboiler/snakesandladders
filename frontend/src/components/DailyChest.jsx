@@ -35,6 +35,7 @@ export function DailyChest({ user, compact = false }) {
       setResult(d);
       load();
       if (d.bonus) toast.success(d.bonus);
+      if (d.snake_gift) toast.success(`🐍 Snake picture gift: ${d.snake_gift}! See it on your home page.`, { duration: 6000 });
     } else {
       toast.error("The chest is stuck! Try again.");
     }

@@ -26,8 +26,9 @@ import PrintIndex from "./components/PrintIndex";
 import HistoryPage from "./components/HistoryPage";
 import SnakeGuide from "./components/SnakeGuide";
 import { SnakeFactCard } from "./components/SnakeFactCard";
+import { SnakeGiftGallery } from "./components/SnakeGiftGallery";
 import { markSnakeMet } from "./gameLogic";
-import { THEMES, TOKENS, BOT_NAMES, applyRoll, delay, themePalette, themeRules, isDarkMode } from "./gameLogic";
+import { THEMES, TOKENS, BOT_NAMES, applyRoll, delay, themePalette, isDarkMode } from "./gameLogic";
 import { Link } from "react-router-dom";
 import { sfx, setMuted, isMuted } from "./sounds";
 import { useDarkMode } from "./useDarkMode";
@@ -317,9 +318,8 @@ function Hero({ onPlay, onQuickStart }) {
 // ---------------- Setup ----------------
 function Setup({ user, onGoogle, onStart, onOnline, onlineState, onCancelSearch, onMagicRequest }) {
   const [theme, setTheme] = useState("egypt");
-  const [mode, setMode] = useState("bots"); // bots | pass | online
+  const [mode, setMode] = useState(null); // null until picked | bots | pass | online
   const [count, setCount] = useState(2);
-  const [difficulty, setDifficulty] = useState("easy");
   const [magicEmail, setMagicEmail] = useState("");
   const [magicSending, setMagicSending] = useState(false);
   const [magicSent, setMagicSent] = useState(false);
@@ -388,15 +388,6 @@ function Setup({ user, onGoogle, onStart, onOnline, onlineState, onCancelSearch,
           </div>
         </div>
         )}
-        {!user && (
-        <div className="toy-card rounded-2xl bg-amber-100 p-5 flex items-center gap-4 mb-12" data-testid="guest-play-button">
-          <div className="w-12 h-12 rounded-xl border-[3px] border-slate-900 bg-amber-300 flex items-center justify-center text-2xl shrink-0">🧒</div>
-          <div>
-            <div className="font-display font-bold text-lg">Guest Quick Play</div>
-            <div className="text-sm text-slate-600 font-medium">No sign-in needed — just pick a board and play!</div>
-          </div>
-        </div>
-        )}
         {user && (
         <div className="toy-card rounded-2xl bg-emerald-100 p-5 flex items-center gap-4 mb-12" data-testid="signed-in-banner">
           <div className="w-12 h-12 rounded-xl border-[3px] border-slate-900 bg-emerald-300 flex items-center justify-center text-2xl shrink-0">🎉</div>
@@ -445,32 +436,6 @@ function Setup({ user, onGoogle, onStart, onOnline, onlineState, onCancelSearch,
             </button>
           ))}
         </div>
-
-        {mode === "bots" && (
-          <div className="mb-8" data-testid="robot-level-select">
-            <div className="font-display font-bold mb-3">Robot level</div>
-            <div className="flex gap-2 flex-wrap">
-              {[
-                { key: "easy", label: "🐣 Easy", desc: "Robots roll random dice — perfect for starters" },
-                { key: "medium", label: "🦊 Medium", desc: "Robots sometimes spot ladders ahead" },
-                { key: "hard", label: "🦁 Hard", desc: "Robots are ladder experts — can you still win?" },
-              ].map((d) => (
-                <button
-                  key={d.key}
-                  data-testid={`robot-level-${d.key}`}
-                  onClick={() => { sfx.click(); setDifficulty(d.key); }}
-                  title={d.desc}
-                  className={`toy-btn rounded-xl px-5 py-3 font-display font-bold text-lg ${difficulty === d.key ? "bg-slate-900 text-white" : "bg-white hover:bg-amber-300"}`}
-                >
-                  {d.label}
-                </button>
-              ))}
-            </div>
-            <p className="text-xs font-semibold text-slate-500 mt-2" data-testid="robot-level-desc">
-              {{ easy: "Robots roll random dice — perfect for starters", medium: "Robots sometimes spot a ladder and aim for it (25% chance)", hard: "Robots are ladder experts — they aim for ladders half the time (50%)" }[difficulty]}
-            </p>
-          </div>
-        )}
 
         {mode === "bots" && (
           <div className="mb-8" data-testid="robot-count-select">
@@ -523,8 +488,11 @@ function Setup({ user, onGoogle, onStart, onOnline, onlineState, onCancelSearch,
           <div className="flex flex-wrap gap-3">
             <button
               data-testid="start-game-button"
-              onClick={() => (mode === "online" ? onOnline(theme, user, false) : onStart(theme, mode, count, difficulty))}
-              className="toy-btn rounded-2xl bg-emerald-400 px-8 py-4 font-display font-bold text-xl hover:bg-slate-900 hover:text-white flex items-center gap-2"
+              onClick={() => {
+                if (!mode) { toast.error("Pick a game mode first — robots, pass & play, or world match!"); return; }
+                mode === "online" ? onOnline(theme, user, false) : onStart(theme, mode, count);
+              }}
+              className="toy-btn rounded-2xl bg-emerald-400 px-8 py-4 font-display font-bold text-xl hover:bg-slate-900 hover:text-white flex items-center justify-center gap-2 w-full"
             >
               <Sparkles size={22} /> {mode === "online" ? "Find a World Rival" : "Start Game!"}
             </button>
@@ -602,6 +570,20 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
   const [localRolls, setLocalRolls] = useState({});
   const [twisterChoice, setTwisterChoice] = useState(null); // { roller } — pending Time Twister target pick
   const [snakeCard, setSnakeCard] = useState(null); // species shown in the Fact Card modal
+  const scrollToBoard = (delay = 0, behavior = "smooth") => {
+    const run = () => {
+      const el = boardContainerRef.current;
+      if (!el) return;
+      // keep the whole board visible below the sticky header on phones too —
+      // measure the actual header height (it wraps taller on phones)
+      const header = document.querySelector('[data-testid="app-header"]');
+      const headerH = header ? header.getBoundingClientRect().height + 8 : 72;
+      const top = el.getBoundingClientRect().top + window.scrollY - headerH;
+      window.scrollTo({ top: Math.max(0, top), behavior });
+    };
+    if (delay) setTimeout(run, delay);
+    else run();
+  };
   const twisterResolve = useRef(null);
   const playersRef = useRef(players);
   playersRef.current = players;
@@ -695,6 +677,7 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
         sfx.mystery();
         pushLog(msg.message);
         setMystery({ type: "reset", message: msg.message });
+        scrollToBoard();
       } else if (msg.type === "opponent_left") {
         setOpponentLeft(true);
         pushLog(mode === "spectate" ? "The game ended — a player left." : "Your rival left the expedition.");
@@ -769,7 +752,7 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
       if (ev.type === "snake") sfx.snake();
       else if (ev.type === "ladder") sfx.ladder();
       else if (ev.type === "bounce") sfx.snake();
-      else if (ev.type === "freeze") { sfx.freeze(); setMystery(ev); }
+      else if (ev.type === "freeze") { sfx.freeze(); setMystery(ev); scrollToBoard(300); }
       else if (ev.type === "reset_pending" && extra) {
         sfx.mystery();
         if (extra.online) {
@@ -796,7 +779,7 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
           }
         }
       }
-      else if (["lucky", "swap", "shield", "shield_block", "double", "teleport", "reset"].includes(ev.type)) { sfx.mystery(); setMystery(ev); }
+      else if (["lucky", "swap", "shield", "shield_block", "double", "teleport", "reset"].includes(ev.type)) { sfx.mystery(); setMystery(ev); scrollToBoard(300); }
       else if (ev.type === "win") sfx.win();
       pushLog(ev.message);
       if ((ev.type === "snake" || ev.type === "ladder") && extra && ev.from === cursor) {
@@ -878,19 +861,7 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
   const doLocalRoll = async () => {
     if (rolling || winner) return;
     setRolling(true);
-    let roll = 1 + Math.floor(Math.random() * 6);
-    const roller = players[turn];
-    if (roller?.isBot && mode === "bots" && config.difficulty && config.difficulty !== "easy" && !roller.frozen) {
-      const { ladders } = themeRules(theme);
-      const chance = config.difficulty === "hard" ? 0.5 : 0.25;
-      if (Math.random() < chance) {
-        const hits = [1, 2, 3, 4, 5, 6].filter((r) => {
-          const land = roller.pos + r;
-          return land <= 100 && ladders[land];
-        });
-        if (hits.length) roll = hits[Math.floor(Math.random() * hits.length)];
-      }
-    }
+    const roll = 1 + Math.floor(Math.random() * 6);
     sfx.roll();
     setTumbling(true);
     const spins = [3, 1, 5, 2, 6, 4, roll];
@@ -929,22 +900,6 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
     if (mode === "online") return; // server records online wins
     if (mode === "bots" && w.isBot) return;
     winSent.current = true;
-    if (mode === "bots" && config.difficulty === "hard" && user) {
-      fetch(`${API}/rewards/robot-champion`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({ theme }),
-      })
-        .then((r) => (r.ok ? r.json() : null))
-        .then((d) => {
-          if (d?.awarded) {
-            sfx.win();
-            toast.success("🏆🤖 Robot Champion! You beat the Hard robots for the first time!", { duration: 6000 });
-          }
-        })
-        .catch(() => {});
-    }
     fetch(`${API}/leaderboard/win`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -958,7 +913,20 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
         mode,
         players: players.map((p) => ({ name: p.name, avatar: p.avatar, country: p.country, pos: p.pos, isBot: Boolean(p.isBot) })),
       }),
-    }).then(() => onWinRecorded()).catch(() => {});
+    }).then(() => {
+      onWinRecorded();
+      if (user) {
+        fetch(`${API}/gifts`, { credentials: "include" })
+          .then((gr) => (gr.ok ? gr.json() : null))
+          .then((gd) => {
+            const newest = gd?.gifts?.[0];
+            if (newest && newest.source === "win") {
+              toast.success(`🐍 You won a snake picture: ${newest.species}! It's on your home page wall.`, { duration: 6000 });
+            }
+          })
+          .catch(() => {});
+      }
+    }).catch(() => {});
   };
 
   const reportLocalResult = (result, winnerName = null) => {
@@ -1088,7 +1056,7 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
           <div className="text-3xl">🤖</div>
           <div>
             <div className="font-display font-extrabold text-lg on-bright">{config.mega ? `🎉 MEGA ROBOT RACE! You vs ${config.count - 1} computer robots!` : "You're playing against computer robots!"}</div>
-            <div className="text-sm font-semibold on-bright-soft">These are not real humans — just friendly robot players rolling the dice.{config.difficulty && config.difficulty !== "easy" ? ` Robot level: ${config.difficulty === "hard" ? "🦁 Hard" : "🦊 Medium"}.` : ""}</div>
+            <div className="text-sm font-semibold on-bright-soft">These are not real humans — just friendly robot players rolling the dice.</div>
           </div>
         </div>
       )}
@@ -1202,6 +1170,7 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
               onRelease={mode === "online" ? doOnlineRoll : doLocalRoll}
               externalFace={diceFace}
               tumbling={tumbling}
+              onAfterRoll={() => { scrollToBoard(0, "instant"); scrollToBoard(350, "instant"); scrollToBoard(1000, "instant"); }}
             />
             )}
             {lastRoll && (
@@ -1346,6 +1315,7 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
       <WinnerDialog
         winner={showWinDialog ? winner : null}
         players={players}
+        themeName={THEMES[theme]?.name || "Snakes & Ladders"}
         rematchLabel={mode === "online" ? (rematchState === "waiting" ? "Waiting for rival..." : "Rematch!") : mode === "spectate" ? "Back to Home" : "Play Again"}
         onPlayAgain={() => { if (mode === "online") { requestRematch(); } else if (mode === "spectate") { onExit(); } else { winSent.current = false; replayDone.current = false; winnerPosRef.current = null; setLocalRolls({}); setPlayers(buildPlayers(mode, config.count, user?.name)); setTurn(0); setWinner(null); setLastRoll(null); setDiceFace(1); setLog(["New game begins!"]); } }}
         onHome={onExit}
@@ -1642,9 +1612,9 @@ function Home() {
     document.getElementById("play")?.scrollIntoView({ behavior: "smooth" });
   };
 
-  const startLocal = (theme, mode, count, difficulty = "easy") => {
+  const startLocal = (theme, mode, count) => {
     sfx.go();
-    setGame({ theme, mode, count, difficulty });
+    setGame({ theme, mode, count });
     window.scrollTo({ top: 0, behavior: "instant" });
   };
 
@@ -1908,6 +1878,7 @@ function Home() {
               <DailyChest user={user} />
             </section>
           )}
+          <SnakeGiftGallery user={user} />
           <AnimatePresence>
             {stampCelebration && (
               <motion.div
@@ -1955,8 +1926,8 @@ function Home() {
                     <button data-testid="grownup-confirm-button" onClick={confirmGrownup} className="toy-btn rounded-xl bg-emerald-400 px-6 py-3 font-display font-bold hover:bg-slate-900 hover:text-white">
                       My grown-up says yes! ✅
                     </button>
-                    <button data-testid="grownup-not-yet-button" onClick={() => { sfx.click(); setGrownupGate(null); toast.info("No problem! You can keep playing as a guest."); }} className="toy-btn rounded-xl bg-white px-6 py-3 font-display font-bold hover:bg-slate-900 hover:text-white">
-                      Not yet — I'll play as a guest
+                    <button data-testid="grownup-not-yet-button" onClick={() => { sfx.click(); setGrownupGate(null); toast.info("No problem! Ask a grown-up when you're ready to sign in."); }} className="toy-btn rounded-xl bg-white px-6 py-3 font-display font-bold hover:bg-slate-900 hover:text-white">
+                      Not yet
                     </button>
                   </div>
                 </div>

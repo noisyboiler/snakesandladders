@@ -235,3 +235,36 @@ User chose: each snake species also comes with a short fun fact (e.g. "Anacondas
 - "Snake Fact Cards: Let kids tap a snake to open a bigger card with a picture and three facts"
 - "make players icon bigger than all the others"
 Context: Round 40 added real snake species with a hover/tap-hold tooltip (name + one fun fact). Round 29 made the token whose turn it is glow and grow; this new request is about the player's OWN token on the board always being bigger than everyone else's.
+
+## Round 43 (user request, verbatim)
+"Shareable Summary: Turn the end-of-game summary into a picture families can save and share"
+Context: the end-of-game 📋 Game Summary (Round 36) sits in the winner dialog and ranks players with medals, final square and number of rolls. Player names shown are the chosen player names (kids' site).
+- (Round 43 decision, user chose) The shareable summary picture shows the website address snakesandladders.world so people who see it can come and play.
+
+## Round 44 (user request, verbatim)
+"remove robot level"
+Context: the Easy / Medium / Hard "Robot level" picker in Step 3 (vs Robot Players) and the level shown in the in-game robots banner. The "How many robots?" picker stays. The Robot Champion badge (Round 29) is currently earned by beating Hard robots.
+- (Round 44 decision, user chose) Remove the Robot Champion badge too.
+- (Round 44, user verbatim) "remove "Guest Quick Play""
+Context: the "Guest Quick Play" option in Step 1 · Sign in. Signed-out visitors can still play using the hero's "Instant Game vs Robots" button. The Grown-Up Check's "Not yet" button currently sends kids to guest play.
+
+## Bug (user, verbatim)
+"only show robot count when select "vs Robot Players""
+Expected: in Step 3 · Game Mode, "How many robots?" appears only when vs Robot Players is selected — hidden for Pass & Play and World Match, and hidden before any mode is picked.
+- (Round 44, user verbatim) "make "start game" button full screen width"
+Context: the green "Start Game!" button at the bottom of Step 3 · Game Mode (the hero's button is now "Instant Game vs Robots").
+
+## Round 45 (user request, verbatim)
+"provide snake pictures as gifts that show on players home page"
+Context: there are 17 real snake species (Round 40) with a Snake Field Guide and Fact Cards (Round 42). "Players home page" = the home page as seen by a signed-in player.
+- (Round 45, user verbatim) "allow players to delete images on their home page"
+- Decision (user chose "Both"): players get snake picture gifts as rewards from the game (e.g. daily chest or after a win) AND friends can send snake pictures to each other.
+- (Round 45, user verbatim) "add educational context to each snake image"
+Context: applies to the snake picture gifts being built in Round 45 (shown on the player's home page). Species already have a name, a one-line fun fact (hover) and three facts (Fact Cards, Round 42).
+
+## Round 46 (user request, verbatim)
+"after roll, scroll back to board"
+Context: in a game, the dice panel sits beside the board on wide screens and below it on narrow screens, so after rolling the board can be out of view.
+- (Round 46, user verbatim) "when use spacebar, do not scroll down to dice"
+Context: rolling with the spacebar (Round 38) currently moves the page down to the dice; the board should stay in view.
+- (Round 45 safety decision, user chose) Snake picture gifts can only be sent to friends the player has added with a friend code or has played with before — not to any player by name.

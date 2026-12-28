@@ -380,6 +380,9 @@ async def record_win(rec: WinRecord, history: Optional[dict] = None):
             "players": history.get("players", []),
             "ts": now,
         })
+        # win reward: a random snake picture gift for the winner's home page
+        species = random.choice(list(SNAKE_SPECIES_GIFT_META.keys()))
+        await grant_snake_gift(history["user_id"], species, "win")
 
 
 class ClassCodeCreate(BaseModel):
@@ -509,6 +512,164 @@ async def post_history_result(body: GameResultIn, request: Request):
         "players": [str(p)[:40] for p in body.players[:12]], "ts": now,
     })
     return {"ok": True, "saved": True}
+
+
+SNAKE_SPECIES_GIFT_META = {
+    "Egyptian Cobra": {"world": "Egypt", "colors": ["#B45309", "#FDE68A"]},
+    "Horned Viper": {"world": "Egypt", "colors": ["#D97706", "#FEF3C7"]},
+    "Japanese Rat Snake": {"world": "Japan", "colors": ["#16A34A", "#D1FAE5"]},
+    "Tiger Keelback": {"world": "Japan", "colors": ["#EA580C", "#FFEDD5"]},
+    "Green Anaconda": {"world": "Brazil", "colors": ["#15803D", "#BBF7D0"]},
+    "Rainbow Boa": {"world": "Brazil", "colors": ["#A21CAF", "#F5D0FE"]},
+    "Common European Adder": {"world": "Arctic", "colors": ["#334155", "#CBD5E1"]},
+    "Grass Snake": {"world": "Arctic", "colors": ["#4D7C0F", "#ECFCCB"]},
+    "California Kingsnake": {"world": "Space", "colors": ["#1F2937", "#F9FAFB"]},
+    "Corn Snake": {"world": "Space", "colors": ["#EA580C", "#FED7AA"]},
+    "African Rock Python": {"world": "Safari", "colors": ["#713F12", "#FDE68A"]},
+    "Black Mamba": {"world": "Safari", "colors": ["#27272A", "#D4D4D8"]},
+    "Boomslang": {"world": "Safari", "colors": ["#16A34A", "#BBF7D0"]},
+    "Yellow-bellied Sea Snake": {"world": "Underwater", "colors": ["#EAB308", "#FEF9C3"]},
+    "Banded Sea Krait": {"world": "Underwater", "colors": ["#1E3A8A", "#DBEAFE"]},
+    "Common Garter Snake": {"world": "Classic", "colors": ["#16A34A", "#D1FAE5"]},
+    "Common European Viper": {"world": "Classic", "colors": ["#365314", "#ECFCCB"]},
+}
+
+
+GIFT_PHRASES = [
+    "Good luck! 🍀", "Great roll! 🎲", "Watch out for snakes! 🐍",
+    "Yay, a ladder! 🪜", "Good game! 🏆", "Let's play again! 🔁", "Hello! 👋",
+]
+
+
+class SnakeGiftIn(BaseModel):
+    species: str
+    note: str = ""
+    to: str = ""  # friend's name or email; empty = keep for yourself
+
+
+@api.post("/gifts/snake")
+async def send_snake_gift(body: SnakeGiftIn, request: Request):
+    """Send a snake picture gift to a friend (by name or email) — or keep it for yourself.
+    Notes are preset friendly phrases only (Safe Chat rule); parents can turn phrases off."""
+    user = await current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Sign in to send snake gifts")
+    meta = SNAKE_SPECIES_GIFT_META.get(body.species)
+    if not meta:
+        raise HTTPException(status_code=404, detail="Unknown snake species")
+    # parental phrases switch turns gift notes off completely
+    parental = await db.parental_settings.find_one({"user_id": user["user_id"]}, {"_id": 0})
+    phrases_on = parental.get("chat_enabled", True) if parental else True
+    note = body.note.strip()[:60]
+    if note and note not in GIFT_PHRASES:
+        note = ""  # never store free text
+    if not phrases_on:
+        note = ""
+    target = user
+    to_q = body.to.strip()
+    if to_q:
+        friend = await db.users.find_one({
+            "$or": [{"name": {"$regex": f"^{to_q}$", "$options": "i"}}, {"email": to_q.lower()}]
+        }, {"_id": 0})
+        if not friend:
+            raise HTTPException(status_code=404, detail="No player found with that name — check the spelling!")
+        if friend["user_id"] == user["user_id"]:
+            raise HTTPException(status_code=400, detail="That's you! Pick a friend to send it to.")
+        target = friend
+    # kids may only send to known friends: added via friend code or played with before
+    if to_q:
+        known = await is_known_friend(user["user_id"], target["user_id"])
+        if not known:
+            raise HTTPException(status_code=403, detail="You can only send pictures to friends you've added or played with before!")
+    now = datetime.now(timezone.utc)
+    doc = {
+        "user_id": target["user_id"],
+        "species": body.species,
+        "world": meta["world"],
+        "colors": meta["colors"],
+        "note": note,
+        "source": "friend" if to_q else "self",
+        "from_name": user.get("name", "Explorer"),
+        "ts": now,
+    }
+    await db.snake_gifts.insert_one(doc)
+    return {"ok": True, "to_name": target.get("name", "your friend")}
+
+
+async def is_known_friend(a_uid: str, b_uid: str) -> bool:
+    """Known friend = added via friend code, or played a match together before."""
+    doc = await db.known_friends.find_one({"a": a_uid, "b": b_uid}, {"_id": 1})
+    return bool(doc)
+
+
+async def add_known_friends(a_uid: str, b_uid: str) -> None:
+    if not a_uid or not b_uid or a_uid == b_uid:
+        return
+    now = datetime.now(timezone.utc)
+    for x, y in ((a_uid, b_uid), (b_uid, a_uid)):
+        await db.known_friends.update_one(
+            {"a": x, "b": y},
+            {"$setOnInsert": {"a": x, "b": y, "ts": now}},
+            upsert=True,
+        )
+
+
+async def grant_snake_gift(user_id: str, species: str, source: str):
+    meta = SNAKE_SPECIES_GIFT_META.get(species)
+    if not meta:
+        return
+    now = datetime.now(timezone.utc)
+    await db.snake_gifts.insert_one({
+        "user_id": user_id, "species": species, "world": meta["world"],
+        "colors": meta["colors"], "note": "", "source": source, "from_name": "The Game",
+        "ts": now,
+    })
+
+
+@api.get("/friends/known")
+async def known_friends(request: Request):
+    user = await current_user(request)
+    if not user:
+        return {"friends": []}
+    docs = await db.known_friends.find({"a": user["user_id"]}, {"_id": 0}).to_list(60)
+    uids = [d["b"] for d in docs]
+    users = await db.users.find({"user_id": {"$in": uids}}, {"_id": 0, "user_id": 1, "name": 1, "avatar": 1, "country": 1}).to_list(60)
+    return {"friends": [{"user_id": u["user_id"], "name": u.get("name", "Explorer"), "avatar": u.get("avatar", "🦊"), "country": u.get("country", "🌍")} for u in users]}
+
+
+@api.get("/gifts")
+async def my_gifts(request: Request):
+    user = await current_user(request)
+    if not user:
+        return {"gifts": []}
+    docs = await db.snake_gifts.find({"user_id": user["user_id"]}).sort("ts", -1).limit(60).to_list(60)
+    # never surface free-text notes saved before the preset-only rule
+    out = []
+    for d in docs:
+        note = d.get("note", "")
+        if note and note not in GIFT_PHRASES:
+            note = ""
+        out.append({
+            "id": str(d["_id"]),
+            "species": d["species"], "world": d.get("world", ""), "colors": d.get("colors", []),
+            "note": note, "source": d.get("source", "win"),
+            "from_name": d.get("from_name", ""), "ts": d["ts"].isoformat() if hasattr(d.get("ts"), "isoformat") else "",
+        })
+    return {"gifts": out}
+
+
+@api.delete("/gifts/{gift_id}")
+async def delete_gift(gift_id: str, request: Request):
+    user = await current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Sign in first")
+    from bson import ObjectId
+    try:
+        oid = ObjectId(gift_id)
+    except Exception:
+        raise HTTPException(status_code=404, detail="Gift not found")
+    await db.snake_gifts.delete_one({"_id": oid, "user_id": user["user_id"]})
+    return {"ok": True}
 
 
 @api.get("/history")
@@ -786,10 +947,15 @@ async def rewards_claim(request: Request):
         upsert=True,
     )
     deco_name = next((d["name"] for d in DAILY_DECORATIONS if d["key"] == reward_value), None) if reward_type == "decoration" else None
+    # snake picture gift ~40% of chests (only when no avatar/decoration won)
+    snake_gift = None
+    if reward_type == "stars" and random.random() < 0.4:
+        snake_gift = random.choice(list(SNAKE_SPECIES_GIFT_META.keys()))
+        await grant_snake_gift(user["user_id"], snake_gift, "chest")
     return {
         "stars": stars, "streak": streak, "total_stars": total, "bonus": bonus,
         "reward_type": reward_type, "reward_value": reward_value, "decoration_name": deco_name,
-        "unlocked_avatars": unlocked,
+        "unlocked_avatars": unlocked, "snake_gift": snake_gift,
     }
 
 
@@ -981,6 +1147,8 @@ async def add_passport_stamp(user_id: Optional[str], country: str, date: datetim
 
 async def stamp_pair(a: dict, b: dict) -> None:
     now = datetime.now(timezone.utc)
+    if a.get("user_id") and b.get("user_id"):
+        await add_known_friends(a["user_id"], b["user_id"])
     for player, other in ((a, b), (b, a)):
         if not player.get("user_id"):
             continue
@@ -1299,6 +1467,8 @@ async def game_ws(ws: WebSocket):
                             target = cand
                             break
                 if target and target["ws"] is not ws and not target.get("busy"):
+                    if me.get("user_id") and target.get("user_id"):
+                        await add_known_friends(me["user_id"], target["user_id"])
                     await ws.send_json({"type": "friend_found", "key": online_key(target), "name": target["name"], "avatar": target["avatar"], "country": target["country"]})
                 else:
                     await ws.send_json({"type": "friend_not_found"})
@@ -1351,6 +1521,9 @@ async def game_ws(ws: WebSocket):
                     room["winner"] = idx
                     w = room["players"][idx]
                     room_players = [{"name": p["name"], "avatar": p["avatar"], "country": p["country"], "pos": p["pos"]} for p in room["players"]]
+                    winner_uid = room.get("members", [{}])[idx].get("user_id") if idx < len(room.get("members", [])) else None
+                    if winner_uid:
+                        asyncio.create_task(grant_snake_gift(winner_uid, random.choice(list(SNAKE_SPECIES_GIFT_META.keys())), "win"))
                     for i, m in enumerate(room.get("members", [])):
                         if m.get("user_id"):
                             won = i == idx

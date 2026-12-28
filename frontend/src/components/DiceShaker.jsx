@@ -2,7 +2,7 @@ import { useRef, useState, useEffect } from "react";
 import { DiceFace } from "./DiceFace";
 import { sfx } from "../sounds";
 
-export function DiceShaker({ canRoll, label, onRelease, externalFace, tumbling }) {
+export function DiceShaker({ canRoll, label, onRelease, externalFace, tumbling, onAfterRoll }) {
   const [holding, setHolding] = useState(false);
   const [power, setPower] = useState(0);
   const [face, setFace] = useState(1);
@@ -34,6 +34,8 @@ export function DiceShaker({ canRoll, label, onRelease, externalFace, tumbling }
     clearInterval(tickRef.current);
     setPower(0);
     onRelease();
+    // rolling (esp. via spacebar) must never move the page — the game snaps back to the board
+    if (onAfterRoll) onAfterRoll();
   };
 
   useEffect(() => {
