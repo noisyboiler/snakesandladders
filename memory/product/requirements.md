@@ -556,3 +556,7 @@ On the game-ended note for watchers, the biggest, most prominent button should b
 ## Round 90 (user request, verbatim)
 underneath the play buttons add "start a game and then spacebar rolls the dice!"
 - The play buttons are the home page "Play the World & Friends" and "Instant Game vs Robots" buttons. Use the text exactly.
+
+## Round 91 (user request, verbatim)
+replace "start a game and then spacebar rolls the dice!" with "start a game. spacebar rolls the dice. good luck!"
+- Use the new text exactly, in the same spot under the home page play buttons.

@@ -322,7 +322,7 @@ function Hero({ onPlay, onQuickStart, onWorldStart }) {
             </button>
           </motion.div>
           <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.1 }} className="mt-3 text-sm font-bold text-slate-500 flex items-center gap-1.5" data-testid="spacebar-hint">
-            <Keyboard size={16} className="shrink-0" /> start a game and then spacebar rolls the dice!
+            <Keyboard size={16} className="shrink-0" /> start a game. spacebar rolls the dice. good luck!
           </motion.p>
         </div>
         <motion.div

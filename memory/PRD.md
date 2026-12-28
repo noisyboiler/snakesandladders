@@ -515,6 +515,10 @@
 - The shortcut is real: pressing Spacebar on your turn (when you're allowed to roll) rolls the dice in local robot games and online World Match games — not for bots' turns, not while spectating, not while typing in an input
 - Verified: hint shows on desktop + phone home page; in an Instant Game pressing Space rolled the dice (player advanced to cell 5, turn passed to the bot, no error)
 
+## Implemented (2026-12-28, Round 91 — friendlier spacebar hint wording)
+- The hint under the home play buttons now reads exactly "start a game. spacebar rolls the dice. good luck!" (replacing the Round 90 wording), same spot, same keyboard icon
+- Verified: exact text present on desktop (1366px) and phone (390px)
+
 ## Backlog (prioritized)
 - OAuth sign-ins: awaiting each provider's free developer-app secrets (Microsoft/Discord/GitHub/Twitch/X) — code is ready, buttons appear when keys are set
 - Passkeys: full create/get flow needs a real device authenticator to test end-to-end (not testable headless); begin/complete endpoints verified
