@@ -468,8 +468,15 @@
 - Correction: the "online users list" is the HOME PAGE right-side "Online now" panel. A clickable dice now sits directly under that panel in the same column (stacked neatly on phones). The in-game Race Positions/dice reorder from Round 78 is left in place (it doesn't hurt the game)
 - Round 79: clicking the home-page dice ("Roll for a quick game!") starts a random game against robots — exactly like "Instant Game vs Robots" (random world, robot count and board length). Verified: desktop dice under the Online now panel (same column) started a random robot game (Underwater Reef Kingdom); on a 390px phone it stacks under the panel and started a random game (Frozen Aurora Peaks)
 
+## Implemented (2026-12-28, Round 80 — dice "Tap to play!" label)
+- The home-page quick-game dice now leads with a friendly "Tap to play! 🎉" label so first-time visitors know they can click it
+
+## Implemented (2026-12-28, Round 81 — forgot password + Facebook sign-in scaffold)
+- Forgot Password: a "Forgot password?" link on the password card emails a reset link (using the same email sending as the magic link). The link opens /reset-password to choose a new password (works once, expires in 15 min). It never reveals whether an email has an account. Verified end-to-end: reset token → set new password → sign in with the new password works, old password rejected. Note: in this preview the reset email to a fake address was rejected by the email sandbox ("undeliverable recipient") — the mechanism works with a real email (same as magic link)
+- Facebook (Meta) sign-in: full OAuth flow built (start → Facebook → callback → session) alongside Google, with the same grown-up check and "13+" note. It only appears and activates when META_APP_ID and META_APP_SECRET are set; otherwise the button is hidden. Awaiting the owner's Meta app keys (secrets). The referral reward applies as for other sign-ins
+
 ## Backlog (prioritized)
-- Meta/Facebook sign-in: needs owner's Meta App ID + App Secret (13+ accounts only) — awaiting keys
+- Meta/Facebook sign-in: awaiting META_APP_ID + META_APP_SECRET secrets (13+ accounts only) — code is ready, activates when keys are set
 - P0: none blocking
 - P1: Player profile page (trophy history, avatar pick, country flag pick so leaderboard shows real flags)
 - P1: Online rematch button + in-game emotes for World Match

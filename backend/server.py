@@ -16,7 +16,8 @@ from storage import APP_NAME, get_object, put_object
 import httpx
 from dotenv import load_dotenv
 from fastapi import FastAPI, APIRouter, Request, Response, HTTPException, WebSocket, WebSocketDisconnect, Query, UploadFile, File
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, RedirectResponse
+import urllib.parse
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
@@ -520,6 +521,153 @@ async def password_signin(body: PasswordSignIn, response: Response):
     if not _hmac.compare_digest(_hash_password(password, user.get("password_salt", "")), user["password_hash"]):
         raise HTTPException(status_code=401, detail="That password doesn't match — try again!")
     return await _issue_session(response, user["user_id"])
+
+
+# ---------------- Forgot password (Round 81) ----------------
+class ForgotRequest(BaseModel):
+    email: str
+
+
+class ResetPassword(BaseModel):
+    token: str
+    password: str
+
+
+@api.post("/auth/password/forgot")
+async def password_forgot(body: ForgotRequest):
+    email = (body.email or "").strip().lower()
+    if "@" not in email:
+        raise HTTPException(status_code=422, detail="Please enter a valid email address")
+    # Always answer ok (don't reveal whether the email has an account), but only send if it does.
+    user = await db.users.find_one({"email": email}, {"_id": 0})
+    if user and user.get("password_hash"):
+        since = datetime.now(timezone.utc) - timedelta(minutes=1)
+        recent = await db.password_resets.count_documents({"email": email, "created_at": {"$gte": since}})
+        if recent < 1:
+            token = uuid.uuid4().hex + uuid.uuid4().hex
+            await db.password_resets.insert_one({
+                "token": token, "email": email,
+                "expires_at": datetime.now(timezone.utc) + timedelta(minutes=15),
+                "created_at": datetime.now(timezone.utc),
+            })
+            link = f"{app_base_url()}/reset-password?token={token}"
+            html = (
+                f'<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0"><tr><td style="padding:24px;font-family:Arial,sans-serif">'
+                f'<h2 style="margin:0 0 12px">Reset your password</h2>'
+                f'<p>Hello explorer! Tap the button below to choose a new password for {escape(EMAIL_FROM_NAME)}. '
+                f'This link works once and expires in 15 minutes.</p>'
+                f'<p style="margin:24px 0"><a href="{escape(link)}" style="background:#0F172A;color:#FBBF24;'
+                f'padding:14px 28px;border-radius:12px;text-decoration:none;font-weight:bold">Choose a New Password</a></p>'
+                f'<p style="font-size:12px;color:#888">If you did not ask to reset your password, you can ignore this email. '
+                f'Sent by {escape(EMAIL_FROM_NAME)}.</p></td></tr></table>'
+            )
+            await send_email(to=[email], subject=f"Reset your {EMAIL_FROM_NAME} password", html=html, idempotency_key=f"pwreset-{token[:16]}")
+    return {"status": "ok"}
+
+
+@api.post("/auth/password/reset")
+async def password_reset(body: ResetPassword):
+    if len(body.password or "") < 6:
+        raise HTTPException(status_code=422, detail="Password needs at least 6 characters")
+    doc = await db.password_resets.find_one({"token": body.token}, {"_id": 0})
+    if not doc:
+        raise HTTPException(status_code=401, detail="Invalid or expired reset link")
+    expires_at = doc["expires_at"]
+    if isinstance(expires_at, str):
+        expires_at = datetime.fromisoformat(expires_at)
+    if expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=timezone.utc)
+    if expires_at < datetime.now(timezone.utc):
+        raise HTTPException(status_code=401, detail="That reset link has expired — request a new one")
+    salt = uuid.uuid4().hex
+    await db.users.update_one({"email": doc["email"]}, {"$set": {"password_hash": _hash_password(body.password, salt), "password_salt": salt}})
+    await db.password_resets.delete_many({"email": doc["email"]})
+    return {"status": "ok"}
+
+
+# ---------------- Facebook (Meta) sign-in (Round 81) ----------------
+# Only active when the owner's Meta app keys are set (13+ accounts). Built from the same
+# user-data / session flow as Google sign-in.
+META_APP_ID = os.environ.get("META_APP_ID", "")
+META_APP_SECRET = os.environ.get("META_APP_SECRET", "")
+
+
+@api.get("/auth/facebook/status")
+async def facebook_status():
+    return {"enabled": bool(META_APP_ID and META_APP_SECRET)}
+
+
+class FacebookStart(BaseModel):
+    redirect_uri: str
+
+
+@api.post("/auth/facebook/start")
+async def facebook_start(body: FacebookStart):
+    if not (META_APP_ID and META_APP_SECRET):
+        raise HTTPException(status_code=400, detail="Facebook sign-in is not set up yet")
+    state = uuid.uuid4().hex
+    await db.oauth_states.insert_one({"state": state, "redirect_uri": body.redirect_uri, "expires_at": datetime.now(timezone.utc) + timedelta(minutes=10)})
+    url = (
+        "https://www.facebook.com/v19.0/dialog/oauth?"
+        f"client_id={META_APP_ID}&redirect_uri={urllib.parse.quote(body.redirect_uri, safe='')}"
+        f"&state={state}&scope=email,public_profile"
+    )
+    return {"url": url}
+
+
+@api.get("/auth/facebook/callback")
+async def facebook_callback(code: str = "", state: str = ""):
+    if not (META_APP_ID and META_APP_SECRET):
+        raise HTTPException(status_code=400, detail="Facebook sign-in is not set up yet")
+    st = await db.oauth_states.find_one({"state": state}, {"_id": 0})
+    if not st:
+        raise HTTPException(status_code=401, detail="Invalid sign-in state — try again")
+    await db.oauth_states.delete_many({"state": state})
+    redirect_uri = st["redirect_uri"]
+    # exchange code for an access token
+    import urllib.request as _ur, json as _json
+    tok_url = (
+        "https://graph.facebook.com/v19.0/oauth/access_token?"
+        f"client_id={META_APP_ID}&client_secret={META_APP_SECRET}"
+        f"&redirect_uri={urllib.parse.quote(redirect_uri, safe='')}&code={urllib.parse.quote(code, safe='')}"
+    )
+    try:
+        with _ur.urlopen(tok_url, timeout=15) as r:
+            tok = _json.loads(r.read().decode())
+    except Exception:
+        raise HTTPException(status_code=401, detail="Could not verify with Facebook — try again")
+    access = tok.get("access_token")
+    if not access:
+        raise HTTPException(status_code=401, detail="Could not verify with Facebook — try again")
+    try:
+        with _ur.urlopen(f"https://graph.facebook.com/me?fields=id,name,email,picture&access_token={urllib.parse.quote(access, safe='')}", timeout=15) as r:
+            fb = _json.loads(r.read().decode())
+    except Exception:
+        raise HTTPException(status_code=401, detail="Could not read your Facebook profile — try again")
+    fb_id = fb.get("id")
+    email = (fb.get("email") or "").strip().lower()
+    name = (fb.get("name") or "Explorer").strip()[:30]
+    picture = (fb.get("picture", {}).get("data", {}) or {}).get("url", "")
+    if not fb_id:
+        raise HTTPException(status_code=401, detail="Could not read your Facebook profile — try again")
+    # link by facebook id, else by email, else create
+    user = await db.users.find_one({"facebook_id": fb_id}, {"_id": 0})
+    if not user and email:
+        user = await db.users.find_one({"email": email}, {"_id": 0})
+    if user:
+        user_id = user["user_id"]
+        await db.users.update_one({"user_id": user_id}, {"$set": {"facebook_id": fb_id, **({"picture": picture} if picture else {})}})
+    else:
+        user_id = f"user_{uuid.uuid4().hex[:12]}"
+        await db.users.insert_one({"user_id": user_id, "facebook_id": fb_id, "email": email, "name": name, "picture": picture, "name_chosen": False})
+    session_token = uuid.uuid4().hex + uuid.uuid4().hex
+    await db.user_sessions.insert_one({
+        "session_token": session_token, "user_id": user_id,
+        "expires_at": datetime.now(timezone.utc) + timedelta(days=7),
+        "created_at": datetime.now(timezone.utc),
+    })
+    # bounce back to the app with the session in a fragment the frontend reads
+    return RedirectResponse(url=f"{app_base_url()}/auth/facebook/done#st={session_token}")
 
 
 # ---------------- History of Snakes & Ladders (AI Q&A, child friendly) ----------------

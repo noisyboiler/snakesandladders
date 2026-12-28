@@ -357,7 +357,7 @@ function Hero({ onPlay, onQuickStart, onWorldStart }) {
 }
 
 // ---------------- Setup ----------------
-function Setup({ user, onGoogle, onStart, onOnline, onlineState, onCancelSearch, onMagicRequest, onlineUsers = [], onChallengePlayers, onPasswordAuth }) {
+function Setup({ user, onGoogle, onStart, onOnline, onlineState, onCancelSearch, onMagicRequest, onlineUsers = [], onChallengePlayers, onPasswordAuth, onFacebook }) {
   const [theme, setTheme] = useState("egypt");
   const [mode, setMode] = useState(null); // null until picked | bots | pass | online
   const [count, setCount] = useState(2);
@@ -368,6 +368,27 @@ function Setup({ user, onGoogle, onStart, onOnline, onlineState, onCancelSearch,
   const [pwEmail, setPwEmail] = useState("");
   const [pwPassword, setPwPassword] = useState("");
   const [pwBusy, setPwBusy] = useState(false);
+  const [fbEnabled, setFbEnabled] = useState(false);
+  const [forgotSent, setForgotSent] = useState(false);
+  useEffect(() => {
+    // Round 81: only show Facebook sign-in when the owner's Meta app keys are set (13+).
+    fetch(`${API}/auth/facebook/status`).then((r) => (r.ok ? r.json() : null)).then((d) => d && setFbEnabled(!!d.enabled)).catch(() => {});
+  }, []);
+
+  const onForgot = async () => {
+    if (!pwEmail.includes("@")) { toast.error("Enter your email above first, then tap Forgot password"); return; }
+    sfx.click();
+    const res = await fetch(`${API}/auth/password/forgot`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: pwEmail }),
+    }).catch(() => null);
+    if (res && res.ok) {
+      setForgotSent(true);
+      toast.success("If that email has a password account, a reset link is on its way! 📧");
+    } else {
+      toast.error("Couldn't send the reset link — try again!");
+    }
+  };
   const [picked, setPicked] = useState([]); // Round 72: online players chosen for World Match
   const togglePick = (key) => setPicked((p) => (p.includes(key) ? p.filter((k) => k !== key) : [...p, key]));
   const freePlayers = onlineUsers.filter((u) => u.key !== user?.user_id && !u.busy);
@@ -401,6 +422,15 @@ function Setup({ user, onGoogle, onStart, onOnline, onlineState, onCancelSearch,
         {!user && <h2 className="font-display font-extrabold text-2xl sm:text-3xl lg:text-4xl tracking-tight mb-6">Join the World Expedition</h2>}
         {!user && (
         <div className="grid sm:grid-cols-2 gap-4 mb-12">
+          {fbEnabled && (
+            <button data-testid="facebook-signin-button" onClick={onFacebook} className="toy-card rounded-2xl bg-white p-6 text-left flex items-center gap-4 sm:col-span-2">
+              <div className="w-12 h-12 rounded-xl border-[3px] border-slate-900 bg-[#1877F2] flex items-center justify-center text-white font-extrabold text-2xl shrink-0">f</div>
+              <div>
+                <div className="font-display font-bold text-lg">Continue with Facebook</div>
+                <div className="text-sm text-slate-600 font-medium">For grown-ups and older players (13+)</div>
+              </div>
+            </button>
+          )}
           <button data-testid="google-signin-button" onClick={onGoogle} className="toy-card rounded-2xl bg-white p-6 text-left flex items-center gap-4">
             <div className="w-12 h-12 rounded-xl border-[3px] border-slate-900 bg-white flex items-center justify-center shrink-0">
               <svg width="24" height="24" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.1c-.22-.66-.35-1.36-.35-2.1s.13-1.44.35-2.1V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l3.66-2.84z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
@@ -488,6 +518,15 @@ function Setup({ user, onGoogle, onStart, onOnline, onlineState, onCancelSearch,
               >
                 {pwBusy ? "..." : pwMode === "signin" ? "Sign In" : "Sign Up"}
               </button>
+              {pwMode === "signin" && (
+                <button
+                  data-testid="forgot-password-button"
+                  onClick={onForgot}
+                  className="w-full text-xs font-bold text-slate-500 underline hover:text-slate-900"
+                >
+                  {forgotSent ? "📧 Reset link sent — check your inbox!" : "Forgot password?"}
+                </button>
+              )}
               <button
                 data-testid="pw-toggle-button"
                 onClick={() => setPwMode(pwMode === "signin" ? "signup" : "signin")}
@@ -2247,6 +2286,31 @@ function Home() {
     proceedGoogle();
   };
 
+  // Round 81: Facebook (Meta) sign-in, with the same grown-up check (13+ accounts).
+  const onFacebook = async () => {
+    if (!readGrownupOk()) {
+      setGrownupGate("facebook");
+      return;
+    }
+    proceedFacebook();
+  };
+
+  const proceedFacebook = async () => {
+    sfx.click();
+    const redirectUri = `${window.location.origin}/auth/facebook/callback`;
+    const res = await fetch(`${API}/auth/facebook/start`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ redirect_uri: redirectUri }),
+    }).catch(() => null);
+    if (res && res.ok) {
+      const d = await res.json();
+      window.location.href = d.url;
+    } else {
+      toast.error("Facebook sign-in isn't available right now — try another way!");
+    }
+  };
+
   const proceedGoogle = () => {
     // REMINDER: DO NOT HARDCODE THE URL, OR ADD ANY FALLBACKS OR REDIRECT URLS, THIS BREAKS THE AUTH
     const redirectUrl = window.location.origin + "/";
@@ -2459,13 +2523,13 @@ function Home() {
               >
                 <span className="text-4xl transition-transform duration-300 group-hover:rotate-12 group-hover:scale-110">🎲</span>
                 <span className="text-left">
-                  <span className="block font-display font-extrabold text-sm text-slate-900 group-hover:text-white">Roll for a quick game!</span>
-                  <span className="block text-xs font-semibold text-slate-700 group-hover:text-slate-300">Random world, robots &amp; board</span>
+                  <span className="block font-display font-extrabold text-sm text-slate-900 group-hover:text-white">Tap to play! 🎉</span>
+                  <span className="block text-xs font-semibold text-slate-700 group-hover:text-slate-300">Roll for a quick game — random world, robots &amp; board</span>
                 </span>
               </button>
             </div>
           </div>
-          <Setup user={user} onGoogle={onGoogle} onStart={startLocal} onOnline={startOnline} onlineState={onlineState} onCancelSearch={cleanupWs} onMagicRequest={requestMagicLink} onlineUsers={onlineUsers} onChallengePlayers={challengeOnlinePlayers} onPasswordAuth={passwordAuth} />
+          <Setup user={user} onGoogle={onGoogle} onStart={startLocal} onOnline={startOnline} onlineState={onlineState} onCancelSearch={cleanupWs} onMagicRequest={requestMagicLink} onlineUsers={onlineUsers} onChallengePlayers={challengeOnlinePlayers} onPasswordAuth={passwordAuth} onFacebook={onFacebook} />
           {user && liveGames.length > 0 && (
             <section className="max-w-5xl mx-auto px-4 sm:px-6 pb-14" data-testid="live-games-section">
               <div className="border-[3px] border-slate-900 rounded-3xl bg-white p-6 shadow-[0_8px_0_0_rgba(15,23,42,0.9)]">
@@ -2695,6 +2759,84 @@ function MagicVerify() {
   );
 }
 
+function FacebookDone() {
+  const navigate = useNavigate();
+  const hasProcessed = useRef(false);
+  useEffect(() => {
+    if (hasProcessed.current) return;
+    hasProcessed.current = true;
+    const st = new URLSearchParams(window.location.hash.replace(/^#/, "")).get("st");
+    if (st) {
+      // the session cookie was already set by the backend redirect; just reload home
+      toast.success("Welcome! Signed in with Facebook 🎉");
+    }
+    navigate("/", { replace: true });
+    window.location.reload();
+  }, [navigate]);
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-[#FFFDF7]">
+      <div className="flex flex-col items-center gap-4">
+        <div className="spin-slow"><LogoMark size={64} /></div>
+        <p className="font-display font-bold text-lg">Signing you in with Facebook...</p>
+      </div>
+    </div>
+  );
+}
+
+function ResetPassword() {
+  const navigate = useNavigate();
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(false);
+  const token = new URLSearchParams(window.location.search).get("token");
+  const submit = async () => {
+    if (password.length < 6) { toast.error("Password needs at least 6 characters"); return; }
+    setBusy(true);
+    const res = await fetch(`${API}/auth/password/reset`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token, password }),
+    }).catch(() => null);
+    setBusy(false);
+    if (res && res.ok) {
+      setDone(true);
+      toast.success("Password changed! You can sign in now 🎉");
+    } else {
+      const err = res ? await res.json().catch(() => ({})) : {};
+      toast.error(err.detail || "That reset link didn't work — request a new one!");
+    }
+  };
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-[#FFFDF7] p-4">
+      <div className="w-full max-w-md border-[3px] border-slate-900 rounded-3xl bg-white p-8 shadow-[0_8px_0_0_rgba(15,23,42,0.9)]" data-testid="reset-password-card">
+        {done ? (
+          <div className="text-center">
+            <div className="text-5xl mb-4">🎉</div>
+            <h2 className="font-display font-extrabold text-2xl mb-2">Password changed!</h2>
+            <p className="font-semibold text-slate-600 mb-6">You can sign in with your new password now.</p>
+            <button data-testid="reset-home-button" onClick={() => navigate("/")} className="toy-btn rounded-xl bg-amber-400 px-6 py-3 font-display font-bold hover:bg-slate-900 hover:text-white">Back home</button>
+          </div>
+        ) : (
+          <>
+            <h2 className="font-display font-extrabold text-2xl mb-2">Choose a new password</h2>
+            <p className="font-semibold text-slate-600 mb-4 text-sm">Pick a fresh password for your account.</p>
+            <input
+              data-testid="reset-password-input"
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="New password (6+ characters)"
+              className="w-full border-[3px] border-slate-900 rounded-xl px-4 py-3 font-semibold text-sm bg-white text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-4 focus:ring-emerald-300 mb-3"
+            />
+            <button data-testid="reset-submit-button" onClick={submit} disabled={busy} className="toy-btn w-full rounded-xl bg-emerald-400 px-4 py-3 font-display font-bold hover:bg-slate-900 hover:text-white">
+              {busy ? "..." : "Set New Password"}
+            </button>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function AppRouter() {
   const location = useLocation();
   if (location.hash?.includes("session_id=")) return <AuthCallback />;
@@ -2712,6 +2854,8 @@ function AppRouter() {
       <Route path="/contact" element={<ContactPage />} />
       <Route path="/fair-play" element={<FairPlayPage />} />
       <Route path="/auth/magic" element={<MagicVerify />} />
+      <Route path="/auth/facebook/done" element={<FacebookDone />} />
+      <Route path="/reset-password" element={<ResetPassword />} />
       <Route path="/admin" element={<AdminPage />} />
     </Routes>
   );

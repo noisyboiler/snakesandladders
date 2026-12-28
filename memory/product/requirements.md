@@ -507,3 +507,9 @@ Context: Facebook/Meta login needs the owner's own Meta developer app (App ID + 
 
 ## Round 80 (agreed with user)
 Home-page dice is mainly for new visitors as a quick "just play" button. Add a small friendly label such as "Tap to play!" so first-time visitors know they can click it.
+
+## Round 81 (user request, verbatim)
+"Meta Sign-in: Add Facebook sign-in for grown-ups and older players once my Meta app is ready"
+"Forgot Password: Let password players reset their password with a quick email link"
+- Forgot Password: build now, using the existing email sending used by the magic link.
+- Meta/Facebook sign-in: the user is creating their own Meta developer app. Keys will be provided as secrets META_APP_ID and META_APP_SECRET. Build the Facebook sign-in option alongside the others (with the same grown-up check); it should only appear/activate when those keys are set. Note Facebook accounts are 13+.
