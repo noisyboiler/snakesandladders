@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { SNAKE_SPECIES, readMetSnakes, ALL_SPECIES_COUNT } from "../gameLogic";
 import { Header } from "./Chrome";
-import { SnakeIllustration } from "./SnakeFactCard";
+import { SnakePhoto } from "./SnakeFactCard";
 import { BookOpen } from "lucide-react";
 
 export default function SnakeGuide() {
@@ -36,7 +36,7 @@ export default function SnakeGuide() {
                     className={`border-[3px] border-slate-900 rounded-2xl p-4 text-center transition-all ${has ? "bg-white shadow-[0_4px_0_0_rgba(15,23,42,0.9)]" : "bg-slate-100 opacity-60"}`}
                   >
                     <div className={`flex justify-center ${has ? "" : "grayscale blur-[1.5px]"}`}>
-                      <SnakeIllustration species={sp} size={70} />
+                      <SnakePhoto species={sp} size={70} className="w-full h-28 object-cover rounded-xl border-[3px] border-slate-900" />
                     </div>
                     <div className="font-display font-bold text-sm mt-1">{has ? sp.name : "???"}</div>
                     <div className="text-[11px] font-semibold text-slate-500 mt-1 min-h-[2rem]">{has ? sp.fact : "Meet this snake in a game to learn its name!"}</div>

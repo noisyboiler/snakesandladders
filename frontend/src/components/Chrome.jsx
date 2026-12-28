@@ -80,7 +80,7 @@ export function Header({ user, muted, onToggleMute, onLogout, onProfile, dark, o
 }
 
 export function Marquee({ items }) {
-  // items can be strings (plain text) or { label, href } (clickable links)
+  // items can be strings (plain text), { label, href } (links) or { label, onClick } (buttons that start a game)
   const row = items.concat(items);
   return (
     <div className="overflow-hidden border-y-[3px] border-slate-900 bg-amber-100 py-2.5" data-testid="editorial-marquee">
@@ -90,7 +90,11 @@ export function Marquee({ items }) {
           return (
             <span key={i} className="font-display font-semibold text-slate-800 text-sm sm:text-base flex items-center gap-2">
               <span className="text-amber-500">✦</span>
-              {item.href ? (
+              {item.onClick ? (
+                <button data-testid={`marquee-link-${i}`} onClick={(e) => { e.stopPropagation(); item.onClick(); }} className="underline decoration-amber-500 decoration-2 underline-offset-4 hover:text-amber-600 transition-colors cursor-pointer font-display font-semibold">
+                  {item.label}
+                </button>
+              ) : item.href ? (
                 <a href={item.href} data-testid={`marquee-link-${i}`} className="underline decoration-amber-500 decoration-2 underline-offset-4 hover:text-amber-600 transition-colors">
                   {item.label}
                 </a>

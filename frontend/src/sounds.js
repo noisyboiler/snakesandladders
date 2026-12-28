@@ -59,16 +59,57 @@ function noise(dur, vol = 0.12, when = 0) {
   src.start(t);
 }
 
+const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+
+// randomized variations for surprise (Round 51)
+const SAD_SOUNDS = [
+  () => tone(700, 0.7, "sawtooth", 0.12, 0, 160), // classic slide-down
+  () => { tone(520, 0.3, "sawtooth", 0.11, 0, 320); tone(320, 0.45, "sawtooth", 0.11, 0.28, 150); }, // wah-wah
+  () => { [392, 370, 349, 311].forEach((f, i) => tone(f, 0.22, "triangle", 0.13, i * 0.16)); }, // sad descending steps
+  () => { tone(440, 0.5, "square", 0.07, 0, 220); noise(0.3, 0.08, 0.1); }, // deflated slide + tumble
+  () => { tone(196, 0.55, "triangle", 0.14, 0, 98); tone(147, 0.5, "triangle", 0.1, 0.3, 110); }, // low trombone
+];
+const HAPPY_SOUNDS = [
+  () => [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.18, "triangle", 0.14, i * 0.09)), // classic climb
+  () => [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0.14, "sine", 0.13, i * 0.07)), // sparkly arpeggio
+  () => { tone(784, 0.1, "square", 0.1); tone(988, 0.1, "square", 0.1, 0.09); tone(1175, 0.2, "square", 0.11, 0.18); }, // chirpy beeps
+  () => [659, 784, 988, 1319].forEach((f, i) => tone(f, 0.13, "triangle", 0.12, i * 0.06)), // quick flourish
+  () => { [1047, 1319, 1568].forEach((f, i) => tone(f, 0.12, "sine", 0.12, i * 0.08)); noise(0.15, 0.05, 0.24); }, // ding-ding-sparkle
+];
+const ROLL_SOUNDS = [
+  () => { noise(0.3, 0.15); tone(220, 0.25, "sawtooth", 0.08, 0, 440); },
+  () => { [0, 0.06, 0.12, 0.18, 0.24].forEach((t) => noise(0.05, 0.12, t)); tone(330, 0.2, "square", 0.06, 0.2); }, // rattling dice cup
+  () => { noise(0.2, 0.14); noise(0.15, 0.1, 0.18); tone(262, 0.18, "triangle", 0.09, 0.15, 392); },
+];
+const MYSTERY_SOUNDS = [
+  () => [880, 1109, 1319, 1760].forEach((f, i) => tone(f, 0.15, "sine", 0.14, i * 0.08)),
+  () => [1319, 1047, 1319, 1568].forEach((f, i) => tone(f, 0.13, "triangle", 0.12, i * 0.09)), // playful bounce
+  () => { tone(660, 0.1, "square", 0.09); tone(880, 0.1, "square", 0.09, 0.08); tone(1109, 0.16, "square", 0.09, 0.16); }, // arcade blips
+  () => [1568, 1319, 1760, 2093].forEach((f, i) => tone(f, 0.11, "sine", 0.11, i * 0.07)), // twinkle run
+];
+const WIN_SOUNDS = [
+  () => [523, 659, 784, 1047, 1319, 1568].forEach((f, i) => tone(f, 0.25, "triangle", 0.16, i * 0.11)),
+  () => { [523, 659, 784].forEach((f, i) => tone(f, 0.3, "triangle", 0.14, i * 0.05)); [1047, 1319, 1568, 2093].forEach((f, i) => tone(f, 0.2, "sine", 0.13, 0.25 + i * 0.1)); }, // fanfare chords
+  () => { [392, 523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0.18, "square", 0.08, i * 0.09)); noise(0.4, 0.06, 0.55); }, // arcade victory
+];
+
 export const sfx = {
   click() { tone(660, 0.08, "triangle", 0.12); },
   shakeTick() { noise(0.05, 0.1); tone(300 + Math.random() * 300, 0.05, "square", 0.05); },
-  roll() { noise(0.3, 0.15); tone(220, 0.25, "sawtooth", 0.08, 0, 440); },
+  roll() { pick(ROLL_SOUNDS)(); },
   step() { tone(520 + Math.random() * 80, 0.09, "triangle", 0.12); },
-  ladder() { [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.18, "triangle", 0.14, i * 0.09)); },
-  snake() { tone(700, 0.7, "sawtooth", 0.12, 0, 160); },
-  mystery() { [880, 1109, 1319, 1760].forEach((f, i) => tone(f, 0.15, "sine", 0.14, i * 0.08)); },
+  ladder() { pick(HAPPY_SOUNDS)(); },
+  snake() { pick(SAD_SOUNDS)(); },
+  mystery() { pick(MYSTERY_SOUNDS)(); },
   freeze() { tone(1200, 0.4, "sine", 0.12, 0, 500); },
-  win() { [523, 659, 784, 1047, 1319, 1568].forEach((f, i) => tone(f, 0.25, "triangle", 0.16, i * 0.11)); },
+  win() { pick(WIN_SOUNDS)(); },
+  disco() {
+    // funky disco riff: four-on-the-floor kick + offbeat hats + rising groove
+    [0, 0.25, 0.5, 0.75].forEach((t) => tone(150, 0.14, "sine", 0.3, t, 55));
+    [0.125, 0.375, 0.625, 0.875].forEach((t) => noise(0.05, 0.08, t));
+    [392, 494, 587, 784, 988].forEach((f, i) => tone(f, 0.16, "sawtooth", 0.07, 0.1 + i * 0.12));
+    [1568, 1976].forEach((f, i) => tone(f, 0.12, "triangle", 0.1, 0.7 + i * 0.1));
+  },
   go() { tone(440, 0.1, "square", 0.1); tone(660, 0.14, "square", 0.12, 0.12); },
   turnChime() { tone(784, 0.16, "triangle", 0.16); tone(988, 0.22, "triangle", 0.16, 0.12); },
 };

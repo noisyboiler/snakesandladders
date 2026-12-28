@@ -1,6 +1,22 @@
+import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { SNAKE_FACTS_EXTRA, readMetSnakes } from "../gameLogic";
 import { X, BookOpen } from "lucide-react";
+
+const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
+
+function photoUrl(species) {
+  const slug = String(species.name || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  return `${API}/snake-photos/${slug}`;
+}
+
+// realistic AI photo of a species with the drawn illustration as fallback
+export function SnakePhoto({ species, className = "w-full max-h-52 object-cover rounded-2xl border-[3px] border-slate-900", size = 90 }) {
+  const [ok, setOk] = useState(true);
+  useEffect(() => { setOk(true); }, [species?.name]);
+  if (!ok) return <SnakeIllustration species={species} size={size} />;
+  return <img src={photoUrl(species)} alt={`A real ${species.name}`} data-testid="snake-card-photo" onError={() => setOk(false)} className={className} loading="lazy" />;
+}
 
 function SnakeIllustration({ species, size = 90 }) {
   const body = species.body || "#16A34A";
@@ -45,7 +61,9 @@ export function SnakeFactCard({ species, onClose }) {
         <button data-testid="snake-card-close-x" onClick={onClose} aria-label="Close snake info" className="toy-btn absolute -top-3 -right-3 w-9 h-9 rounded-full bg-rose-400 border-[3px] border-slate-900 flex items-center justify-center hover:bg-slate-900 hover:text-white">
           <X size={16} />
         </button>
-        <div className="flex justify-center mb-2"><SnakeIllustration species={species} /></div>
+        <div className="flex justify-center mb-3" data-testid="snake-card-photo-wrap">
+          <SnakePhoto species={species} />
+        </div>
         <div className="font-display font-extrabold text-2xl mb-1" data-testid="snake-card-name">{species.name}</div>
         {met && <div className="inline-block bg-emerald-100 border-2 border-emerald-600 text-emerald-700 text-[11px] font-bold uppercase tracking-widest rounded-lg px-2.5 py-1 mb-3">In your Field Guide</div>}
         <ul className="text-left space-y-2.5 my-4" data-testid="snake-card-facts">

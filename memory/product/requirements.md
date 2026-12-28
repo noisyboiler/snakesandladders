@@ -301,3 +301,40 @@ Expected: in full-screen board mode, hovering/tapping a snake shows its info (sp
 ## Round 49 (user request, verbatim)
 "allow player to adjust board size even when in full screen mode"
 Context: the − / % / + board size controls (Round 34) are currently hidden in full-screen mode.
+
+## Round 50 (user request, verbatim)
+- "the scroller links to the country board does not load a play board. load it with random robots and random length"
+- "Disco Sounds: Play a fun disco sound when kids climb a glow ladder on Party Lights"
+- "Coin Celebrations: Celebrate with confetti when a player reaches 50, 100 and 200 coins"
+Context: the world names on the scrolling strip (Round 48) currently open each world's info page. The user wants a tap to start a game on that world straight away, against a random number of robots on a random board length (like Instant Game vs Robots, but on the chosen world).
+
+## Round 51 (user request, verbatim)
+"remove them"
+Context: the user means the three number stat cards on each world page (e.g. Party Lights shows "7 Magic Ladders · 6 Disco Slides · 7 Mystery Squares", which reads like "767"). Remove these cards from all world pages.
+
+## Bug (user, verbatim)
+"exit full screen when a player wins"
+Expected: when any player wins while the board is in full screen, full screen closes automatically so the Winning Replay, winner dialog, game summary, coins and Share/Download Picture are all visible.
+- (Round 51, user verbatim) "signed in players collect the snakes that they click on during games"
+Context: tapping a snake in a game opens its Snake Fact Card (Round 42). Today a species joins the Snake Field Guide only when the player slides down it; signed-in players also have a Snake Picture Wall (Round 45).
+- (Round 51, user verbatim) "players can store special chest moves that they win to use in future games"
+Context: the daily treasure chest (Round 7/8) gives stars, coins, avatars and decorations; special moves in games today come from mystery squares (e.g. Double Roll, Star Portal, Time Twister, shield).
+- (Round 51 decision, user chose) Saved special moves can be used in robot games and Pass & Play only — not in online matches, so online games stay fair.
+- (Round 51, user verbatim) "add random sad sounds when land on snake and random happy sounds when land on ladder"
+Context: Round 50 adds a disco sound for glow ladders on Party Lights; the header mute button already silences game sounds.
+- (Round 51, user verbatim) "randomise general sound effects for surprise"
+Context: applies to the game's other sound effects too (e.g. dice roll, mystery squares, wins), so they vary from time to time rather than always playing the same sound.
+- (Round 51, user verbatim) "for each game, show positions of players above the adventure log"
+Context: during a game, the Adventure Log sits beside/below the dice panel; player chips under the board already show each player's current cell.
+
+## Round 52 (user request, verbatim)
+"show pictures of snake when click for info"
+Context: tapping a snake opens its Snake Fact Card (Round 42), which today shows a simple drawing in the species' colours. There are ~19 species across 9 boards. Picture style pending user decision.
+- (Round 52 decision, user chose) "Realistic, photo-like pictures made with AI, so kids see what the real snake looks like"
+Integration: AI images with Nano Banana on the Emergent universal key (no user key needed). One realistic picture per species.
+
+## Bug (user, verbatim)
+""instant game vs robots" rollover does not work in dark mode"
+Expected: hovering over the green "Instant Game vs Robots" hero button in dark mode shows a clear, readable hover effect, like it does in light mode.
+- (Round 51, user verbatim) "show race positions in full screen mode"
+Context: the live standings being built in Round 51 (above the Adventure Log) should also be visible while the board is in full screen.

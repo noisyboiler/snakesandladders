@@ -134,6 +134,12 @@ body {
 .dark [data-testid="board-size-controls"] .board-ctl, .dark [data-testid="fullscreen-controls"] .board-ctl { color: #0F172A !important; background-color: rgba(255,255,255,0.95) !important; }
 .dark [data-testid="board-size-controls"] .board-ctl:hover:not(:disabled), .dark [data-testid="fullscreen-controls"] .board-ctl:hover:not(:disabled) { background-color: #0F172A !important; color: #F4F1E8 !important; }
 
+/* fullscreen race-positions overlay: white card keeps dark ink in dark mode */
+.dark [data-testid="fs-positions-overlay"], .dark [data-testid="fs-positions-overlay"] * { color: #0F172A !important; }
+.dark [data-testid="fs-positions-overlay"] { background-color: rgba(255,255,255,0.95) !important; }
+.dark [data-testid="fs-positions-overlay"] [data-testid^="fs-position-row-"] { background-color: #FFFFFF !important; }
+.dark [data-testid="fs-positions-overlay"] .bg-amber-100 { background-color: #FEF3C7 !important; }
+
 /* robots banner: light sky/amber card keeps dark ink in dark mode */
 .dark [data-testid="robots-banner"], .dark [data-testid="robots-banner"] * { color: #0F172A !important; }
 .dark [data-testid="robots-banner"] .on-bright-soft { color: #475569 !important; }
@@ -164,6 +170,12 @@ body {
 .dark .bg-emerald-400:not(.text-white):not(.text-slate-900),
 .dark .bg-emerald-300:not(.text-white):not(.text-slate-900),
 .dark .bg-rose-400:not(.text-white):not(.text-slate-900) { color: #0F172A !important; }
+/* bright hero/CTA buttons: hover to dark slate keeps light readable text in dark mode */
+.dark .bg-emerald-400:hover, .dark .bg-emerald-300:hover, .dark .bg-rose-400:hover,
+.dark .bg-sky-300:hover, .dark .bg-violet-400:hover, .dark .bg-violet-300:hover { color: #F4F1E8 !important; }
+.dark .hover\:bg-slate-900:hover, .dark .hover\:bg-rose-500:hover { background-color: #232E47 !important; }
+.dark .hover\:bg-slate-900:hover.text-white, .dark .hover\:bg-slate-900:hover.hover\:text-white,
+.dark .hover\:bg-rose-500:hover.hover\:text-white { color: #F4F1E8 !important; }
 
 /* Board photos slightly dimmed in dark mode */
 .dark [data-testid="game-board-container"] img,

@@ -112,6 +112,48 @@ function roundRect(x, px, py, w, h, r) {
   x.closePath();
 }
 
+export function CoinCelebration({ milestone, coins, onClose }) {
+  return (
+    <AnimatePresence>
+      {milestone && (
+        <motion.div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 backdrop-blur-sm p-4" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} data-testid="coin-milestone-modal" onClick={onClose}>
+          <div className="fixed inset-0 overflow-hidden pointer-events-none">
+            {Array.from({ length: 60 }).map((_, i) => (
+              <span
+                key={i}
+                className="absolute w-2.5 h-4 rounded-sm"
+                style={{
+                  left: `${(i * 137) % 100}%`,
+                  top: "-5%",
+                  background: CONFETTI_COLORS[i % CONFETTI_COLORS.length],
+                  animation: `confettiFall ${2.5 + (i % 5) * 0.4}s linear ${(i % 7) * 0.3}s infinite`,
+                }}
+              />
+            ))}
+          </div>
+          <motion.div
+            className="relative bg-white border-[3px] border-slate-900 rounded-3xl p-8 max-w-sm w-full text-center shadow-[0_8px_0_0_rgba(15,23,42,0.9)]"
+            initial={{ scale: 0.6, rotate: -4 }}
+            animate={{ scale: 1, rotate: 0 }}
+            transition={{ type: "spring", stiffness: 200, damping: 15 }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="text-7xl mb-3">🪙</div>
+            <div className="font-display font-extrabold text-3xl mb-1" data-testid="coin-milestone-title">{milestone} Coins!</div>
+            <p className="font-semibold mb-1 on-bright">Amazing saving, explorer!</p>
+            <p className="text-sm mb-5 on-bright-soft" data-testid="coin-milestone-sub">
+              {milestone >= 200 ? "The 👑 Crown, 🏆 Trophy and 💎 Diamond avatars are all in reach!" : milestone >= 100 ? "You can afford the 👑 Crown avatar now!" : "Fancy avatars like 🦕 and 🪩 are nearly yours!"}
+            </p>
+            <button data-testid="coin-milestone-close" onClick={onClose} className="toy-btn rounded-xl bg-amber-400 px-6 py-3 font-display font-bold hover:bg-slate-900 hover:text-white">
+              Keep playing!
+            </button>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
+
 export function WinnerDialog({ winner, players, themeName, onPlayAgain, onHome, rematchLabel = "Play Again", coinsWon = 0 }) {
   const [sharing, setSharing] = useState(false);
   const [downloading, setDownloading] = useState(false);

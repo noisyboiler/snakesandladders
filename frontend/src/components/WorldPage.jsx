@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from "react";
 import { useParams, Link } from "react-router-dom";
 import { motion } from "framer-motion";
-import { THEMES, themeRules, MYSTERY, MYSTERY_META } from "../gameLogic";
+import { THEMES, MYSTERY_META } from "../gameLogic";
 import { Header, Marquee } from "./Chrome";
 import { BoardSvg } from "./BoardSvg";
 import { sfx, setMuted, isMuted } from "../sounds";
@@ -102,10 +102,6 @@ export function WorldPage() {
     );
   }
 
-  const rules = themeRules(key);
-  const snakeCount = Object.keys(rules.snakes).length;
-  const ladderCount = Object.keys(rules.ladders).length;
-  const mysteryCount = key === "classic" ? 0 : Object.keys(MYSTERY).length;
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "WebPage",
@@ -137,18 +133,7 @@ export function WorldPage() {
                 <Play size={20} /> Play the {theme.place} Board
               </Link>
             </div>
-            <div className="grid grid-cols-3 gap-3 mb-8">
-              {[
-                { n: ladderCount, label: "Magic Ladders" },
-                { n: snakeCount, label: theme.key === "space" ? "Comet Slides" : theme.key === "arctic" ? "Polar Slides" : theme.key === "underwater" ? "Octopus Slides" : theme.key === "safari" ? "Python Slides" : theme.key === "party" ? "Disco Slides" : "Snakes" },
-                { n: mysteryCount, label: "Mystery Squares" },
-              ].map((s) => (
-                <div key={s.label} className="border-[3px] border-slate-900 rounded-2xl bg-white p-4 text-center" data-testid={`stat-card-${s.label.replace(/\s+/g, "-").toLowerCase()}`}>
-                  <div className="font-display font-extrabold text-3xl" style={dark ? { color: "#FBBF24" } : { color: palette.snake }}>{s.n}</div>
-                  <div className="text-[11px] font-bold uppercase tracking-widest text-slate-600">{s.label}</div>
-                </div>
-              ))}
-            </div>
+
             <div className="border-[3px] border-slate-900 rounded-2xl bg-white p-5 shadow-[0_6px_0_0_rgba(15,23,42,0.9)] mb-8">
               <h2 className="font-display font-bold text-lg mb-3">Explorer tips for {theme.name}</h2>
               <ul className="space-y-2">

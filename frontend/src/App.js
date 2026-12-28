@@ -9,7 +9,7 @@ import { Header, Marquee, ThemePicker } from "./components/Chrome";
 import { BoardSvg } from "./components/BoardSvg";
 import { DiceShaker } from "./components/DiceShaker";
 import { DiceFace } from "./components/DiceFace";
-import { MysteryModal, WinnerDialog } from "./components/Overlays";
+import { MysteryModal, WinnerDialog, CoinCelebration } from "./components/Overlays";
 import { Leaderboard } from "./components/Leaderboard";
 import { WorldCup } from "./components/WorldCup";
 import { DailyChest } from "./components/DailyChest";
@@ -240,7 +240,7 @@ function MiniBoard() {
   );
 }
 
-function Hero({ onPlay, onQuickStart }) {
+function Hero({ onPlay, onQuickStart, onWorldStart }) {
   return (
     <section className="relative overflow-hidden bg-[#FFFDF7] checker-bg" data-testid="hero-section">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-14 pb-16 sm:pt-20 sm:pb-24 grid lg:grid-cols-2 gap-12 items-center relative">
@@ -314,10 +314,10 @@ function Hero({ onPlay, onQuickStart }) {
       </div>
       <Marquee items={[
         "Roll The Dice", "Climb The Ladders", "Dodge The Snakes", "Reach Square 100", "Win The Golden Trophy",
-        { label: "🇪🇬 Egypt", href: "/world/egypt" }, { label: "🇯🇵 Japan", href: "/world/japan" },
-        { label: "🇧🇷 Brazil", href: "/world/brazil" }, { label: "❄️ Arctic", href: "/world/arctic" },
-        { label: "🚀 Space", href: "/world/space" }, { label: "🦒 Safari", href: "/world/safari" },
-        { label: "🌊 Underwater", href: "/world/underwater" }, { label: "🎉 Party Lights", href: "/world/party" },
+        { label: "🇪🇬 Egypt", onClick: () => onWorldStart("egypt") }, { label: "🇯🇵 Japan", onClick: () => onWorldStart("japan") },
+        { label: "🇧🇷 Brazil", onClick: () => onWorldStart("brazil") }, { label: "❄️ Arctic", onClick: () => onWorldStart("arctic") },
+        { label: "🚀 Space", onClick: () => onWorldStart("space") }, { label: "🦒 Safari", onClick: () => onWorldStart("safari") },
+        { label: "🌊 Underwater", onClick: () => onWorldStart("underwater") }, { label: "🎉 Party Lights", onClick: () => onWorldStart("party") },
         "Mystery Squares Ahead", "Kids Playing Worldwide",
       ]} />
     </section>
@@ -602,16 +602,64 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
   const [localRolls, setLocalRolls] = useState({});
   const [twisterChoice, setTwisterChoice] = useState(null); // { roller } — pending Time Twister target pick
   const [snakeCard, setSnakeCard] = useState(null); // species shown in the Fact Card modal
+  const [savedMoves, setSavedMoves] = useState([]);
+  const usedLuckyRef = useRef(null);
+  const usedDoubleRef = useRef(null);
   const coinBaseline = useRef(null);
   const [coinsWon, setCoinsWon] = useState(0);
+  const [coinMilestone, setCoinMilestone] = useState(0);
+  const coinMilestoneTotal = useRef(0);
+  const checkCoinMilestone = (newTotal) => {
+    if (newTotal == null) return;
+    const base = coinBaseline.current ?? newTotal;
+    const hit = [50, 100, 200].find((m) => base < m && newTotal >= m);
+    if (hit) {
+      coinMilestoneTotal.current = newTotal;
+      setCoinMilestone(hit);
+      sfx.win();
+    }
+  };
   useEffect(() => {
     if (user) {
       fetch(`${API}/rewards/status`, { credentials: "include" })
         .then((r) => (r.ok ? r.json() : null))
-        .then((s) => { coinBaseline.current = s ? s.coins || 0 : 0; })
+        .then((s) => {
+          coinBaseline.current = s ? s.coins || 0 : 0;
+          setSavedMoves(s?.saved_moves || []);
+        })
         .catch(() => {});
     }
   }, [user]);
+
+  const spendSavedMove = async (move) => {
+    if (!user || mode === "online" || mode === "spectate" || winner || rolling) return;
+    const idx = mode === "pass" ? turn : 0;
+    sfx.mystery();
+    const res = await fetch(`${API}/moves/use`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify({ move, theme, board_size: boardLen, pos: players[idx]?.pos || 0 }),
+    }).catch(() => null);
+    if (!res || !res.ok) {
+      toast.error("That move isn't in your chest pouch anymore!");
+      setSavedMoves((m) => m.filter((x) => x !== move));
+      return;
+    }
+    const d = await res.json();
+    setSavedMoves(d.saved_moves || []);
+    if (move === "shield") {
+      setPlayers((ps) => ps.map((p, i) => (i === idx ? { ...p, shield: true } : p)));
+      pushLog(`🛡️ Saved Snake Shield! ${players[idx]?.name} is protected from the next snake!`);
+    } else if (move === "lucky") {
+      usedLuckyRef.current = idx;
+      pushLog(`🎁 Lucky Wind ready — ${players[idx]?.name}'s next roll gets +3!`);
+    } else if (move === "double") {
+      usedDoubleRef.current = idx;
+      pushLog(`🎲 Double Roll ready — ${players[idx]?.name} rolls again after the next roll!`);
+    }
+    toast.success(`${move === "shield" ? "🛡️ Snake Shield" : move === "lucky" ? "🎁 Lucky Wind" : "🎲 Double Roll"} used!`);
+  };
   const scrollToBoard = (delay = 0, behavior = "smooth") => {
     const run = () => {
       const el = boardContainerRef.current;
@@ -647,6 +695,7 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
     if (r) r();
   };
   const [boardSize, setBoardSize] = useState(100); // percent
+  const [showFsPositions, setShowFsPositions] = useState(false); // race positions overlay in full screen
   const [isFullscreen, setIsFullscreen] = useState(false);
   const boardContainerRef = useRef(null);
 
@@ -792,7 +841,7 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
     let cursor = extra?.path?.length ? extra.path[extra.path.length - 1] : null;
     for (const ev of events) {
       if (ev.type === "snake") sfx.snake();
-      else if (ev.type === "ladder") sfx.ladder();
+      else if (ev.type === "ladder") { if (theme === "party") sfx.disco(); else sfx.ladder(); }
       else if (ev.type === "bounce") sfx.snake();
       else if (ev.type === "freeze") { sfx.freeze(); setMystery(ev); scrollToBoard(300); }
       else if (ev.type === "reset_pending" && extra) {
@@ -914,6 +963,17 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
     setPlayers((prev) => {
       const draft = prev.map((p) => ({ ...p }));
       const result = applyRoll(draft, turn, roll, theme, boardLen);
+      // saved chest moves (robot games & Pass & Play only)
+      if (usedLuckyRef.current === turn && !result.winner) {
+        draft[turn].pos = Math.min(boardLen, draft[turn].pos + 3);
+        result.events.push({ type: "lucky", message: `🎁 Saved Lucky Wind! ${draft[turn].name} blows forward 3 squares!` });
+        usedLuckyRef.current = null;
+      }
+      if (usedDoubleRef.current === turn && !result.winner) {
+        result.events.push({ type: "double", message: `🎲 Saved Double Roll! ${draft[turn].name} rolls again!` });
+        result.next = turn;
+        usedDoubleRef.current = null;
+      }
       (async () => {
         await animatePath(draft, turn, result.path);
         setPlayers(draft.map((p) => ({ ...p })));
@@ -924,7 +984,7 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
           if (user && mode === "pass" && !draft[turn].isBot) {
             fetch(`${API}/rewards/status`, { credentials: "include" })
               .then((r) => (r.ok ? r.json() : null))
-              .then((s) => { if (s && s.coins > coinBaseline.current) setCoinsWon(s.coins - coinBaseline.current); })
+              .then((s) => { if (s && s.coins > coinBaseline.current) { setCoinsWon(s.coins - coinBaseline.current); checkCoinMilestone(s.coins); } })
               .catch(() => {});
           }
           if (draft[turn].isBot) reportLocalResult("loss", draft[turn].name);
@@ -970,6 +1030,7 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
             if (s && s.coins > coinBaseline.current) {
               const gained = s.coins - coinBaseline.current;
               setCoinsWon(gained);
+              checkCoinMilestone(s.coins);
               toast.success(`🪙 You won ${gained} coins!`, { duration: 6000 });
             }
           })
@@ -1023,6 +1084,8 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
   // Winning replay: when someone wins, rewind to square 90 and replay the final climb in slow motion
   useEffect(() => {
     if (!winner) { replayDone.current = false; winnerPosRef.current = null; setShowWinDialog(true); return; }
+    // a win always leaves full screen so the winner dialog, summary and share buttons show normally
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     const idx = players.findIndex((p) => p.name === winner.name);
     if (idx < 0 || players[idx].pos !== boardLen || replayDone.current) return;
     replayDone.current = true;
@@ -1187,6 +1250,14 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
                 <Plus size={14} />
               </button>
               <button
+                data-testid="fs-positions-toggle"
+                onClick={() => { sfx.click(); setShowFsPositions((v) => !v); }}
+                aria-label="Show race positions"
+                className={`board-ctl toy-btn rounded-lg p-1.5 ${showFsPositions ? "bg-amber-400 text-slate-900" : "bg-white/95 text-slate-900 hover:bg-slate-900 hover:text-white"}`}
+              >
+                🏁
+              </button>
+              <button
                 data-testid="board-exit-fullscreen-button"
                 onClick={toggleFullscreen}
                 aria-label="Exit full screen"
@@ -1199,6 +1270,27 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
           {isFullscreen && (
             <SnakeFactCard species={snakeCard} onClose={() => setSnakeCard(null)} />
           )}
+          {isFullscreen && showFsPositions && (
+            <div className="absolute left-3 top-3 z-30 w-56 max-h-[70%] overflow-y-auto rounded-2xl border-[3px] border-slate-900 bg-white/95 p-3 shadow-[0_6px_0_0_rgba(15,23,42,0.9)]" data-testid="fs-positions-overlay">
+              <div className="font-display font-bold text-xs mb-2 uppercase tracking-widest on-bright flex items-center justify-between">
+                <span>🏁 Race Positions</span>
+                <button data-testid="fs-positions-close" onClick={() => setShowFsPositions(false)} aria-label="Hide race positions" className="text-slate-500 hover:text-slate-900 font-extrabold">✕</button>
+              </div>
+              <div className="space-y-1.5">
+                {[...players]
+                  .map((p, idx) => ({ ...p, idx }))
+                  .sort((a, b) => b.pos - a.pos)
+                  .map((p, rank) => (
+                    <div key={p.idx} className={`flex items-center gap-2 rounded-lg border-2 px-2 py-1 ${p.idx === turn && !winner ? "border-slate-900 bg-amber-100" : "border-slate-900/15 bg-white"}`} data-testid={`fs-position-row-${rank}`}>
+                      <span className="w-4 text-center text-xs font-extrabold text-slate-500">{rank === 0 ? "🥇" : rank === 1 ? "🥈" : rank === 2 ? "🥉" : `${rank + 1}`}</span>
+                      <span className="text-sm">{p.avatar}</span>
+                      <span className="flex-1 truncate font-display font-bold text-xs on-bright">{p.name}</span>
+                      <span className="font-mono-micro text-[10px] text-slate-500">{p.pos}/{boardLen}</span>
+                    </div>
+                  ))}
+              </div>
+            </div>
+          )}
           <div style={isFullscreen ? { width: `calc(min(94vmin, 100%) * ${boardSize / 100})`, transition: "width 0.25s ease" } : { width: `${boardSize}%`, margin: "0 auto", transition: "width 0.25s ease" }} data-testid="board-size-wrapper">
             <BoardDecorations decorations={decorations} />
             <BoardSvg
@@ -1206,7 +1298,24 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
               players={players}
               turn={winner ? undefined : turn}
               meIdx={mode === "spectate" ? null : mode === "online" ? youIdx : 0}
-              onSnakeClick={(species) => { sfx.click(); setSnakeCard(species); }}
+              onSnakeClick={(species) => {
+                sfx.click();
+                setSnakeCard(species);
+                if (user && mode !== "spectate") {
+                  fetch(`${API}/snakes/collect`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    credentials: "include",
+                    body: JSON.stringify({ species: species.name }),
+                  })
+                    .then((r) => r.json().catch(() => ({})))
+                    .then((d) => {
+                      if (d.ok && !d.already) toast.success(`🐍 ${species.name} collected! It's on your home page wall.`, { duration: 5000 });
+                      else if (d.full) toast.info("Your wall is full of today's snakes — come back tomorrow for more!", { duration: 4000 });
+                    })
+                    .catch(() => {});
+                }
+              }}
               size={boardLen}
             />
           </div>
@@ -1346,6 +1455,46 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
             </div>
           )}
 
+          {user && (mode === "bots" || mode === "pass") && savedMoves.length > 0 && !winner && (
+            <div className="border-[3px] border-slate-900 rounded-3xl bg-violet-50 p-5 shadow-[0_8px_0_0_rgba(15,23,42,0.9)]" data-testid="saved-moves-panel">
+              <div className="font-display font-bold mb-2 on-bright">🎒 Saved Chest Moves</div>
+              <div className="text-xs font-semibold on-bright-soft mb-3">Won in your daily treasure chest — use them here in robot games & Pass & Play!</div>
+              <div className="flex gap-2 flex-wrap">
+                {savedMoves.map((m, i) => (
+                  <button
+                    key={`${m}-${i}`}
+                    data-testid={`use-move-${m}-${i}`}
+                    onClick={() => spendSavedMove(m)}
+                    disabled={rolling}
+                    className="toy-btn rounded-xl bg-white border-[3px] border-slate-900 px-3.5 py-2 font-display font-bold text-sm hover:bg-violet-300 flex items-center gap-1.5 on-bright"
+                  >
+                    {m === "shield" ? "🛡️ Snake Shield" : m === "lucky" ? "🎁 Lucky Wind" : "🎲 Double Roll"}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="border-[3px] border-slate-900 rounded-3xl bg-white p-5 shadow-[0_8px_0_0_rgba(15,23,42,0.9)]" data-testid="positions-panel">
+            <div className="font-display font-bold mb-3">Race Positions</div>
+            <div className="space-y-2">
+              {[...players]
+                .map((p, idx) => ({ ...p, idx }))
+                .sort((a, b) => b.pos - a.pos)
+                .map((p, rank) => (
+                  <div key={p.idx} className={`flex items-center gap-2.5 rounded-xl border-2 px-3 py-1.5 ${p.idx === turn && !winner ? "border-slate-900 bg-amber-100" : "border-slate-900/15 bg-white"}`} data-testid={`position-row-${rank}`}>
+                    <span className="w-5 text-center text-sm font-extrabold text-slate-500">{rank === 0 ? "🥇" : rank === 1 ? "🥈" : rank === 2 ? "🥉" : `${rank + 1}.`}</span>
+                    <span className="text-lg">{p.avatar}</span>
+                    <span className="flex-1 truncate font-display font-bold text-sm on-bright">{p.name}{p.idx === youIdx && mode === "online" ? " (You)" : ""}{p.isBot ? " 🤖" : ""}</span>
+                    <div className="w-24 h-2.5 rounded-full bg-slate-200 border border-slate-900/20 overflow-hidden shrink-0">
+                      <div className="h-full rounded-full" style={{ width: `${Math.min(100, (p.pos / boardLen) * 100)}%`, background: p.color }} />
+                    </div>
+                    <span className="font-mono-micro text-xs text-slate-500 w-12 text-right">{p.pos}/{boardLen}</span>
+                  </div>
+                ))}
+            </div>
+          </div>
+
           <div className="border-[3px] border-slate-900 rounded-3xl bg-white p-5 shadow-[0_8px_0_0_rgba(15,23,42,0.9)]">
             <div className="font-display font-bold mb-2">Adventure Log</div>
             <div ref={logRef} className="h-44 overflow-y-auto flex flex-col gap-1.5 pr-1" data-testid="game-log-feed">
@@ -1398,13 +1547,14 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
         </div>
       )}
       <MysteryModal event={mystery} onClose={() => setMystery(null)} />
+      <CoinCelebration milestone={coinMilestone} coins={coinMilestoneTotal.current} onClose={() => { coinBaseline.current = coinMilestoneTotal.current; setCoinMilestone(0); }} />
       <WinnerDialog
         winner={showWinDialog ? winner : null}
         players={players}
         themeName={THEMES[theme]?.name || "Snakes & Ladders"}
         rematchLabel={mode === "online" ? (rematchState === "waiting" ? "Waiting for rival..." : "Rematch!") : mode === "spectate" ? "Back to Home" : "Play Again"}
         coinsWon={mode !== "spectate" ? coinsWon : 0}
-        onPlayAgain={() => { if (mode === "online") { requestRematch(); } else if (mode === "spectate") { onExit(); } else { winSent.current = false; replayDone.current = false; winnerPosRef.current = null; coinBaseline.current += coinsWon; setCoinsWon(0); setLocalRolls({}); setPlayers(buildPlayers(mode, config.count, user?.name)); setTurn(0); setWinner(null); setLastRoll(null); setDiceFace(1); setLog(["New game begins!"]); } }}
+        onPlayAgain={() => { if (mode === "online") { requestRematch(); } else if (mode === "spectate") { onExit(); } else { winSent.current = false; replayDone.current = false; winnerPosRef.current = null; coinBaseline.current += coinsWon; setCoinsWon(0); setCoinMilestone(0); setLocalRolls({}); setPlayers(buildPlayers(mode, config.count, user?.name)); setTurn(0); setWinner(null); setLastRoll(null); setDiceFace(1); setLog(["New game begins!"]); } }}
         onHome={onExit}
       />
     </section>
@@ -1706,10 +1856,10 @@ function Home() {
     window.scrollTo({ top: 0, behavior: "instant" });
   };
 
-  const quickStart = () => {
+  const quickStart = (forcedTheme = null) => {
     sfx.go();
     const themeKeys = Object.keys(THEMES);
-    const theme = themeKeys[Math.floor(Math.random() * themeKeys.length)];
+    const theme = forcedTheme && THEMES[forcedTheme] ? forcedTheme : themeKeys[Math.floor(Math.random() * themeKeys.length)];
     const mega = Math.random() < 0.2;
     const robots = mega ? 5 + Math.floor(Math.random() * 5) : 1 + Math.floor(Math.random() * 3); // 1-3 robots, 20% mega: 5-9
     const boardSize = BOARD_SIZES[Math.floor(Math.random() * BOARD_SIZES.length)];
@@ -1719,7 +1869,7 @@ function Home() {
     } else {
       toast.info(`Playing against ${robots} computer robot${robots > 1 ? "s" : ""} — not real humans!`, { icon: "🤖" });
     }
-    toast.info(`🎲 Random board: ${THEMES[theme].name} · ${boardSize} squares!`, { icon: THEMES[theme].flag, duration: 5000 });
+    toast.info(`${THEMES[theme].flag} ${THEMES[theme].name} · ${boardSize} squares${forcedTheme ? "" : " (random board)"}!`, { icon: "🎲", duration: 5000 });
     setGame({ theme, mode: "bots", count: robots + 1, mega, boardSize });
     window.scrollTo({ top: 0, behavior: "instant" });
   };
@@ -1788,7 +1938,7 @@ function Home() {
         <TrophyCase onBack={closeProfile} />
       ) : (
         <>
-          <Hero onPlay={scrollToPlay} onQuickStart={quickStart} />
+          <Hero onPlay={scrollToPlay} onQuickStart={() => quickStart()} onWorldStart={(themeKey) => quickStart(themeKey)} />
           {!user && checked && (
             <section className="max-w-5xl mx-auto px-4 sm:px-6 py-10" data-testid="online-players-section">
               <div className="border-[3px] border-slate-900 rounded-3xl bg-white p-6 shadow-[0_8px_0_0_rgba(15,23,42,0.9)] text-center">

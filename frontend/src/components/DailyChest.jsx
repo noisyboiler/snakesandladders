@@ -36,6 +36,7 @@ export function DailyChest({ user, compact = false }) {
       load();
       if (d.bonus) toast.success(d.bonus);
       if (d.snake_gift) toast.success(`🐍 Snake picture gift: ${d.snake_gift}! See it on your home page.`, { duration: 6000 });
+      if (d.special_move) toast.success(`🎒 Special move saved: ${d.special_move_name}! Use it in a robot game or Pass & Play.`, { duration: 6000 });
     } else {
       toast.error("The chest is stuck! Try again.");
     }
@@ -77,12 +78,24 @@ export function DailyChest({ user, compact = false }) {
           <div className="flex items-center gap-1.5 mt-1.5 font-display font-bold text-sm text-amber-600" data-testid="coin-balance">
             <Coins size={16} /> {status.coins || 0} coins · win games to earn more!
           </div>
+          {(status.saved_moves || []).length > 0 && (
+            <div className="flex items-center gap-1.5 mt-1.5 flex-wrap" data-testid="saved-moves-row">
+              <span className="text-xs font-bold on-bright-soft">🎒 Saved moves:</span>
+              {status.saved_moves.map((m, i) => (
+                <span key={i} className="bg-violet-200 border-2 border-slate-900 rounded-full px-2 py-0.5 text-[11px] font-extrabold on-bright" data-testid={`saved-move-chip-${i}`}>
+                  {m === "shield" ? "🛡️ Snake Shield" : m === "lucky" ? "🎁 Lucky Wind" : "🎲 Double Roll"}
+                </span>
+              ))}
+              <span className="text-[10px] font-semibold on-bright-soft">use them in robot games & Pass & Play</span>
+            </div>
+          )}
         </div>
       </div>
       {result && (
         <motion.div initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="mt-4 bg-slate-900 text-amber-300 font-display font-bold rounded-2xl px-4 py-2.5 text-center" data-testid="daily-chest-result">
           {result.reward_type === "avatar" && <div className="text-xl mb-1">New avatar unlocked: {result.reward_value}!</div>}
           {result.reward_type === "decoration" && <div className="text-xl mb-1">New board decoration: {result.decoration_name}!</div>}
+          {result.special_move && <div className="text-xl mb-1">🎒 Special move saved: {result.special_move_name}!</div>}
           +{result.stars} ⭐ streak stars! {result.bonus || ""}
         </motion.div>
       )}

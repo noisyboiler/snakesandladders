@@ -312,6 +312,26 @@
 - History AI model corrected to exactly Gemini 3 Flash (`gemini-3-flash-preview`) per requirements; re-verified a child-friendly on-topic answer about the game reaching England
 - Round 49 board size in full screen: the − / % / + controls now appear in full-screen mode next to the exit-full-screen button and scale the board 50–150%; the chosen size carries over when exiting full screen; dark-mode contrast of the pills kept; snake fact card overlay still works in full screen; verified on desktop (width 846→677→761 px as % changed) and phone 390px (label 90%)
 
+## Implemented (2026-12-28, Round 50 + win-exits-fullscreen fix)
+- Marquee world names now START a game on that world straight away: tap "🎉 Party Lights" (etc.) in the scroller → instant robot game on that world with random robot count (incl. Mega Robot Race) and random board length, announced by toast; verified: tap Party Lights → Party Lights Disco Night game with 70 cells and party snake species
+- Disco sound: climbing a glow ladder on Party Lights plays a new funky disco riff (four-on-the-floor kick + hats + rising groove via WebAudio) instead of the normal ladder jingle; other boards keep the classic jingle
+- Coin Celebrations: crossing 50, 100 or 200 coins (tracked per game session from the coin baseline) pops a confetti "N Coins!" celebration modal with avatar hints; verified live: player at 44 coins won a game and the "50 Coins!" confetti modal appeared before the winner dialog
+- Win exits full screen: when any player wins while the board is full screen, full screen closes automatically at the moment of the win, the Winning Replay still plays first on the normal screen, then the winner dialog/summary/coins/Share/Download buttons appear; verified by winning in full screen on desktop (milestone + dialog flow) and on a 390px phone (winner dialog with coins badge, summary and Share/Download buttons visible)
+
+## Implemented (2026-12-28, Round 51 + hover fix)
+- World-page stat cards removed (the "7 Magic Ladders · 6 Disco Slides · 7 Mystery Squares" number cards were confusing); world pages now go intro → Play button → tips
+- Snake collecting: tapping a snake in a game (signed in) also adds that species to the Snake Picture Wall via POST /api/snakes/collect (source "collected", once per species, max 3/day); verified toast "Horned Viper collected!"
+- Saved chest moves: daily chest now has a 30% chance to award a special move (🛡️ Snake Shield / 🎁 Lucky Wind / 🎲 Double Roll) stored in reward_stats.saved_moves; home chest card lists them; in robot & Pass & Play games a "🎒 Saved Chest Moves" panel lets players spend them (POST /api/moves/use — shield arms instantly, lucky/double apply on the player's next roll); NOT available in online matches (fair play); verified shield spend and backend consume
+- Randomized sound effects: 5 sad variants for snakes, 5 happy variants for ladders, 3 dice-roll variants, 4 mystery variants, 3 win fanfares — a random one plays each time (Party Lights keeps its disco riff for glow ladders)
+- Race Positions panel: sorted live standings with progress bars above the Adventure Log in every game
+- Full-screen race positions: 🏁 toggle in the full-screen controls opens a compact positions overlay (top-left, closable ✕, doesn't block the board center); verified desktop + 390px phone, light + dark (white card keeps dark ink in dark mode)
+- Dark-mode hover fix: hero "Instant Game vs Robots", "Play the World & Friends" and header icon buttons now show light text on dark slate on hover in dark mode (was white-on-white); measured hover colors in both modes
+
+## Implemented (2026-12-28, Round 52 — realistic snake photos)
+- 19 realistic AI photos (one per species, all 9 boards incl. Party Lights' Green Tree Python and Rattlesnake) generated with Nano Banana (gemini-3.1-flash-image-preview) on the universal key via /app/backend/generate_snake_photos.py; stored on disk in /app/backend/snake_photos AND backed up to Emergent object storage (survives redeploys)
+- New routes: GET /api/snake-photos (index) and /api/snake-photos/{slug} (disk first, object-storage fallback)
+- Snake Fact Card now shows the real photo (with the drawn illustration as fallback if a photo is missing); Snake Picture Wall and Snake Field Guide cards also use the photos; verified the card shows a real Common European Adder photo (1408px wide) and all 19 guide photos load
+
 ## Backlog (prioritized)
 - P0: none blocking
 - P1: Player profile page (trophy history, avatar pick, country flag pick so leaderboard shows real flags)

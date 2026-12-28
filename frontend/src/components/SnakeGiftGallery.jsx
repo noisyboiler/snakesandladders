@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { SNAKE_FACTS_EXTRA, THEMES } from "../gameLogic";
-import { SnakeIllustration } from "./SnakeFactCard";
+import { SnakeIllustration, SnakePhoto } from "./SnakeFactCard";
 import { sfx } from "../sounds";
 import { toast } from "sonner";
 import { Gift, Trash2, MapPin, Sparkles, Globe } from "lucide-react";
@@ -104,12 +104,12 @@ export function SnakeGiftGallery({ user }) {
                 >
                   <Trash2 size={14} />
                 </button>
-                <div className="flex justify-center"><SnakeIllustration species={{ name: g.species, body: g.colors[0], belly: g.colors[1], pattern: "plain", fact: "" }} size={74} /></div>
+                <div className="flex justify-center"><SnakePhoto species={{ name: g.species, body: g.colors[0], belly: g.colors[1], pattern: "plain", fact: "" }} size={74} className="w-full h-32 object-cover rounded-xl border-[3px] border-slate-900" /></div>
                 <div className="font-display font-bold text-center mt-1" data-testid={`gift-species-${i}`}>{g.species}</div>
                 <div className="flex items-center justify-center gap-1.5 text-[11px] font-bold text-slate-500 mt-0.5">
                   <MapPin size={11} /> {themeName}
                   <span>·</span>
-                  {g.source === "friend" ? <><Globe size={11} /> from {g.from_name}</> : g.source === "chest" ? <><Gift size={11} /> treasure chest</> : g.source === "self" ? <><Gift size={11} /> kept for you</> : <><Sparkles size={11} /> won in a game</>}
+                  {g.source === "friend" ? <><Globe size={11} /> from {g.from_name}</> : g.source === "chest" ? <><Gift size={11} /> treasure chest</> : g.source === "collected" ? <><Sparkles size={11} /> collected in a game</> : g.source === "self" ? <><Gift size={11} /> kept for you</> : <><Sparkles size={11} /> won in a game</>}
                 </div>
                 <div className="flex justify-center mt-2">
                   <button

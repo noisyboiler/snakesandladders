@@ -2,6 +2,7 @@ import asyncio
 import logging
 import os
 import random
+import re
 import uuid
 from contextlib import suppress
 from datetime import datetime, timezone, timedelta
@@ -15,6 +16,7 @@ from storage import APP_NAME, get_object, put_object
 import httpx
 from dotenv import load_dotenv
 from fastapi import FastAPI, APIRouter, Request, Response, HTTPException, WebSocket, WebSocketDisconnect, Query, UploadFile, File
+from fastapi.responses import FileResponse
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
@@ -953,6 +955,64 @@ FREE_AVATARS = {a["emoji"] for a in AVATAR_SHOP if a["price"] == 0}
 AVATAR_PRICES = {a["emoji"]: a["price"] for a in AVATAR_SHOP}
 
 
+# ---------------- Realistic snake photos (AI-generated, one per species) ----------------
+SNAKE_PHOTO_DIR = Path(os.environ.get("SNAKE_PHOTO_DIR", "/app/backend/snake_photos"))
+SNAKE_PHOTO_DIR.mkdir(parents=True, exist_ok=True)
+SNAKE_PHOTO_SLUGS = {name: re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") for name in SNAKE_SPECIES_GIFT_META}
+
+
+@api.get("/snake-photos/{slug}")
+async def snake_photo(slug: str):
+    safe = re.sub(r"[^a-z0-9\-]", "", slug.lower())[:60]
+    for ext in ("png", "jpg", "jpeg"):
+        f = SNAKE_PHOTO_DIR / f"{safe}.{ext}"
+        if f.exists():
+            return FileResponse(str(f))
+    # fall back to object storage so photos survive a fresh deploy disk
+    for ext, ctype in (("png", "image/png"), ("jpg", "image/jpeg")):
+        try:
+            data, _ = await run_in_threadpool(get_object, f"snake-photos/{safe}.{ext}")
+            return Response(content=data, media_type=ctype)
+        except Exception:
+            continue
+    raise HTTPException(status_code=404, detail="No photo yet")
+
+
+@api.get("/snake-photos")
+async def snake_photo_index():
+    out = {}
+    for name, slug in SNAKE_PHOTO_SLUGS.items():
+        if any((SNAKE_PHOTO_DIR / f"{slug}.{ext}").exists() for ext in ("png", "jpg", "jpeg")):
+            out[name] = f"/api/snake-photos/{slug}"
+    return {"photos": out}
+
+
+class SnakeCollect(BaseModel):
+    species: str
+
+
+@api.post("/snakes/collect")
+async def collect_snake(body: SnakeCollect, request: Request):
+    user = await current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Sign in to collect snakes")
+    species = body.species.strip()[:60]
+    if species not in SNAKE_SPECIES_GIFT_META:
+        raise HTTPException(status_code=404, detail="Unknown snake species")
+    today = datetime.now(timezone.utc).date().isoformat()
+    existing = await db.snake_gifts.find_one({"user_id": user["user_id"], "species": species, "source": "collected"})
+    if existing:
+        return {"ok": True, "already": True, "today_count": 0}
+    today_count = await db.snake_gifts.count_documents({
+        "user_id": user["user_id"], "source": "collected",
+        "ts": {"$gte": datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)},
+    })
+    if today_count >= 3:
+        return {"ok": False, "full": True}
+    await grant_snake_gift(user["user_id"], species, "collected")
+    return {"ok": True, "already": False, "today_count": today_count + 1}
+
+
 class AvatarBuy(BaseModel):
     emoji: str
 
@@ -1031,6 +1091,37 @@ DAILY_DECORATIONS = [
     {"key": "stars", "icon": "✨", "name": "Star Sparkles"},
     {"key": "balloons", "icon": "🎈", "name": "Party Balloons"},
 ]
+SPECIAL_MOVES = {
+    "shield": {"icon": "🛡️", "name": "Snake Shield", "desc": "Bounce off the next snake!"},
+    "double": {"icon": "🎲", "name": "Double Roll", "desc": "Roll again right away!"},
+    "lucky": {"icon": "🎁", "name": "Lucky Wind", "desc": "Blow +3 squares forward!"},
+}
+
+
+class MoveUse(BaseModel):
+    move: str
+    theme: str = "egypt"
+    board_size: int = DEFAULT_BOARD_SIZE
+    pos: int = 0
+
+
+@api.post("/moves/use")
+async def use_move(body: MoveUse, request: Request):
+    user = await current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Sign in to use special moves")
+    move = body.move.strip()[:12]
+    if move not in SPECIAL_MOVES:
+        raise HTTPException(status_code=404, detail="Unknown special move")
+    stats = await db.reward_stats.find_one({"user_id": user["user_id"]}, {"_id": 0})
+    saved = stats.get("saved_moves", []) if stats else []
+    if move not in saved:
+        raise HTTPException(status_code=403, detail="You don't have that move saved — win it in the treasure chest!")
+    board_size = body.board_size if body.board_size in BOARD_SIZES else DEFAULT_BOARD_SIZE
+    pos = max(0, min(int(body.pos), board_size))
+    new_pos = min(board_size, pos + 3) if move == "lucky" else pos
+    await db.reward_stats.update_one({"user_id": user["user_id"]}, {"$pull": {"saved_moves": move}})
+    return {"ok": True, "move": move, "new_pos": new_pos, "saved_moves": [m for m in saved if m != move]}
 
 
 @api.get("/rewards/status")
@@ -1047,6 +1138,7 @@ async def rewards_status(request: Request):
         "total_stars": stats.get("total_stars", 0) if stats else 0,
         "unlocked_avatars": stats.get("unlocked_avatars", []) if stats else [],
         "unlocked_decorations": stats.get("unlocked_decorations", []) if stats else [],
+        "saved_moves": stats.get("saved_moves", []) if stats else [],
     }
 
 
@@ -1100,10 +1192,18 @@ async def rewards_claim(request: Request):
     if reward_type == "stars" and random.random() < 0.4:
         snake_gift = random.choice(list(SNAKE_SPECIES_GIFT_META.keys()))
         await grant_snake_gift(user["user_id"], snake_gift, "chest")
+    # special move ~30% of chests (stackable, saved for future robot/pass-and-play games)
+    special_move = None
+    if random.random() < 0.3:
+        special_move = random.choice(list(SPECIAL_MOVES.keys()))
+        await db.reward_stats.update_one({"user_id": user["user_id"]}, {"$push": {"saved_moves": special_move}}, upsert=True)
+    saved_moves = (stats.get("saved_moves", []) if stats else []) + ([special_move] if special_move else [])
     return {
         "stars": stars, "streak": streak, "total_stars": total, "bonus": bonus,
         "reward_type": reward_type, "reward_value": reward_value, "decoration_name": deco_name,
         "unlocked_avatars": unlocked, "snake_gift": snake_gift,
+        "special_move": special_move, "special_move_name": SPECIAL_MOVES[special_move]["name"] if special_move else None,
+        "saved_moves": saved_moves,
     }
 
 
