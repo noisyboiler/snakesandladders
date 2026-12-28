@@ -535,3 +535,8 @@ Home-page dice is mainly for new visitors as a quick "just play" button. Add a s
 - Apple sign-in is excluded (needs a paid Apple developer account).
 - All keep the same grown-up check. Keep the sign-in area tidy with this many options.
 - In your report, list the exact callback URLs for each provider for preview and https://snakesandladders.world.
+
+## Round 86 (user request, verbatim)
+underneath "Join the World Expedition" write "To play others, we need just the most basic of your private details. Read our terms, privacy and values to understand better. Contact us too. Thank you if you chose join the fun. You can play robots if you prefer to stay anonymous; no hard feelings."
+- Use this text exactly, with one small grammar fix: "Thank you if you choose to join the fun."
+- Make "terms", "privacy", "values" and "Contact us" links to the existing pages, and "play robots" start the instant robot game.

@@ -495,6 +495,9 @@
 - Callback URLs to add in each provider's developer app (per provider): https://snake-dice-fun--19ke2onf.preview.emergentagent.com/auth/oauth/callback/{provider} and https://snakesandladders.world/auth/oauth/callback/{provider} where {provider} = microsoft, discord, github, twitch, or x
 - Existing Google, magic link and email&password (with forgot password) all kept
 
+## Implemented (2026-12-28, Round 86 — welcome note under "Join the World Expedition")
+- Added the requested note (with the "choose to join" grammar fix) under "Join the World Expedition": "To play others, we need just the most basic of your private details. Read our terms, privacy and values to understand better. Contact us too. Thank you if you choose to join the fun. You can play robots if you prefer to stay anonymous; no hard feelings." The words terms, privacy, values and Contact us link to the existing pages, and "play robots" starts the instant robot game. Verified: the note renders, all four links work, and "play robots" starts a random robot game (fixed an initial quickStart-not-defined error by passing it as a prop)
+
 ## Backlog (prioritized)
 - OAuth sign-ins: awaiting each provider's free developer-app secrets (Microsoft/Discord/GitHub/Twitch/X) — code is ready, buttons appear when keys are set
 - Passkeys: full create/get flow needs a real device authenticator to test end-to-end (not testable headless); begin/complete endpoints verified

@@ -358,7 +358,7 @@ function Hero({ onPlay, onQuickStart, onWorldStart }) {
 }
 
 // ---------------- Setup ----------------
-function Setup({ user, onGoogle, onStart, onOnline, onlineState, onCancelSearch, onMagicRequest, onlineUsers = [], onChallengePlayers, onPasswordAuth, requireGrownup }) {
+function Setup({ user, onGoogle, onStart, onOnline, onlineState, onCancelSearch, onMagicRequest, onlineUsers = [], onChallengePlayers, onPasswordAuth, requireGrownup, onPlayRobots }) {
   const [theme, setTheme] = useState("egypt");
   const [mode, setMode] = useState(null); // null until picked | bots | pass | online
   const [count, setCount] = useState(2);
@@ -506,7 +506,19 @@ function Setup({ user, onGoogle, onStart, onOnline, onlineState, onCancelSearch,
     <section id="play" className="max-w-7xl mx-auto px-4 sm:px-6 py-16" data-testid="setup-section">
       <motion.div initial={{ opacity: 0, y: 30 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-80px" }} transition={{ duration: 0.6 }}>
         {!user && <div className="text-xs font-bold uppercase tracking-[0.25em] text-slate-500 mb-2">Step 1 · Sign in</div>}
-        {!user && <h2 className="font-display font-extrabold text-2xl sm:text-3xl lg:text-4xl tracking-tight mb-6">Join the World Expedition</h2>}
+        {!user && <h2 className="font-display font-extrabold text-2xl sm:text-3xl lg:text-4xl tracking-tight mb-2">Join the World Expedition</h2>}
+        {!user && (
+          <p className="font-semibold text-slate-600 text-sm mb-6 max-w-2xl" data-testid="join-expedition-note">
+            To play others, we need just the most basic of your private details. Read our{" "}
+            <Link to="/fair-play" data-testid="note-terms-link" className="font-bold text-emerald-700 underline hover:text-slate-900">terms</Link>,{" "}
+            <Link to="/privacy" data-testid="note-privacy-link" className="font-bold text-emerald-700 underline hover:text-slate-900">privacy</Link>{" "}
+            and <Link to="/values" data-testid="note-values-link" className="font-bold text-emerald-700 underline hover:text-slate-900">values</Link>{" "}
+            to understand better. <Link to="/contact" data-testid="note-contact-link" className="font-bold text-emerald-700 underline hover:text-slate-900">Contact us</Link> too.
+            Thank you if you choose to join the fun. You can{" "}
+            <button data-testid="note-play-robots-button" onClick={onPlayRobots} className="font-bold text-emerald-700 underline hover:text-slate-900">play robots</button>{" "}
+            if you prefer to stay anonymous; no hard feelings.
+          </p>
+        )}
         {!user && (
         <>
         <div className="grid sm:grid-cols-2 gap-4 mb-4">
@@ -2620,7 +2632,7 @@ function Home() {
               </button>
             </div>
           </div>
-          <Setup user={user} onGoogle={onGoogle} onStart={startLocal} onOnline={startOnline} onlineState={onlineState} onCancelSearch={cleanupWs} onMagicRequest={requestMagicLink} onlineUsers={onlineUsers} onChallengePlayers={challengeOnlinePlayers} onPasswordAuth={passwordAuth} requireGrownup={() => { if (!readGrownupOk()) { setGrownupGate("oauth"); return false; } return true; }} />
+          <Setup user={user} onGoogle={onGoogle} onStart={startLocal} onOnline={startOnline} onlineState={onlineState} onCancelSearch={cleanupWs} onMagicRequest={requestMagicLink} onlineUsers={onlineUsers} onChallengePlayers={challengeOnlinePlayers} onPasswordAuth={passwordAuth} requireGrownup={() => { if (!readGrownupOk()) { setGrownupGate("oauth"); return false; } return true; }} onPlayRobots={() => quickStart()} />
           {user && liveGames.length > 0 && (
             <section className="max-w-5xl mx-auto px-4 sm:px-6 pb-14" data-testid="live-games-section">
               <div className="border-[3px] border-slate-900 rounded-3xl bg-white p-6 shadow-[0_8px_0_0_rgba(15,23,42,0.9)]">
