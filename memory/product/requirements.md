@@ -369,3 +369,9 @@ Expected: in full screen, sounds behave exactly like on the normal page — dice
 ## Round 56 (user request, verbatim)
 "when "play with friends" on device do not give the signed in player any gifts or coins"
 Context: applies to the "Play with Friends on This Device" mode. "Gifts" = snake picture gifts on the home wall; "coins" = the 5–10 win coins and coin milestones.
+
+## Round 57 (user request, verbatim)
+- "winning photos should have photos of each snake in the game"
+- "Fair Rankings: Count only robot and World Match wins toward the leaderboard, World Cup and badges"
+- "make snakes more realistic and like the actual snake"
+Context: "winning photos" = the end-of-game Share/Download Picture (Round 43/47); it should include the realistic photos (Round 52) of each snake species on that game's board. "Make snakes more realistic" = the snakes drawn on the game boards (Round 40 species patterns) should look much more like the real species, matching their real photos. Fair Rankings: "Play with Friends on This Device" wins should not count.

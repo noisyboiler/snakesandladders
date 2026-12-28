@@ -355,6 +355,11 @@
 - "Play with Friends on This Device" games no longer give the signed-in player any coins or snake picture gifts: backend record_win skips the coin/grant for mode "pass" (history is still recorded); frontend skips the coin-milestone check, "+N coins" badge and gift toasts for pass wins and instead shows a one-line toast explaining wins here don't pay
 - Verified backend directly: a pass win adds 0 coins and 0 gifts, while a robot win adds coins + a gift as before
 
+## Implemented (2026-12-28, Round 57 — snake photos on winning cards, fair rankings, realistic board snakes)
+- Winning photos: the Share/Download Picture card now shows "The snakes on this board:" — the realistic Round 52 photo of every snake species on that game's board, each labelled (CORS-safe loading so the canvas isn't tainted; snake-photos route now sends CORS + cache headers); verified on an Egypt game: card shows real Egyptian Cobra + Horned Viper photos
+- Fair Rankings: "Play with Friends on This Device" wins no longer count toward the leaderboard, World Cup or badges (record_win skips wins_log/player_stats/reward when mode is "pass"); history is still saved; verified: pass win → no player_stats/wins_log, robot win → ranked normally
+- More realistic board snakes: longer thicker two-frequency slither bodies, broad real snake heads with proper eyes and forked tongues, tapered tails, a glossy sheen, and thicker closer-to-real markings (bands/stripes/spots/diamonds) matching each species' real photo
+
 ## Backlog (prioritized)
 - P0: none blocking
 - P1: Player profile page (trophy history, avatar pick, country flag pick so leaderboard shows real flags)

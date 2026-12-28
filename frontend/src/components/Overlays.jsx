@@ -1,7 +1,27 @@
 import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { MYSTERY_META } from "../gameLogic";
+import { MYSTERY_META, themeRules, snakeSpecies } from "../gameLogic";
 import { toast } from "sonner";
+
+const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
+
+// Round 57: the share/download card shows the realistic photo of each snake species
+// on that game's board. Photos are cached and CORS-loaded so the canvas isn't tainted.
+const PHOTO_CACHE = {};
+function loadSnakePhoto(speciesName) {
+  const slug = String(speciesName).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  const url = `${API}/snake-photos/${slug}`;
+  if (!PHOTO_CACHE[url]) {
+    PHOTO_CACHE[url] = new Promise((resolve) => {
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      img.onload = () => resolve(img);
+      img.onerror = () => resolve(null);
+      img.src = url;
+    });
+  }
+  return PHOTO_CACHE[url];
+}
 
 export function MysteryModal({ event, onClose }) {
   const meta = event ? MYSTERY_META[event.type] : null;
@@ -37,12 +57,20 @@ const CONFETTI_COLORS = ["#FF4757", "#2ED573", "#1E90FF", "#FFA502", "#FBBF24", 
 
 const MEDALS = ["🥇", "🥈", "🥉"];
 
-// Draws the shareable summary card onto a canvas and returns a data URL
-function drawSummaryCard(winner, players, themeName) {
+// Draws the shareable summary card onto a canvas and returns a data URL.
+// Round 57: includes the realistic photos of every snake species on this game's board.
+async function drawSummaryCard(winner, players, themeKey, themeName) {
   const W = 800;
   const sorted = [...players].sort((a, b) => b.pos - a.pos).slice(0, 6);
   const rowH = 74;
-  const H = 330 + sorted.length * rowH + 105;
+
+  // snake species on this board (one photo per species)
+  const { snakes } = themeRules(themeKey || "classic", 100);
+  const speciesList = [...new Map(Object.keys(snakes).map((from) => [snakeSpecies(themeKey || "classic", from).name, snakeSpecies(themeKey || "classic", from)])).values()];
+  const photos = await Promise.all(speciesList.map((sp) => loadSnakePhoto(sp.name)));
+  const photoStripH = speciesList.length ? 130 : 0;
+
+  const H = 330 + sorted.length * rowH + photoStripH + 105;
   const c = document.createElement("canvas");
   c.width = W;
   c.height = H;
@@ -88,6 +116,51 @@ function drawSummaryCard(winner, players, themeName) {
     x.fillText(`${p.rolls ?? 0} rolls`, W - 70, y + 40);
     y += rowH;
   });
+  // snake photo strip: every snake species on this board, with its name
+  if (speciesList.length) {
+    y += 10;
+    x.textAlign = "left";
+    x.fillStyle = "#0F172A";
+    x.font = "bold 20px sans-serif";
+    x.fillText("🐍 The snakes on this board:", 40, y + 16);
+    const n = speciesList.length;
+    const gap = 12;
+    const cardW = Math.floor((W - 80 - gap * (n - 1)) / n);
+    const photoH = 78;
+    speciesList.forEach((sp, i) => {
+      const px = 40 + i * (cardW + gap);
+      const py = y + 26;
+      const img = photos[i];
+      x.fillStyle = "#FFFFFF";
+      roundRect(x, px, py, cardW, photoH + 22, 12);
+      x.fill();
+      x.lineWidth = 3;
+      x.strokeStyle = "#0F172A";
+      x.stroke();
+      if (img) {
+        // cover-crop into the card
+        const targetRatio = cardW / photoH;
+        const srcRatio = img.naturalWidth / img.naturalHeight;
+        let sw = img.naturalWidth, sh = img.naturalHeight, sx = 0, sy = 0;
+        if (srcRatio > targetRatio) { sw = img.naturalHeight * targetRatio; sx = (img.naturalWidth - sw) / 2; }
+        else { sh = img.naturalWidth / targetRatio; sy = (img.naturalHeight - sh) / 2; }
+        x.save();
+        roundRect(x, px + 3, py + 3, cardW - 6, photoH - 6, 9);
+        x.clip();
+        x.drawImage(img, sx, sy, sw, sh, px + 3, py + 3, cardW - 6, photoH - 6);
+        x.restore();
+      } else {
+        x.font = "44px serif";
+        x.textAlign = "center";
+        x.fillText("🐍", px + cardW / 2, py + photoH / 2 + 16);
+      }
+      x.textAlign = "center";
+      x.fillStyle = "#0F172A";
+      x.font = "bold 13px sans-serif";
+      const label = sp.name.length > 16 ? sp.name.slice(0, 15) + "…" : sp.name;
+      x.fillText(label, px + cardW / 2, py + photoH + 14);
+    });
+  }
   // footer: website address strip so viewers can come and play
   x.fillStyle = "#FBBF24";
   roundRect(x, 40, H - 78, W - 80, 52, 14);
@@ -154,17 +227,17 @@ export function CoinCelebration({ milestone, coins, onClose }) {
   );
 }
 
-export function WinnerDialog({ winner, players, themeName, onPlayAgain, onHome, rematchLabel = "Play Again", coinsWon = 0 }) {
+export function WinnerDialog({ winner, players, themeName, themeKey, onPlayAgain, onHome, rematchLabel = "Play Again", coinsWon = 0 }) {
   const [sharing, setSharing] = useState(false);
   const [downloading, setDownloading] = useState(false);
 
-  const makeCard = () => drawSummaryCard(winner, players, themeName || "Snakes & Ladders");
+  const makeCard = () => drawSummaryCard(winner, players, themeKey || "classic", themeName || "Snakes & Ladders");
 
   const shareSummary = async () => {
     if (!winner || !players) return;
     setSharing(true);
     try {
-      const dataUrl = makeCard();
+      const dataUrl = await makeCard();
       const blob = await (await fetch(dataUrl)).blob();
       const file = new File([blob], "snakes-ladders-summary.png", { type: "image/png" });
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
@@ -183,12 +256,12 @@ export function WinnerDialog({ winner, players, themeName, onPlayAgain, onHome, 
     setSharing(false);
   };
 
-  const downloadSummary = () => {
+  const downloadSummary = async () => {
     if (!winner || !players) return;
     setDownloading(true);
     try {
       const a = document.createElement("a");
-      a.href = makeCard();
+      a.href = await makeCard();
       a.download = "snakes-ladders-summary.png";
       a.click();
       toast.success("Picture downloaded! Find it in your Downloads folder.");

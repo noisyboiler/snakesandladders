@@ -446,20 +446,25 @@ class WinRecord(BaseModel):
 async def record_win(rec: WinRecord, history: Optional[dict] = None):
     name_key = rec.name.strip().lower()[:30]
     now = datetime.now(timezone.utc)
-    await db.wins_log.insert_one({
-        "name_key": name_key, "name": rec.name[:30], "avatar": rec.avatar,
-        "country": rec.country, "theme": rec.theme, "rolls": rec.rolls, "ts": now,
-    })
-    await db.player_stats.update_one(
-        {"name_key": name_key},
-        {
-            "$inc": {"wins": 1},
-            "$min": {"best_rolls": rec.rolls if rec.rolls > 0 else 999},
-            "$set": {"name": rec.name[:30], "avatar": rec.avatar, "country": rec.country, "last_win": now},
-            "$setOnInsert": {"name_key": name_key},
-        },
-        upsert=True,
-    )
+    mode = (history or {}).get("mode", "bots")
+    # Fair Rankings (Round 57): only robot and World Match wins count toward the
+    # leaderboard, World Cup and badges — "Play with Friends on This Device" never does.
+    ranked = mode != "pass"
+    if ranked:
+        await db.wins_log.insert_one({
+            "name_key": name_key, "name": rec.name[:30], "avatar": rec.avatar,
+            "country": rec.country, "theme": rec.theme, "rolls": rec.rolls, "ts": now,
+        })
+        await db.player_stats.update_one(
+            {"name_key": name_key},
+            {
+                "$inc": {"wins": 1},
+                "$min": {"best_rolls": rec.rolls if rec.rolls > 0 else 999},
+                "$set": {"name": rec.name[:30], "avatar": rec.avatar, "country": rec.country, "last_win": now},
+                "$setOnInsert": {"name_key": name_key},
+            },
+            upsert=True,
+        )
     if history and history.get("user_id"):
         await db.game_history.insert_one({
             "user_id": history["user_id"],
@@ -472,9 +477,9 @@ async def record_win(rec: WinRecord, history: Optional[dict] = None):
             "ts": now,
         })
         # win reward: coins + a random snake picture gift for the winner's home page.
-        # Round 56: "Play with Friends on This Device" games share one screen, so the
-        # signed-in player gets NO gifts or coins there — only online and robot wins pay.
-        if history.get("mode") != "pass":
+        # Round 56/57: "Play with Friends on This Device" gets NO gifts, coins, or
+        # leaderboard/World Cup/badge credit — only online and robot wins count.
+        if ranked:
             coins = random.randint(5, 10)
             await db.reward_stats.update_one(
                 {"user_id": history["user_id"]},
@@ -965,7 +970,9 @@ SNAKE_PHOTO_SLUGS = {name: re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") f
 
 
 @api.get("/snake-photos/{slug}")
-async def snake_photo(slug: str):
+async def snake_photo(slug: str, response: Response):
+    response.headers["Access-Control-Allow-Origin"] = "*"
+    response.headers["Cache-Control"] = "public, max-age=86400"
     safe = re.sub(r"[^a-z0-9\-]", "", slug.lower())[:60]
     for ext in ("png", "jpg", "jpeg"):
         f = SNAKE_PHOTO_DIR / f"{safe}.{ext}"

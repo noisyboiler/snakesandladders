@@ -1638,6 +1638,7 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
         winner={showWinDialog ? winner : null}
         players={players}
         themeName={THEMES[theme]?.name || "Snakes & Ladders"}
+        themeKey={theme}
         rematchLabel={mode === "online" ? (rematchState === "waiting" ? "Waiting for rival..." : "Rematch!") : mode === "spectate" ? "Back to Home" : "Play Again"}
         coinsWon={mode !== "spectate" ? coinsWon : 0}
         onPlayAgain={() => { if (mode === "online") { requestRematch(); } else if (mode === "spectate") { onExit(); } else { winSent.current = false; replayDone.current = false; winnerPosRef.current = null; coinBaseline.current += coinsWon; setCoinsWon(0); setCoinMilestone(0); setLocalRolls({}); setPlayers(buildPlayers(mode, config.count, user?.name)); setTurn(0); setWinner(null); setLastRoll(null); setDiceFace(1); setLog(["New game begins!"]); } }}
