@@ -496,3 +496,14 @@ Note: Rounds 74–75 were interrupted (execution paused) before finishing — ch
 ## Round 78 (user request, verbatim)
 "add meta sign in"
 Context: Facebook/Meta login needs the owner's own Meta developer app (App ID + App Secret). Meta accounts are only for ages 13+. PENDING: user confirmation + keys.
+
+## Round 78 (user request, verbatim)
+"put dice underneath online users list"
+- The online users list is the right-side "Online now" panel. Put the dice right under that panel, in the same column. If this is unclear for some screens, use your best judgment; the user prefers quick working results. Keep it working on phones too.
+
+## Round 79 (user request, verbatim)
+"if a user clicks on the dice, start a random game against robotsd"
+- This is the dice placed under the online users list (Round 78). Clicking it starts the same random game as "Instant Game vs Robots" (random world, robot count and board length).
+
+## Round 80 (agreed with user)
+Home-page dice is mainly for new visitors as a quick "just play" button. Add a small friendly label such as "Tap to play!" so first-time visitors know they can click it.

@@ -50,7 +50,7 @@ export function OnlinePanel({
   // rectangle with square corners, tidy and readable, light and dark mode.
   if (!user) {
     return (
-      <aside className="w-full lg:w-72 shrink-0 lg:mt-2 border-[3px] border-slate-900 bg-white p-4 shadow-[0_5px_0_0_rgba(15,23,42,0.9)]" data-testid="online-panel">
+      <aside className="w-full shrink-0 lg:mt-2 border-[3px] border-slate-900 bg-white p-4 shadow-[0_5px_0_0_rgba(15,23,42,0.9)]" data-testid="online-panel">
         <div className="flex items-center gap-2 mb-2">
           {onlineDot}
           <span className="font-display font-bold text-sm">Online now</span>
@@ -87,7 +87,7 @@ export function OnlinePanel({
   }
 
   return (
-    <aside className="w-full lg:w-72 shrink-0 lg:mt-2 border-[3px] border-slate-900 bg-white p-4 shadow-[0_5px_0_0_rgba(15,23,42,0.9)]" data-testid="online-panel">
+    <aside className="w-full shrink-0 lg:mt-2 border-[3px] border-slate-900 bg-white p-4 shadow-[0_5px_0_0_rgba(15,23,42,0.9)]" data-testid="online-panel">
       <div className="flex items-center gap-2 mb-2">
         {onlineDot}
         <span className="font-display font-bold text-sm">Online now</span>

@@ -461,7 +461,15 @@
 ## Implemented (2026-12-28, Round 77 — email + password sign-in)
 - New "Email & Password" sign-in alongside Google and the email magic link, with the same grown-up check first. Sign up (optional player name) and sign in; passwords are pbkdf2-hashed, never stored plain. Signing up with an email that already has a password is rejected; wrong passwords rejected. Chosen-name and privacy rules apply as for other accounts. Verified: signup works (name chosen), duplicate signup rejected, correct signin works, wrong password rejected
 
+## Implemented (2026-12-28, Round 78 — dice under the users list)
+- In the game screen's right column, the players list (Race Positions) is now on TOP and the dice (with the Best-roll hint) sits UNDERNEATH it, in the same column. Verified on desktop (positions y=407, dice y=814) and on a 390px phone (positions y=1090, dice y=1497); the Best-roll hint still shows. Note: the other Round 78 request — Meta/Facebook sign-in — needs the owner's own Meta developer app (App ID + App Secret) and is 13+ only; it's PENDING user confirmation and keys, so it is NOT built yet
+
+## Implemented (2026-12-28, Round 78 correction + Round 79 — home-page quick-game dice)
+- Correction: the "online users list" is the HOME PAGE right-side "Online now" panel. A clickable dice now sits directly under that panel in the same column (stacked neatly on phones). The in-game Race Positions/dice reorder from Round 78 is left in place (it doesn't hurt the game)
+- Round 79: clicking the home-page dice ("Roll for a quick game!") starts a random game against robots — exactly like "Instant Game vs Robots" (random world, robot count and board length). Verified: desktop dice under the Online now panel (same column) started a random robot game (Underwater Reef Kingdom); on a 390px phone it stacks under the panel and started a random game (Frozen Aurora Peaks)
+
 ## Backlog (prioritized)
+- Meta/Facebook sign-in: needs owner's Meta App ID + App Secret (13+ accounts only) — awaiting keys
 - P0: none blocking
 - P1: Player profile page (trophy history, avatar pick, country flag pick so leaderboard shows real flags)
 - P1: Online rematch button + in-game emotes for World Match

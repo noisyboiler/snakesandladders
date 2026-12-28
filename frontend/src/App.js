@@ -1686,6 +1686,27 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
         </div>
 
         <div className="flex flex-col gap-6">
+
+          <div className="border-[3px] border-slate-900 rounded-3xl bg-white p-5 shadow-[0_8px_0_0_rgba(15,23,42,0.9)]" data-testid="positions-panel">
+            <div className="font-display font-bold mb-3">Race Positions</div>
+            <div className="space-y-2">
+              {[...players]
+                .map((p, idx) => ({ ...p, idx }))
+                .sort((a, b) => b.pos - a.pos)
+                .map((p, rank) => (
+                  <StandingsRow
+                    key={p.idx}
+                    p={p}
+                    rank={rank}
+                    boardLen={boardLen}
+                    isTurn={p.idx === turn && !winner}
+                    isYou={p.idx === youIdx && mode === "online"}
+                    delta={rankDelta[p.idx]}
+                  />
+                ))}
+            </div>
+          </div>
+
           <div className="border-[3px] border-slate-900 rounded-3xl bg-white p-6 shadow-[0_8px_0_0_rgba(15,23,42,0.9)] flex flex-col items-center">
             {isSpectator ? (
               <div className="flex flex-col items-center gap-3 py-4" data-testid="spectator-panel">
@@ -1819,26 +1840,6 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
               </div>
             </div>
           )}
-
-          <div className="border-[3px] border-slate-900 rounded-3xl bg-white p-5 shadow-[0_8px_0_0_rgba(15,23,42,0.9)]" data-testid="positions-panel">
-            <div className="font-display font-bold mb-3">Race Positions</div>
-            <div className="space-y-2">
-              {[...players]
-                .map((p, idx) => ({ ...p, idx }))
-                .sort((a, b) => b.pos - a.pos)
-                .map((p, rank) => (
-                  <StandingsRow
-                    key={p.idx}
-                    p={p}
-                    rank={rank}
-                    boardLen={boardLen}
-                    isTurn={p.idx === turn && !winner}
-                    isYou={p.idx === youIdx && mode === "online"}
-                    delta={rankDelta[p.idx]}
-                  />
-                ))}
-            </div>
-          </div>
 
           <div className="border-[3px] border-slate-900 rounded-3xl bg-white p-5 shadow-[0_8px_0_0_rgba(15,23,42,0.9)]">
             <div className="font-display font-bold mb-2">Adventure Log</div>
@@ -2421,33 +2422,48 @@ function Home() {
                 <ShareButtons compact user={user} />
               </div>
             </div>
-            {checked && (
-              <OnlinePanel
-                user={user}
-                onlineUsers={onlineUsers}
-                onlineCount={onlineCount}
-                signedCount={signedCount}
-                anonCount={anonCount}
-                onlineCountries={onlineCountries}
-                onGoogle={onGoogle}
-                friendCode={friendCode}
-                friendQuery={friendQuery}
-                setFriendQuery={setFriendQuery}
-                foundFriend={foundFriend}
-                setFoundFriend={setFoundFriend}
-                findFriend={findFriend}
-                copyFriendCode={() => { navigator.clipboard?.writeText(friendCode); toast.success("Code copied!"); }}
-                selectedExplorers={selectedExplorers}
-                toggleExplorer={toggleExplorer}
-                openChallengePicker={openChallengePicker}
-                openGroupChallengePicker={openGroupChallengePicker}
-                setSelectedExplorers={setSelectedExplorers}
-                challenging={challenging}
-                wsLive={wsLive}
-                liveGames={liveGames}
-                onWatch={startSpectate}
-              />
-            )}
+            <div className="w-full lg:w-72 shrink-0 flex flex-col gap-4">
+              {checked && (
+                <OnlinePanel
+                  user={user}
+                  onlineUsers={onlineUsers}
+                  onlineCount={onlineCount}
+                  signedCount={signedCount}
+                  anonCount={anonCount}
+                  onlineCountries={onlineCountries}
+                  onGoogle={onGoogle}
+                  friendCode={friendCode}
+                  friendQuery={friendQuery}
+                  setFriendQuery={setFriendQuery}
+                  foundFriend={foundFriend}
+                  setFoundFriend={setFoundFriend}
+                  findFriend={findFriend}
+                  copyFriendCode={() => { navigator.clipboard?.writeText(friendCode); toast.success("Code copied!"); }}
+                  selectedExplorers={selectedExplorers}
+                  toggleExplorer={toggleExplorer}
+                  openChallengePicker={openChallengePicker}
+                  openGroupChallengePicker={openGroupChallengePicker}
+                  setSelectedExplorers={setSelectedExplorers}
+                  challenging={challenging}
+                  wsLive={wsLive}
+                  liveGames={liveGames}
+                  onWatch={startSpectate}
+                />
+              )}
+              {/* Round 78/79: a dice under the Online now panel; clicking starts a random robot game */}
+              <button
+                data-testid="home-dice-quick-game"
+                onClick={() => quickStart()}
+                className="toy-btn w-full border-[3px] border-slate-900 bg-amber-300 p-4 shadow-[0_5px_0_0_rgba(15,23,42,0.9)] flex items-center gap-3 hover:bg-slate-900 group"
+                aria-label="Roll the dice for a random robot game"
+              >
+                <span className="text-4xl transition-transform duration-300 group-hover:rotate-12 group-hover:scale-110">🎲</span>
+                <span className="text-left">
+                  <span className="block font-display font-extrabold text-sm text-slate-900 group-hover:text-white">Roll for a quick game!</span>
+                  <span className="block text-xs font-semibold text-slate-700 group-hover:text-slate-300">Random world, robots &amp; board</span>
+                </span>
+              </button>
+            </div>
           </div>
           <Setup user={user} onGoogle={onGoogle} onStart={startLocal} onOnline={startOnline} onlineState={onlineState} onCancelSearch={cleanupWs} onMagicRequest={requestMagicLink} onlineUsers={onlineUsers} onChallengePlayers={challengeOnlinePlayers} onPasswordAuth={passwordAuth} />
           {user && liveGames.length > 0 && (
