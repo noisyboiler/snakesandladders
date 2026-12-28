@@ -3,3 +3,4 @@
 - School pilot ideas: teacher dashboard, class leaderboard, printable class invite sheet
 - For 11-13 class pilot: class leaderboard, class vs class world cup, teacher view
 - REJECTED: Meta/Facebook sign-in (user removed it). Never re-suggest.
+- REJECTED: friends-only watching option for Watch Live.

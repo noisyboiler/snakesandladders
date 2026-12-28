@@ -540,3 +540,8 @@ Home-page dice is mainly for new visitors as a quick "just play" button. Add a s
 underneath "Join the World Expedition" write "To play others, we need just the most basic of your private details. Read our terms, privacy and values to understand better. Contact us too. Thank you if you chose join the fun. You can play robots if you prefer to stay anonymous; no hard feelings."
 - Use this text exactly, with one small grammar fix: "Thank you if you choose to join the fun."
 - Make "terms", "privacy", "values" and "Contact us" links to the existing pages, and "play robots" start the instant robot game.
+
+## Round 87 (user request, verbatim)
+"show list of live games and allow signed in users to voyeur. non signed in players should be prompted to join and watch."
+- "Voyeur" = the existing Watch Live spectating (keep the name "Watch Live"; don't use the word voyeur on the site).
+- Show the list of live games clearly to everyone. Only signed-in users can actually watch. Signed-out visitors who tap Watch get a friendly prompt to sign in / join, and after joining they go on to watch that game.

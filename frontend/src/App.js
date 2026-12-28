@@ -2096,6 +2096,7 @@ function Home() {
   const [wsLive, setWsLive] = useState(false); // Round 69: is the live game connection up?
   const [showMessages, setShowMessages] = useState(false); // Round 70
   const [unreadMessages, setUnreadMessages] = useState(0); // Round 70
+  const [pendingSpectate, setPendingSpectate] = useState(null); // Round 87: watch after joining
   const [invite, setInvite] = useState(null); // {key,name,avatar,country,theme}
   const [challenging, setChallenging] = useState(null);
   const [selectedExplorers, setSelectedExplorers] = useState([]);
@@ -2209,6 +2210,23 @@ function Home() {
     connectWs();
   }, [user, connectWs]);
 
+  // Round 87: after a signed-out visitor joins to watch a game, start watching it.
+  useEffect(() => {
+    if (user && pendingSpectate) {
+      const roomId = pendingSpectate;
+      setPendingSpectate(null);
+      // small delay so the WS is connected before we send the spectate request
+      const t = setTimeout(() => {
+        const ws = connectWs();
+        if (ws && ws.readyState === WebSocket.OPEN) {
+          sfx.go();
+          ws.send(JSON.stringify({ type: "spectate", room_id: roomId }));
+        }
+      }, 800);
+      return () => clearTimeout(t);
+    }
+  }, [user, pendingSpectate, connectWs]);
+
   // Round 69: also load the online summary over plain HTTP so the box populates on any
   // domain even if the live WebSocket upgrade is blocked. WS still gives live updates.
   useEffect(() => {
@@ -2320,7 +2338,15 @@ function Home() {
     }
   };
 
+  // Round 87: signed-in users watch directly; signed-out visitors are prompted to join,
+  // then watch that game after joining.
   const startSpectate = (roomId) => {
+    if (!user) {
+      setPendingSpectate(roomId);
+      toast.info("Sign in to watch this game live — it only takes a moment! 👀");
+      onGoogle();
+      return;
+    }
     const ws = connectWs();
     if (!ws || ws.readyState !== WebSocket.OPEN) { toast.error("Still connecting... try again!"); return; }
     sfx.go();

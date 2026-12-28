@@ -16,3 +16,4 @@
 - Home-page clickable dice is mainly for new visitors as a quick 'just play' entry (user chose a).
 - Expects Facebook sign-in to be used mostly by older teens (13+) playing themselves (user chose b).
 - Asked to remove Facebook sign-in after deploying (Dec 2026). Do not re-pitch Meta/Facebook sign-in.
+- Watch Live: any signed-in user can watch any live game; no friends-only option (user chose b).

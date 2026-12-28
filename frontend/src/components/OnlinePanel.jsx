@@ -45,6 +45,30 @@ export function OnlinePanel({
 
   const sorted = [...onlineUsers].sort((a, b) => Number(Boolean(a.busy)) - Number(Boolean(b.busy)));
 
+  // Round 87: the live-games list shown to EVERYONE. Signed-in users can watch directly;
+  // signed-out visitors get a friendly prompt to join, then watch that game after joining.
+  const WatchLiveBlock = (
+    liveGames.length > 0 ? (
+      <div className="mt-3" data-testid="watch-live-section">
+        <div className="flex items-center gap-1.5 mb-1.5">
+          <span className="relative flex h-2 w-2 shrink-0"><span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span><span className="relative inline-flex rounded-full h-2 w-2 bg-rose-500"></span></span>
+          <span className="font-display font-bold text-xs">Watch Live</span>
+        </div>
+        <div className="space-y-1.5 max-h-[180px] overflow-y-auto">
+          {liveGames.map((g, i) => (
+            <div key={g.room_id} className="flex items-center gap-2 border-2 border-slate-900/20 bg-rose-50 px-2 py-1.5" data-testid={`watch-live-${i}`}>
+              <div className="flex-1 min-w-0">
+                <div className="font-display font-bold text-xs truncate">{g.players.map((p) => `${p.avatar} ${p.name}`).join(" vs ")}</div>
+                <div className="text-[10px] font-semibold text-slate-500">{g.spectators} watching</div>
+              </div>
+              <button data-testid={`watch-live-button-${i}`} onClick={() => onWatch(g.room_id)} className="toy-btn bg-rose-400 px-2 py-1 font-display font-bold text-[10px] hover:bg-slate-900 hover:text-white shrink-0">👀 Watch</button>
+            </div>
+          ))}
+        </div>
+      </div>
+    ) : null
+  );
+
   // Round 71: chosen player names are shown to EVERYONE (signed out too). Only chosen
   // names + avatar + flag — never emails or real profile names. Round 71 detail: clean
   // rectangle with square corners, tidy and readable, light and dark mode.
@@ -79,6 +103,7 @@ export function OnlinePanel({
             <div className="font-display font-bold text-xs on-bright"><TickingNumber value={anonCount} testid="anon-explorers-count" /> guest{anonCount === 1 ? "" : "s"} watching</div>
           </div>
         )}
+        {WatchLiveBlock}
         <button data-testid="online-signin-button" onClick={onGoogle} className="toy-btn mt-3 w-full bg-emerald-400 px-4 py-2.5 font-display font-bold text-sm hover:bg-slate-900 hover:text-white">
           Sign in to challenge them
         </button>
@@ -167,25 +192,7 @@ export function OnlinePanel({
           <div className="font-display font-bold text-xs on-bright"><TickingNumber value={anonCount} testid="anon-explorers-count" /> guest{anonCount === 1 ? "" : "s"} watching</div>
         </div>
       )}
-      {liveGames.length > 0 && (
-        <div className="mt-3" data-testid="watch-live-section">
-          <div className="flex items-center gap-1.5 mb-1.5">
-            <span className="relative flex h-2 w-2 shrink-0"><span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span><span className="relative inline-flex rounded-full h-2 w-2 bg-rose-500"></span></span>
-            <span className="font-display font-bold text-xs">Watch Live</span>
-          </div>
-          <div className="space-y-1.5 max-h-[180px] overflow-y-auto">
-            {liveGames.map((g, i) => (
-              <div key={g.room_id} className="flex items-center gap-2 border-2 border-slate-900/20 bg-rose-50 px-2 py-1.5" data-testid={`watch-live-${i}`}>
-                <div className="flex-1 min-w-0">
-                  <div className="font-display font-bold text-xs truncate">{g.players.map((p) => `${p.avatar} ${p.name}`).join(" vs ")}</div>
-                  <div className="text-[10px] font-semibold text-slate-500">{g.spectators} watching</div>
-                </div>
-                <button data-testid={`watch-live-button-${i}`} onClick={() => onWatch(g.room_id)} className="toy-btn bg-rose-400 px-2 py-1 font-display font-bold text-[10px] hover:bg-slate-900 hover:text-white shrink-0">👀 Watch</button>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
+      {WatchLiveBlock}
     </aside>
   );
 }

@@ -498,6 +498,9 @@
 ## Implemented (2026-12-28, Round 86 — welcome note under "Join the World Expedition")
 - Added the requested note (with the "choose to join" grammar fix) under "Join the World Expedition": "To play others, we need just the most basic of your private details. Read our terms, privacy and values to understand better. Contact us too. Thank you if you choose to join the fun. You can play robots if you prefer to stay anonymous; no hard feelings." The words terms, privacy, values and Contact us link to the existing pages, and "play robots" starts the instant robot game. Verified: the note renders, all four links work, and "play robots" starts a random robot game (fixed an initial quickStart-not-defined error by passing it as a prop)
 
+## Implemented (2026-12-28, Round 87 — Watch Live list for everyone, sign-in prompt to watch)
+- The "Watch Live" list (the user-facing name; "voyeur" is NOT used on the site) now shows to EVERYONE, signed in or out, in the online panel. Only signed-in users can actually watch. Signed-out visitors who tap 👀 Watch get a friendly prompt ("Sign in to watch this game live — it only takes a moment! 👀") plus the usual grown-up check, and after joining they go on to watch that game (a pending-watch is remembered through sign-in). Verified: signed-out saw the live game "WatcherOne vs WatcherTwo" with a Watch button; tapping Watch prompted sign-in without opening the game; the list also shows for signed-in users (direct watch, as Round 74)
+
 ## Backlog (prioritized)
 - OAuth sign-ins: awaiting each provider's free developer-app secrets (Microsoft/Discord/GitHub/Twitch/X) — code is ready, buttons appear when keys are set
 - Passkeys: full create/get flow needs a real device authenticator to test end-to-end (not testable headless); begin/complete endpoints verified
