@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { THEMES, COUNTRIES, AVATARS } from "../gameLogic";
+import { THEMES, COUNTRIES, AVATAR_SHOP } from "../gameLogic";
 import { DailyChest } from "./DailyChest";
 import { ParentalControls } from "./ParentalControls";
 import { FlagPassport } from "./FlagPassport";
@@ -18,6 +18,39 @@ export function TrophyCase({ onBack }) {
   const [name, setName] = useState("");
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [buying, setBuying] = useState(null);
+
+  const buyAvatar = async (emoji) => {
+    if (buying) return;
+    setBuying(emoji);
+    sfx.click();
+    const res = await fetch(`${API}/profile/buy-avatar`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify({ emoji }),
+    }).catch(() => null);
+    setBuying(null);
+    if (res && res.ok) {
+      const d = await res.json();
+      setData((prev) => {
+        const owned = d.owned_avatars || prev.reward?.owned_avatars || [];
+        if (!owned.includes(emoji)) owned.push(emoji);
+        return { ...prev, reward: { ...prev.reward, coins: d.coins, owned_avatars: owned } };
+      });
+      // re-fetch so the coin balance is always the server's truth
+      fetch(`${API}/profile/me`, { credentials: "include" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((fresh) => { if (fresh) setData(fresh); })
+        .catch(() => {});
+      setAvatar(emoji);
+      sfx.win();
+      toast.success(`🎉 ${emoji} is yours! Press Save My Badge to wear it.`);
+    } else {
+      const err = res ? await res.json().catch(() => ({})) : {};
+      toast.error(err.detail || "Not enough coins — win games to earn more!");
+    }
+  };
 
   const onUpload = async (e) => {
     const file = e.target.files?.[0];
@@ -186,18 +219,36 @@ export function TrophyCase({ onBack }) {
       <div className="border-[3px] border-slate-900 rounded-3xl bg-white p-6 sm:p-8 shadow-[0_8px_0_0_rgba(15,23,42,0.9)] mb-8" data-testid="badge-picker">
         <h3 className="font-display font-bold text-xl mb-4">Pick your explorer badge</h3>
         <div className="mb-5">
-          <div className="text-xs font-bold uppercase tracking-[0.2em] text-slate-500 mb-2">Avatar</div>
+          <div className="flex items-center gap-2 mb-2 flex-wrap">
+            <div className="text-xs font-bold uppercase tracking-[0.2em] text-slate-500">Avatar Shop</div>
+            <span className="inline-flex items-center gap-1 bg-amber-300 border-2 border-slate-900 rounded-full px-2.5 py-0.5 text-xs font-extrabold on-bright" data-testid="avatar-shop-coins">
+              🪙 {data.reward?.coins || 0} coins
+            </span>
+            <span className="text-[11px] font-semibold text-slate-500">Win games to earn coins, then spend them here!</span>
+          </div>
           <div className="flex flex-wrap gap-2 items-center">
-            {AVATARS.map((a) => (
-              <button
-                key={a}
-                data-testid={`avatar-pick-${a}`}
-                onClick={() => { setAvatar(a); sfx.click(); }}
-                className={`toy-btn w-12 h-12 rounded-xl text-2xl bg-white ${avatar === a ? "ring-4 ring-amber-400 bg-amber-50" : ""}`}
-              >
-                {a}
-              </button>
-            ))}
+            {AVATAR_SHOP.map((item) => {
+              const a = item.emoji;
+              const owned = item.price === 0 || (data.reward?.owned_avatars || []).includes(a);
+              return (
+                <div key={a} className="relative">
+                  <button
+                    data-testid={`avatar-pick-${a}`}
+                    onClick={() => owned ? (setAvatar(a), sfx.click()) : buyAvatar(a)}
+                    disabled={buying === a}
+                    title={owned ? a : `${a} — costs ${item.price} coins`}
+                    className={`toy-btn w-12 h-12 rounded-xl text-2xl bg-white ${avatar === a ? "ring-4 ring-amber-400 bg-amber-50" : ""} ${!owned ? "opacity-70" : ""}`}
+                  >
+                    {buying === a ? "⏳" : a}
+                  </button>
+                  {!owned && (
+                    <span className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 bg-slate-900 text-amber-300 text-[9px] font-extrabold rounded-full px-1.5 py-px whitespace-nowrap pointer-events-none" data-testid={`avatar-price-${a}`}>
+                      🪙{item.price}
+                    </span>
+                  )}
+                </div>
+              );
+            })}
             <label data-testid="avatar-upload-label" className={`toy-btn w-12 h-12 rounded-xl bg-violet-200 flex items-center justify-center cursor-pointer hover:bg-violet-300 ${avatar.startsWith("/api/") ? "ring-4 ring-violet-400" : ""}`} title="Upload a drawing or cartoon picture — not a photo of your face">
               {uploading ? <span className="text-lg">⏳</span> : <Upload size={20} />}
               <input data-testid="avatar-upload-input" type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={onUpload} disabled={uploading} />

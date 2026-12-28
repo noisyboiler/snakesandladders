@@ -33,6 +33,7 @@ Each world has its own colors and its own snake and ladder layout.
 - /world/space — Space board page: Cosmic Rocket Run snakes and ladders.
 - /world/safari — Safari board page: Savanna Sunset Trek snakes and ladders.
 - /world/underwater — Underwater board page: Underwater Reef Kingdom snakes and ladders.
+- /world/party — Party Lights board page: Party Lights Disco Night snakes and ladders.
 - /hall-of-fame — past weekly World Cup champions.
 - /privacy — privacy policy (child-friendly: no ads, no free chat, minimal data).
 - /data-protection — data protection practices for players and parents.

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
 import { sfx } from "../sounds";
-import { Star } from "lucide-react";
+import { Star, Coins } from "lucide-react";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
@@ -73,6 +73,9 @@ export function DailyChest({ user, compact = false }) {
           </div>
           <div className="text-xs font-bold mt-1 on-bright-soft">
             {status.streak} day streak · {status.total_stars} ⭐ total
+          </div>
+          <div className="flex items-center gap-1.5 mt-1.5 font-display font-bold text-sm text-amber-600" data-testid="coin-balance">
+            <Coins size={16} /> {status.coins || 0} coins · win games to earn more!
           </div>
         </div>
       </div>

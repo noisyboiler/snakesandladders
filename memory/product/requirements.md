@@ -268,3 +268,36 @@ Context: in a game, the dice panel sits beside the board on wide screens and bel
 - (Round 46, user verbatim) "when use spacebar, do not scroll down to dice"
 Context: rolling with the spacebar (Round 38) currently moves the page down to the dice; the board should stay in view.
 - (Round 45 safety decision, user chose) Snake picture gifts can only be sent to friends the player has added with a friend code or has played with before — not to any player by name.
+
+## Round 47 (user request, verbatim)
+"show your home page link when signed in
+collect coins when win game
+allow download of "share photo""
+Context: signed-in players have their own home-page content (Snake Picture Wall, Round 45) plus Trophy Case, Game History, Field Guide pages. The "📸 Share Picture" button (Round 43) is in the end-of-game winner dialog; the user wants a clear way to download that picture.
+
+## Round 48 (user request, verbatim)
+"the more coins you have, the more yoiu can customise your avatar"
+Context: coins are collected by winning games (Round 47). Avatars today: animal emoji avatars, chest-unlocked surprise avatars, and uploaded drawings/cartoons (no real faces).
+- (Round 48, user verbatim) "show play history on players home page"
+Context: a separate Game History page already exists (Round 37, linked from the Trophy Case, last 60 games). The user wants play history shown on the signed-in player's home page too.
+- (Round 47, user verbatim) "when signed in, make the link the players home page much more obvious
+and always have a link in the header to it"
+- (Round 48, user verbatim) "add links to the text on the scroller"
+Context: the scrolling marquee strip under the header (e.g. "Roll The Dice · Climb The Ladders · Dodge The Snakes · Reach Square 100").
+- (Round 48, user verbatim) "add a footer link "history of snakes and ladders" which uses AI to answer in a popup"
+Integration: AI text with Gemini 3 Flash on the Emergent universal key (no user key needed). Site-wide rule applies: "make this child friendly".
+- (Round 48, user verbatim) "allow players to customise how many squares on a board, in denomations of 10. default 100.
+instand game should chose random theme, random bot count and random board length."
+Context: every world (8 boards incl. Classic) currently has a fixed 100-square layout with its own snakes, ladders and special squares. Instant Game vs Robots already picks a random world and a random robot count (incl. Mega Robot Race); this adds a random board length.
+- (Round 48, user verbatim) "add "acid rave" themed board"
+Context: a 9th board alongside the 8 existing ones; like the others it should get its own world page, sitemap entry, badge, night colours, printable board and snake species. Name pending user decision (see below).
+- (Round 48 decision, user chose) Keep the board name "Acid Rave".
+- (Round 48, user verbatim) "change "acid rave" to "party lights"" — final board name is "Party Lights" (replaces "Acid Rave" everywhere).
+
+## Bug (user, verbatim)
+"when in full screen, the snake info does not show. add as an overlay that the player can close."
+Expected: in full-screen board mode, hovering/tapping a snake shows its info (species, facts) as an overlay on top of the full-screen board, with a close button.
+
+## Round 49 (user request, verbatim)
+"allow player to adjust board size even when in full screen mode"
+Context: the − / % / + board size controls (Round 34) are currently hidden in full-screen mode.

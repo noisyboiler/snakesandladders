@@ -45,6 +45,10 @@ const WORLD_COPY = {
     intro: "Play snakes and ladders just like the original family board game! The Classic Family Board keeps it timeless — warm cream squares, bright green snakes and honest wooden ladders, exactly how generations have played around the kitchen table. No mystery squares, no tricks — just the pure traditional race to square 100 and the Golden Trophy.",
     tips: ["The famous square-28 ladder climbs all the way to 84 — the classic shortcut!", "Watch for the big green snakes on 99, 95 and 92 guarding the top rows.", "This board uses the traditional layout with no mystery squares — pure snakes and ladders."],
   },
+  party: {
+    intro: "Play snakes and ladders under the party lights! The Party Lights Disco Night board glows in neon purples and pinks — climb the glow-stick ladders toward the disco-ball trophy, but watch out for the disco slides that sweep you off the dance floor. The Green Tree Pythons have coiled into party loops, and a Rattlesnake is shaking its tail like a maraca!",
+    tips: ["The glow ladder on square 28 stretches all the way to 76 — the DJ's shortcut!", "Square 80 climbs to 98: one roll from the Golden Trophy!", "Disco slides guard squares 93 and 97 — the last row is a real dance-off!"],
+  },
 };
 
 function setMeta(name, content, attr = "name") {
@@ -136,7 +140,7 @@ export function WorldPage() {
             <div className="grid grid-cols-3 gap-3 mb-8">
               {[
                 { n: ladderCount, label: "Magic Ladders" },
-                { n: snakeCount, label: theme.key === "space" ? "Comet Slides" : theme.key === "arctic" ? "Polar Slides" : theme.key === "underwater" ? "Octopus Slides" : theme.key === "safari" ? "Python Slides" : "Snakes" },
+                { n: snakeCount, label: theme.key === "space" ? "Comet Slides" : theme.key === "arctic" ? "Polar Slides" : theme.key === "underwater" ? "Octopus Slides" : theme.key === "safari" ? "Python Slides" : theme.key === "party" ? "Disco Slides" : "Snakes" },
                 { n: mysteryCount, label: "Mystery Squares" },
               ].map((s) => (
                 <div key={s.label} className="border-[3px] border-slate-900 rounded-2xl bg-white p-4 text-center" data-testid={`stat-card-${s.label.replace(/\s+/g, "-").toLowerCase()}`}>
@@ -175,7 +179,7 @@ export function WorldPage() {
       <footer className="border-t-[3px] border-slate-900 bg-slate-900 text-white py-8 mt-10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 text-center text-sm text-slate-400 font-semibold">
           <Link to="/" className="text-amber-300 hover:text-amber-200 font-display font-bold">Snakes &amp; Ladders · Uniting The World</Link>
-          <span className="mx-2">·</span> Seven worlds, one golden trophy
+          <span className="mx-2">·</span> Nine worlds, one golden trophy
         </div>
       </footer>
     </div>

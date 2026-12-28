@@ -27,8 +27,10 @@ import HistoryPage from "./components/HistoryPage";
 import SnakeGuide from "./components/SnakeGuide";
 import { SnakeFactCard } from "./components/SnakeFactCard";
 import { SnakeGiftGallery } from "./components/SnakeGiftGallery";
+import { HistoryPopup } from "./components/HistoryPopup";
+import { HomeHistory } from "./components/HomeHistory";
 import { markSnakeMet } from "./gameLogic";
-import { THEMES, TOKENS, BOT_NAMES, applyRoll, delay, themePalette, isDarkMode } from "./gameLogic";
+import { THEMES, TOKENS, BOT_NAMES, BOARD_SIZES, applyRoll, delay, themePalette, isDarkMode } from "./gameLogic";
 import { Link } from "react-router-dom";
 import { sfx, setMuted, isMuted } from "./sounds";
 import { useDarkMode } from "./useDarkMode";
@@ -310,7 +312,14 @@ function Hero({ onPlay, onQuickStart }) {
           <div className="absolute top-1/3 -right-8 bg-amber-300 border-[3px] border-slate-900 rounded-2xl px-4 py-2 font-display font-bold shadow-[0_4px_0_0_rgba(15,23,42,0.9)] rotate-6">🎁 Mystery Squares</div>
         </motion.div>
       </div>
-      <Marquee items={["Roll The Dice", "Climb The Ladders", "Dodge The Snakes", "Reach Square 100", "Win The Golden Trophy", "🇪🇬 Egypt", "🇯🇵 Japan", "🇧🇷 Brazil", "❄️ Arctic", "🚀 Space", "🦒 Safari", "🌊 Underwater", "Mystery Squares Ahead", "Kids Playing Worldwide"]} />
+      <Marquee items={[
+        "Roll The Dice", "Climb The Ladders", "Dodge The Snakes", "Reach Square 100", "Win The Golden Trophy",
+        { label: "🇪🇬 Egypt", href: "/world/egypt" }, { label: "🇯🇵 Japan", href: "/world/japan" },
+        { label: "🇧🇷 Brazil", href: "/world/brazil" }, { label: "❄️ Arctic", href: "/world/arctic" },
+        { label: "🚀 Space", href: "/world/space" }, { label: "🦒 Safari", href: "/world/safari" },
+        { label: "🌊 Underwater", href: "/world/underwater" }, { label: "🎉 Party Lights", href: "/world/party" },
+        "Mystery Squares Ahead", "Kids Playing Worldwide",
+      ]} />
     </section>
   );
 }
@@ -320,6 +329,7 @@ function Setup({ user, onGoogle, onStart, onOnline, onlineState, onCancelSearch,
   const [theme, setTheme] = useState("egypt");
   const [mode, setMode] = useState(null); // null until picked | bots | pass | online
   const [count, setCount] = useState(2);
+  const [boardLen, setBoardLen] = useState(100);
   const [magicEmail, setMagicEmail] = useState("");
   const [magicSending, setMagicSending] = useState(false);
   const [magicSent, setMagicSent] = useState(false);
@@ -474,6 +484,27 @@ function Setup({ user, onGoogle, onStart, onOnline, onlineState, onCancelSearch,
           </div>
         )}
 
+        {mode && (
+          <div className="mb-8" data-testid="board-length-select">
+            <div className="font-display font-bold mb-3">How many squares on the board?</div>
+            <div className="flex gap-2 flex-wrap">
+              {BOARD_SIZES.map((n) => (
+                <button
+                  key={n}
+                  data-testid={`board-length-${n}`}
+                  onClick={() => { sfx.click(); setBoardLen(n); }}
+                  className={`toy-btn rounded-xl w-14 h-14 font-display font-bold text-lg ${boardLen === n ? "bg-slate-900 text-white" : "bg-white hover:bg-amber-300"}`}
+                >
+                  {n}
+                </button>
+              ))}
+            </div>
+            <p className="text-xs font-semibold text-slate-500 mt-2" data-testid="board-length-hint">
+              {boardLen === 100 ? "The classic full race to square 100!" : `A shorter race to square ${boardLen} — great for quick games!`}
+            </p>
+          </div>
+        )}
+
         {onlineState === "searching" ? (
           <div className="flex items-center gap-4 flex-wrap" data-testid="online-searching">
             <div className="toy-card rounded-2xl bg-sky-100 px-6 py-4 flex items-center gap-3">
@@ -490,7 +521,7 @@ function Setup({ user, onGoogle, onStart, onOnline, onlineState, onCancelSearch,
               data-testid="start-game-button"
               onClick={() => {
                 if (!mode) { toast.error("Pick a game mode first — robots, pass & play, or world match!"); return; }
-                mode === "online" ? onOnline(theme, user, false) : onStart(theme, mode, count);
+                mode === "online" ? onOnline(theme, user, false, boardLen) : onStart(theme, mode, count, boardLen);
               }}
               className="toy-btn rounded-2xl bg-emerald-400 px-8 py-4 font-display font-bold text-xl hover:bg-slate-900 hover:text-white flex items-center justify-center gap-2 w-full"
             >
@@ -499,7 +530,7 @@ function Setup({ user, onGoogle, onStart, onOnline, onlineState, onCancelSearch,
             {mode === "online" && (
               <button
                 data-testid="new-friend-match-button"
-                onClick={() => onOnline(theme, user, true)}
+                onClick={() => onOnline(theme, user, true, boardLen)}
                 className="toy-btn rounded-2xl bg-violet-400 px-8 py-4 font-display font-bold text-xl hover:bg-slate-900 hover:text-white flex items-center gap-2"
               >
                 🌍 New Friend Match
@@ -531,6 +562,7 @@ function buildPlayers(mode, count, userName) {
 
 function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinRecorded }) {
   const { theme, mode } = config;
+  const boardLen = config.boardSize || 100;
   const [darkTick, setDarkTick] = useState(0);
   useEffect(() => {
     const obs = new MutationObserver(() => setDarkTick((n) => n + 1));
@@ -547,7 +579,7 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
   const [tumbling, setTumbling] = useState(false);
   const [diceFace, setDiceFace] = useState(1);
   const [lastRoll, setLastRoll] = useState(null);
-  const [log, setLog] = useState([`${t.mascot} Welcome to ${t.name}! Reach cell 100 to win the Golden Trophy!`]);
+  const [log, setLog] = useState([`${t.mascot} Welcome to ${t.name}! Reach cell ${boardLen} to win the Golden Trophy!`]);
   const [mystery, setMystery] = useState(null);
   const [winner, setWinner] = useState(null);
   const [youIdx, setYouIdx] = useState(null);
@@ -570,6 +602,16 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
   const [localRolls, setLocalRolls] = useState({});
   const [twisterChoice, setTwisterChoice] = useState(null); // { roller } — pending Time Twister target pick
   const [snakeCard, setSnakeCard] = useState(null); // species shown in the Fact Card modal
+  const coinBaseline = useRef(null);
+  const [coinsWon, setCoinsWon] = useState(0);
+  useEffect(() => {
+    if (user) {
+      fetch(`${API}/rewards/status`, { credentials: "include" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((s) => { coinBaseline.current = s ? s.coins || 0 : 0; })
+        .catch(() => {});
+    }
+  }, [user]);
   const scrollToBoard = (delay = 0, behavior = "smooth") => {
     const run = () => {
       const el = boardContainerRef.current;
@@ -800,7 +842,7 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
         cursor = ev.to;
         await delay(250);
       } else if (ev.type === "lucky" && extra && cursor !== null) {
-        cursor = Math.min(100, cursor + 3);
+        cursor = Math.min(boardLen, cursor + 3);
         setPlayers((ps) => ps.map((p, i) => (i === extra.roller ? { ...p, pos: cursor } : p)));
       } else {
         await delay(ev.type === "snake" || ev.type === "ladder" ? 650 : 500);
@@ -871,7 +913,7 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
 
     setPlayers((prev) => {
       const draft = prev.map((p) => ({ ...p }));
-      const result = applyRoll(draft, turn, roll, theme);
+      const result = applyRoll(draft, turn, roll, theme, boardLen);
       (async () => {
         await animatePath(draft, turn, result.path);
         setPlayers(draft.map((p) => ({ ...p })));
@@ -879,6 +921,12 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
         if (result.winner) {
           setWinner({ ...draft[turn] });
           maybeRecordWin(draft[turn]);
+          if (user && mode === "pass" && !draft[turn].isBot) {
+            fetch(`${API}/rewards/status`, { credentials: "include" })
+              .then((r) => (r.ok ? r.json() : null))
+              .then((s) => { if (s && s.coins > coinBaseline.current) setCoinsWon(s.coins - coinBaseline.current); })
+              .catch(() => {});
+          }
           if (draft[turn].isBot) reportLocalResult("loss", draft[turn].name);
         } else {
           setTurn(result.next);
@@ -916,6 +964,16 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
     }).then(() => {
       onWinRecorded();
       if (user) {
+        fetch(`${API}/rewards/status`, { credentials: "include" })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((s) => {
+            if (s && s.coins > coinBaseline.current) {
+              const gained = s.coins - coinBaseline.current;
+              setCoinsWon(gained);
+              toast.success(`🪙 You won ${gained} coins!`, { duration: 6000 });
+            }
+          })
+          .catch(() => {});
         fetch(`${API}/gifts`, { credentials: "include" })
           .then((gr) => (gr.ok ? gr.json() : null))
           .then((gd) => {
@@ -966,20 +1024,21 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
   useEffect(() => {
     if (!winner) { replayDone.current = false; winnerPosRef.current = null; setShowWinDialog(true); return; }
     const idx = players.findIndex((p) => p.name === winner.name);
-    if (idx < 0 || players[idx].pos !== 100 || replayDone.current) return;
+    if (idx < 0 || players[idx].pos !== boardLen || replayDone.current) return;
     replayDone.current = true;
     winnerPosRef.current = idx;
     winnerNameRef.current = winner.name;
     setShowWinDialog(false);
     setReplay({ idx, name: winner.name });
-    setPlayers((ps) => ps.map((p, i) => (i === idx ? { ...p, pos: 90 } : p)));
+    const replayFrom = Math.max(1, boardLen - 10);
+    setPlayers((ps) => ps.map((p, i) => (i === idx ? { ...p, pos: replayFrom } : p)));
     pushLog(`🎬 Winning replay! Watch ${winner.name}'s final climb...`);
-    let n = 90;
+    let n = replayFrom;
     replayTimer.current = setInterval(() => {
       n += 1;
       sfx.step();
       setPlayers((ps) => ps.map((p, i) => (i === idx ? { ...p, pos: n } : p)));
-      if (n >= 100) {
+      if (n >= boardLen) {
         clearInterval(replayTimer.current);
         replayTimer.current = null;
         sfx.win();
@@ -995,7 +1054,7 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
   const skipReplay = () => {
     if (replayTimer.current) { clearInterval(replayTimer.current); replayTimer.current = null; }
     const idx = winnerPosRef.current;
-    if (idx != null) setPlayers((ps) => ps.map((p, i) => (i === idx ? { ...p, pos: 100, rungF: undefined, rungTo: undefined } : p)));
+    if (idx != null) setPlayers((ps) => ps.map((p, i) => (i === idx ? { ...p, pos: boardLen, rungF: undefined, rungTo: undefined } : p)));
     setReplay(null);
     setShowWinDialog(true);
   };
@@ -1082,17 +1141,17 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
                 onClick={() => { sfx.click(); setBoardSize((s) => Math.max(50, s - 10)); }}
                 disabled={boardSize <= 50}
                 aria-label="Make board smaller"
-                className="toy-btn rounded-lg bg-white/95 p-1.5 hover:bg-slate-900 hover:text-white disabled:opacity-40"
+                className="board-ctl toy-btn rounded-lg bg-white/95 p-1.5 text-slate-900 hover:bg-slate-900 hover:text-white disabled:opacity-40"
               >
                 <Minus size={14} />
               </button>
-              <span className="bg-white/95 border-2 border-slate-900 rounded-lg px-2 py-0.5 text-xs font-extrabold min-w-[3.2rem] text-center" data-testid="board-size-label">{boardSize}%</span>
+              <span className="board-ctl bg-white/95 border-2 border-slate-900 rounded-lg px-2 py-0.5 text-xs font-extrabold min-w-[3.2rem] text-center text-slate-900" data-testid="board-size-label">{boardSize}%</span>
               <button
                 data-testid="board-size-in"
                 onClick={() => { sfx.click(); setBoardSize((s) => Math.min(150, s + 10)); }}
                 disabled={boardSize >= 150}
                 aria-label="Make board bigger"
-                className="toy-btn rounded-lg bg-white/95 p-1.5 hover:bg-slate-900 hover:text-white disabled:opacity-40"
+                className="board-ctl toy-btn rounded-lg bg-white/95 p-1.5 text-slate-900 hover:bg-slate-900 hover:text-white disabled:opacity-40"
               >
                 <Plus size={14} />
               </button>
@@ -1100,23 +1159,47 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
                 data-testid="board-fullscreen-button"
                 onClick={toggleFullscreen}
                 aria-label="Full screen board"
-                className="toy-btn rounded-lg bg-white/95 p-1.5 hover:bg-slate-900 hover:text-white"
+                className="board-ctl toy-btn rounded-lg bg-white/95 p-1.5 text-slate-900 hover:bg-slate-900 hover:text-white"
               >
                 <Maximize size={14} />
               </button>
             </div>
           )}
           {isFullscreen && (
-            <button
-              data-testid="board-exit-fullscreen-button"
-              onClick={toggleFullscreen}
-              aria-label="Exit full screen"
-              className="absolute top-3 right-3 z-30 toy-btn rounded-xl bg-slate-900 text-amber-300 p-2.5 hover:bg-amber-400 hover:text-slate-900"
-            >
-              <Minimize size={18} />
-            </button>
+            <div className="absolute top-3 right-3 z-30 flex items-center gap-1.5" data-testid="fullscreen-controls">
+              <button
+                data-testid="board-size-out"
+                onClick={() => { sfx.click(); setBoardSize((s) => Math.max(50, s - 10)); }}
+                disabled={boardSize <= 50}
+                aria-label="Make board smaller"
+                className="board-ctl toy-btn rounded-lg bg-white/95 p-1.5 text-slate-900 hover:bg-slate-900 hover:text-white disabled:opacity-40"
+              >
+                <Minus size={14} />
+              </button>
+              <span className="board-ctl bg-white/95 border-2 border-slate-900 rounded-lg px-2 py-0.5 text-xs font-extrabold min-w-[3.2rem] text-center text-slate-900" data-testid="board-size-label">{boardSize}%</span>
+              <button
+                data-testid="board-size-in"
+                onClick={() => { sfx.click(); setBoardSize((s) => Math.min(150, s + 10)); }}
+                disabled={boardSize >= 150}
+                aria-label="Make board bigger"
+                className="board-ctl toy-btn rounded-lg bg-white/95 p-1.5 text-slate-900 hover:bg-slate-900 hover:text-white disabled:opacity-40"
+              >
+                <Plus size={14} />
+              </button>
+              <button
+                data-testid="board-exit-fullscreen-button"
+                onClick={toggleFullscreen}
+                aria-label="Exit full screen"
+                className="toy-btn rounded-lg bg-slate-900 text-amber-300 p-1.5 hover:bg-amber-400 hover:text-slate-900 ml-1"
+              >
+                <Minimize size={16} />
+              </button>
+            </div>
           )}
-          <div style={isFullscreen ? { width: "min(94vmin, 100%)" } : { width: `${boardSize}%`, margin: "0 auto", transition: "width 0.25s ease" }} data-testid="board-size-wrapper">
+          {isFullscreen && (
+            <SnakeFactCard species={snakeCard} onClose={() => setSnakeCard(null)} />
+          )}
+          <div style={isFullscreen ? { width: `calc(min(94vmin, 100%) * ${boardSize / 100})`, transition: "width 0.25s ease" } : { width: `${boardSize}%`, margin: "0 auto", transition: "width 0.25s ease" }} data-testid="board-size-wrapper">
             <BoardDecorations decorations={decorations} />
             <BoardSvg
               theme={theme}
@@ -1124,6 +1207,7 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
               turn={winner ? undefined : turn}
               meIdx={mode === "spectate" ? null : mode === "online" ? youIdx : 0}
               onSnakeClick={(species) => { sfx.click(); setSnakeCard(species); }}
+              size={boardLen}
             />
           </div>
           {turnOverlay && current && !winner && (
@@ -1287,7 +1371,9 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
           </div>
         </div>
       )}
-      <SnakeFactCard species={snakeCard} onClose={() => setSnakeCard(null)} />
+      {!isFullscreen && (
+        <SnakeFactCard species={snakeCard} onClose={() => setSnakeCard(null)} />
+      )}
       {twisterChoice && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4" data-testid="twister-choice-modal">
           <div className="mystery-pop bg-white border-[3px] border-slate-900 rounded-3xl p-8 max-w-sm w-full text-center shadow-[0_8px_0_0_rgba(15,23,42,0.9)]">
@@ -1317,7 +1403,8 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
         players={players}
         themeName={THEMES[theme]?.name || "Snakes & Ladders"}
         rematchLabel={mode === "online" ? (rematchState === "waiting" ? "Waiting for rival..." : "Rematch!") : mode === "spectate" ? "Back to Home" : "Play Again"}
-        onPlayAgain={() => { if (mode === "online") { requestRematch(); } else if (mode === "spectate") { onExit(); } else { winSent.current = false; replayDone.current = false; winnerPosRef.current = null; setLocalRolls({}); setPlayers(buildPlayers(mode, config.count, user?.name)); setTurn(0); setWinner(null); setLastRoll(null); setDiceFace(1); setLog(["New game begins!"]); } }}
+        coinsWon={mode !== "spectate" ? coinsWon : 0}
+        onPlayAgain={() => { if (mode === "online") { requestRematch(); } else if (mode === "spectate") { onExit(); } else { winSent.current = false; replayDone.current = false; winnerPosRef.current = null; coinBaseline.current += coinsWon; setCoinsWon(0); setLocalRolls({}); setPlayers(buildPlayers(mode, config.count, user?.name)); setTurn(0); setWinner(null); setLastRoll(null); setDiceFace(1); setLog(["New game begins!"]); } }}
         onHome={onExit}
       />
     </section>
@@ -1333,6 +1420,7 @@ function Home() {
   const [onlineState, setOnlineState] = useState("idle");
   const [lbKey, setLbKey] = useState(0);
   const [view, setView] = useState("home"); // home | profile
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [badge, setBadge] = useState(readBadge());
   const [decorations, setDecorations] = useState(readDecorations());
   const [crownKey, setCrownKey] = useState(null);
@@ -1471,10 +1559,10 @@ function Home() {
     if (target.group) {
       setChallenging(target.targets.map((t) => t.key).join(","));
       setSelectedExplorers([]);
-      ws.send(JSON.stringify({ type: "challenge", targets: target.targets.map((t) => t.key), theme }));
+      ws.send(JSON.stringify({ type: "challenge", targets: target.targets.map((t) => t.key), theme, board_size: 100 }));
     } else {
       setChallenging(target.key);
-      ws.send(JSON.stringify({ type: "challenge", target: target.key, theme }));
+      ws.send(JSON.stringify({ type: "challenge", target: target.key, theme, board_size: 100 }));
     }
   };
 
@@ -1612,9 +1700,9 @@ function Home() {
     document.getElementById("play")?.scrollIntoView({ behavior: "smooth" });
   };
 
-  const startLocal = (theme, mode, count) => {
+  const startLocal = (theme, mode, count, boardSize = 100) => {
     sfx.go();
-    setGame({ theme, mode, count });
+    setGame({ theme, mode, count, boardSize });
     window.scrollTo({ top: 0, behavior: "instant" });
   };
 
@@ -1624,13 +1712,15 @@ function Home() {
     const theme = themeKeys[Math.floor(Math.random() * themeKeys.length)];
     const mega = Math.random() < 0.2;
     const robots = mega ? 5 + Math.floor(Math.random() * 5) : 1 + Math.floor(Math.random() * 3); // 1-3 robots, 20% mega: 5-9
+    const boardSize = BOARD_SIZES[Math.floor(Math.random() * BOARD_SIZES.length)];
     if (mega) {
       sfx.win();
       toast.success(`🎉 MEGA ROBOT RACE! You vs ${robots} computer robots — not real humans!`, { icon: "🤖", duration: 6000 });
     } else {
       toast.info(`Playing against ${robots} computer robot${robots > 1 ? "s" : ""} — not real humans!`, { icon: "🤖" });
     }
-    setGame({ theme, mode: "bots", count: robots + 1, mega });
+    toast.info(`🎲 Random board: ${THEMES[theme].name} · ${boardSize} squares!`, { icon: THEMES[theme].flag, duration: 5000 });
+    setGame({ theme, mode: "bots", count: robots + 1, mega, boardSize });
     window.scrollTo({ top: 0, behavior: "instant" });
   };
 
@@ -1642,13 +1732,14 @@ function Home() {
     setOnlineState("idle");
   };
 
-  const startOnline = (theme, userObj, newFriend = false) => {
+  const startOnline = (theme, userObj, newFriend = false, boardSize = 100) => {
     sfx.go();
     const ws = connectWs();
     const sendFind = () => {
       setOnlineState("searching");
       ws.send(JSON.stringify({
         type: newFriend ? "find_new_friend" : "find",
+        board_size: boardSize,
         name: (userObj?.name || "Explorer").slice(0, 30),
         avatar: badge.avatar,
         country: badge.country,
@@ -1874,11 +1965,12 @@ function Home() {
             </section>
           )}
           {user && (
-            <section className="max-w-5xl mx-auto px-4 sm:px-6 pb-14" data-testid="home-daily-rewards">
+            <section id="my-home" className="max-w-5xl mx-auto px-4 sm:px-6 pb-14" data-testid="home-daily-rewards">
               <DailyChest user={user} />
             </section>
           )}
           <SnakeGiftGallery user={user} />
+          <HomeHistory user={user} />
           <AnimatePresence>
             {stampCelebration && (
               <motion.div
@@ -2010,10 +2102,12 @@ function Home() {
                   <Link to="/fair-play" className="text-slate-400 hover:text-amber-300" data-testid="footer-fair-play-link">Fair Play</Link>
                   <Link to="/contact" className="text-slate-400 hover:text-amber-300" data-testid="footer-contact-link">Contact</Link>
                   <Link to="/print" className="text-slate-400 hover:text-amber-300" data-testid="footer-print-link">Printable Boards</Link>
+                  <button onClick={() => { sfx.click(); setHistoryOpen(true); }} className="text-slate-400 hover:text-amber-300 font-bold" data-testid="footer-history-ai-link">History of Snakes & Ladders</button>
                 </div>
               </div>
             </div>
           </footer>
+          <HistoryPopup open={historyOpen} onClose={() => setHistoryOpen(false)} />
         </>
       )}
       <Toaster position="top-center" richColors />

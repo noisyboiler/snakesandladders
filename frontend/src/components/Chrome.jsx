@@ -2,7 +2,7 @@ import { useState } from "react";
 import { LogoMark } from "./LogoMark";
 import { THEMES } from "../gameLogic";
 import { sfx } from "../sounds";
-import { Volume2, VolumeX, LogOut, Trophy, Moon, Sun, Globe } from "lucide-react";
+import { Volume2, VolumeX, LogOut, Trophy, Moon, Sun, Globe, Home } from "lucide-react";
 
 export function Header({ user, muted, onToggleMute, onLogout, onProfile, dark, onToggleDark, nameSlot }) {
   return (
@@ -16,6 +16,16 @@ export function Header({ user, muted, onToggleMute, onLogout, onProfile, dark, o
           </div>
         </a>
         <div className="flex items-center gap-2 sm:gap-3">
+          {user && (
+            <a
+              href="/#my-home"
+              data-testid="my-home-link"
+              aria-label="My home page"
+              className="toy-btn rounded-xl px-3 py-2 bg-emerald-400 font-display font-bold text-sm text-slate-900 hover:bg-slate-900 hover:text-white flex items-center gap-1.5 border-[3px] border-slate-900"
+            >
+              <Home size={16} /> <span>My Home</span>
+            </a>
+          )}
           {user && nameSlot}
           <a
             href="/#leaderboard"
@@ -70,15 +80,26 @@ export function Header({ user, muted, onToggleMute, onLogout, onProfile, dark, o
 }
 
 export function Marquee({ items }) {
+  // items can be strings (plain text) or { label, href } (clickable links)
   const row = items.concat(items);
   return (
     <div className="overflow-hidden border-y-[3px] border-slate-900 bg-amber-100 py-2.5" data-testid="editorial-marquee">
       <div className="marquee-track flex whitespace-nowrap gap-10 w-max">
-        {row.map((it, i) => (
-          <span key={i} className="font-display font-semibold text-slate-800 text-sm sm:text-base flex items-center gap-2">
-            <span className="text-amber-500">✦</span> {it}
-          </span>
-        ))}
+        {row.map((it, i) => {
+          const item = typeof it === "string" ? { label: it } : it;
+          return (
+            <span key={i} className="font-display font-semibold text-slate-800 text-sm sm:text-base flex items-center gap-2">
+              <span className="text-amber-500">✦</span>
+              {item.href ? (
+                <a href={item.href} data-testid={`marquee-link-${i}`} className="underline decoration-amber-500 decoration-2 underline-offset-4 hover:text-amber-600 transition-colors">
+                  {item.label}
+                </a>
+              ) : (
+                item.label
+              )}
+            </span>
+          );
+        })}
       </div>
     </div>
   );

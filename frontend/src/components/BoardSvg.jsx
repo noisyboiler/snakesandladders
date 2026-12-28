@@ -1,48 +1,51 @@
 import { useMemo } from "react";
-import { MYSTERY, themeRules, themePalette, isDarkMode, snakeSpecies } from "../gameLogic";
+import { mysteryMap, themeRules, themePalette, isDarkMode, snakeSpecies } from "../gameLogic";
 import { useDarkTick } from "../useDarkMode";
 
 const MYSTERY_ICONS = { lucky: "🎁", freeze: "🧊", swap: "🌀", shield: "🛡️", double: "🎲", teleport: "🌟" };
 
 // boustrophedon: bottom row 1..10 left-to-right, next row 20..11, etc.
-function cellPos(n) {
+function cellPos(n, rows) {
   const row = Math.floor((n - 1) / 10);
   const col = row % 2 === 0 ? (n - 1) % 10 : 9 - ((n - 1) % 10);
-  return { x: col, y: 9 - row };
+  return { x: col, y: rows - 1 - row };
 }
 
-export function BoardSvg({ theme, players, turn, meIdx = null, onSnakeClick }) {
+export function BoardSvg({ theme, players, turn, meIdx = null, onSnakeClick, size = 100 }) {
   useDarkTick();
   const t = themePalette(theme);
-  const { snakes: SNAKES, ladders: LADDERS } = themeRules(theme);
+  const { snakes: SNAKES, ladders: LADDERS } = themeRules(theme, size);
+  const MYSTERY = mysteryMap(theme, size);
+  const rows = Math.max(3, Math.ceil(size / 10));
+  const vh = rows * 10;
 
   const cells = useMemo(() => {
     const out = [];
-    for (let n = 1; n <= 100; n++) {
-      const { x, y } = cellPos(n);
+    for (let n = 1; n <= size; n++) {
+      const { x, y } = cellPos(n, rows);
       const row = Math.floor((n - 1) / 10);
       out.push({ n, x, y, alt: (x + row) % 2 === 0 });
     }
     return out;
-  }, []);
+  }, [size, rows]);
 
   const center = (n) => {
-    const { x, y } = cellPos(n);
+    const { x, y } = cellPos(n, rows);
     return { cx: x * 10 + 5, cy: y * 10 + 5 };
   };
 
   return (
-    <svg viewBox="0 0 100 100" className="w-full h-full select-none" data-testid="game-board-svg">
+    <svg viewBox={`0 0 100 ${vh}`} className="w-full h-full select-none" data-testid="game-board-svg">
       {cells.map(({ n, x, y, alt }) => (
         <g key={n}>
           <rect x={x * 10} y={y * 10} width="10" height="10" fill={alt ? t.cellA : t.cellB} stroke={isDarkMode() ? "rgba(244,241,232,0.35)" : "#0F172A"} strokeOpacity={isDarkMode() ? 1 : 0.25} strokeWidth="0.3" />
           <text x={x * 10 + 0.9} y={y * 10 + 3.2} fontSize="2.6" fill={isDarkMode() ? "#F4F1E8" : "#0F172A"} opacity={isDarkMode() ? 0.95 : 0.75} fontFamily="JetBrains Mono, monospace" fontWeight="700">
             {n}
           </text>
-          {n === 100 && (
+          {n === size && (
             <text x={x * 10 + 5} y={y * 10 + 7.6} fontSize="5" textAnchor="middle">🏆</text>
           )}
-          {theme !== "classic" && MYSTERY[n] && (
+          {MYSTERY[n] && (
             <text x={x * 10 + 5} y={y * 10 + 7.4} fontSize="4.4" textAnchor="middle">{MYSTERY_ICONS[MYSTERY[n]]}</text>
           )}
         </g>

@@ -88,32 +88,86 @@ THEME_RULES = {
         "snakes": {99: 80, 95: 75, 92: 88, 74: 53, 64: 60, 62: 19, 49: 11, 46: 25, 16: 6},
         "ladders": {2: 38, 4: 14, 9: 31, 21: 42, 28: 84, 36: 44, 51: 67, 71: 91, 80: 100},
     },
+    "party": {
+        "snakes": {97: 62, 93: 54, 84: 30, 63: 18, 47: 26, 33: 9},
+        "ladders": {3: 21, 8: 30, 20: 41, 28: 76, 52: 68, 71: 92, 80: 98},
+    },
 }
 MYSTERY = {15: "lucky", 25: "double", 44: "freeze", 60: "teleport", 65: "swap", 83: "shield", 56: "reset"}
+BOARD_SIZES = [30, 40, 50, 60, 70, 80, 90, 100]
+DEFAULT_BOARD_SIZE = 100
+
+
+def scale_map(m: dict, size: int) -> dict:
+    if size == DEFAULT_BOARD_SIZE:
+        return m
+    f = size / 100
+    out = {}
+    used = set()
+    for a, b in sorted(m.items()):
+        frm = max(2, round(a * f))
+        to = max(1, round(b * f))
+        if frm >= size or to >= size or frm == to or frm in used or to in used:
+            continue
+        used.add(frm)
+        used.add(to)
+        out[frm] = to
+    return out
+
+
+def scaled_mystery(size: int) -> dict:
+    if size == DEFAULT_BOARD_SIZE:
+        return MYSTERY
+    if size < 90:
+        return {}
+    f = size / 100
+    out = {}
+    used = set()
+    for cell, kind in MYSTERY.items():
+        c = round(cell * f)
+        if c >= size or c in used:
+            continue
+        used.add(c)
+        out[c] = kind
+    return out
+
+
+def theme_rules(theme: str, size: int = DEFAULT_BOARD_SIZE) -> dict:
+    base = THEME_RULES.get(theme, THEME_RULES["default"])
+    if size == DEFAULT_BOARD_SIZE:
+        return base
+    return {"snakes": scale_map(base["snakes"], size), "ladders": scale_map(base["ladders"], size)}
+
+
+def mystery_map(theme: str, size: int = DEFAULT_BOARD_SIZE) -> dict:
+    if theme == "classic":
+        return {}
+    return scaled_mystery(size)
 
 SNAKE_MSG = "Slippery snake! Sliding down..."
 LADDER_MSG = "Yay! Climbing a magic ladder!"
 
 
-def roll_path(start: int, roll: int) -> list[int]:
+def roll_path(start: int, roll: int, size: int = DEFAULT_BOARD_SIZE) -> list[int]:
     target = start + roll
-    path = list(range(start + 1, min(target, 100) + 1))
-    if target > 100:
-        back = 100 - (target - 100)
-        path += list(range(99, back - 1, -1))
+    path = list(range(start + 1, min(target, size) + 1))
+    if target > size:
+        back = size - (target - size)
+        path += list(range(size - 1, back - 1, -1))
     return path
 
 
-def apply_roll(players: list[dict], idx: int, roll: int, theme: str = "default") -> dict:
-    rules = THEME_RULES.get(theme, THEME_RULES["default"])
+def apply_roll(players: list[dict], idx: int, roll: int, theme: str = "default", size: int = DEFAULT_BOARD_SIZE) -> dict:
+    rules = theme_rules(theme, size)
     snakes = rules["snakes"]
     ladders = rules["ladders"]
+    mystery = mystery_map(theme, size)
     events = []
     p = players[idx]
     p["rolls"] += 1
-    path = roll_path(p["pos"], roll)
+    path = roll_path(p["pos"], roll, size)
     landing = path[-1] if path else p["pos"]
-    if p["pos"] + roll > 100:
+    if p["pos"] + roll > size:
         events.append({"type": "bounce", "message": "Too big! Bounced back!"})
     p["pos"] = landing
 
@@ -133,11 +187,11 @@ def apply_roll(players: list[dict], idx: int, roll: int, theme: str = "default")
     landing = check_cell(landing)
     p["pos"] = landing
 
-    if theme != "classic" and landing in MYSTERY and landing != 100:
-        kind = MYSTERY[landing]
+    if landing in mystery and landing != size:
+        kind = mystery[landing]
         if kind == "lucky":
             events.append({"type": "lucky", "message": "Lucky Wind! +3 steps forward!"})
-            landing = min(100, landing + 3)
+            landing = min(size, landing + 3)
             landing = check_cell(landing)
             p["pos"] = landing
         elif kind == "freeze":
@@ -156,7 +210,7 @@ def apply_roll(players: list[dict], idx: int, roll: int, theme: str = "default")
         elif kind == "double":
             events.append({"type": "double", "message": "Double Roll! Roll again right away!"})
         elif kind == "teleport":
-            dest = random.randint(1, 99)
+            dest = random.randint(1, size - 1)
             final = dest
             if dest in snakes:
                 if p.get("shield"):
@@ -171,7 +225,7 @@ def apply_roll(players: list[dict], idx: int, roll: int, theme: str = "default")
             events.append({"type": "teleport", "to": final, "message": f"Star Portal! Teleported to square {final}!"})
             p["pos"] = final
 
-    winner = p["pos"] == 100
+    winner = p["pos"] == size
     if winner:
         events.append({"type": "win", "message": f"{p['name']} reached the Golden Trophy!"})
 
@@ -332,6 +386,41 @@ async def magic_verify(body: MagicVerify, response: Response):
     return {"session_token": session_token, "user": user}
 
 
+# ---------------- History of Snakes & Ladders (AI Q&A, child friendly) ----------------
+class HistoryQuestion(BaseModel):
+    question: str
+
+
+@api.post("/history-ai/ask")
+async def history_ai_ask(body: HistoryQuestion, request: Request):
+    question = body.question.strip()[:200]
+    if not question:
+        raise HTTPException(status_code=422, detail="Please ask a question first!")
+    try:
+        from emergentintegrations.llm.chat import LlmChat, UserMessage
+    except ImportError:
+        raise HTTPException(status_code=503, detail="The history helper is having a rest — try again soon!")
+    chat = LlmChat(
+        api_key=os.environ["EMERGENT_LLM_KEY"],
+        session_id=f"history-{uuid.uuid4().hex[:8]}",
+        system_message=(
+            "You are a friendly history guide on a children's Snakes & Ladders website. "
+            "Answer questions about the history of Snakes and Ladders: its ancient Indian origins as Moksha Patam and Gyan Chauper, "
+            "what the snakes and ladders taught (virtues and vices), how it spread to Persia and Victorian England, "
+            "and how it became Chutes and Ladders and the board game families play today. "
+            "Use short, warm, child-friendly language for ages 6-10. Keep answers under 120 words. "
+            "No scary, violent or grown-up content. If the question is not about the game's history, "
+            "gently say you only know about the history of Snakes and Ladders, and invite them to ask about that."
+        ),
+    ).with_model("gemini", "gemini-3-flash-preview")
+    try:
+        answer = await chat.send_message(UserMessage(text=question))
+    except Exception as exc:
+        logging.getLogger(__name__).error("history-ai failed: %s", type(exc).__name__)
+        raise HTTPException(status_code=503, detail="The history helper is having a rest — try again soon!")
+    return {"answer": str(answer)[:1200]}
+
+
 @api.post("/auth/logout")
 async def logout(request: Request, response: Response):
     token = request.cookies.get("session_token")
@@ -380,7 +469,13 @@ async def record_win(rec: WinRecord, history: Optional[dict] = None):
             "players": history.get("players", []),
             "ts": now,
         })
-        # win reward: a random snake picture gift for the winner's home page
+        # win reward: coins + a random snake picture gift for the winner's home page
+        coins = random.randint(5, 10)
+        await db.reward_stats.update_one(
+            {"user_id": history["user_id"]},
+            {"$inc": {"coins": coins}, "$setOnInsert": {"user_id": history["user_id"]}},
+            upsert=True,
+        )
         species = random.choice(list(SNAKE_SPECIES_GIFT_META.keys()))
         await grant_snake_gift(history["user_id"], species, "win")
 
@@ -532,6 +627,8 @@ SNAKE_SPECIES_GIFT_META = {
     "Banded Sea Krait": {"world": "Underwater", "colors": ["#1E3A8A", "#DBEAFE"]},
     "Common Garter Snake": {"world": "Classic", "colors": ["#16A34A", "#D1FAE5"]},
     "Common European Viper": {"world": "Classic", "colors": ["#365314", "#ECFCCB"]},
+    "Green Tree Python": {"world": "Party", "colors": ["#22C55E", "#DCFCE7"]},
+    "Rattlesnake": {"world": "Party", "colors": ["#A16207", "#FEF3C7"]},
 }
 
 
@@ -820,13 +917,15 @@ async def get_my_profile(request: Request):
         "stats": stats or {"wins": 0, "best_rolls": None},
         "recent_wins": recent,
         "reward": {
+            "coins": reward.get("coins", 0),
             "streak": reward.get("streak", 0),
             "total_stars": reward.get("total_stars", 0),
             "unlocked_avatars": reward.get("unlocked_avatars", []),
             "unlocked_decorations": reward.get("unlocked_decorations", []),
+            "owned_avatars": sorted(set(reward.get("owned_avatars", [])) | FREE_AVATARS),
             "robot_champion": bool(reward.get("robot_champion")),
             "robot_champion_theme": reward.get("robot_champion_theme"),
-        } if reward else {"streak": 0, "total_stars": 0, "unlocked_avatars": [], "unlocked_decorations": [], "robot_champion": False},
+        } if reward else {"coins": 0, "streak": 0, "total_stars": 0, "unlocked_avatars": [], "unlocked_decorations": [], "owned_avatars": sorted(FREE_AVATARS), "robot_champion": False},
     }
 
 
@@ -840,6 +939,48 @@ def sanitize_display_name(raw: str) -> str:
     return name
 
 
+AVATAR_SHOP = [
+    {"emoji": e, "price": 0} for e in ["🦊", "🐼", "🦦", "🦁", "🐸", "🐯", "🐨", "🦄", "🐙", "🦖", "🐧", "🐵"]
+] + [
+    {"emoji": "🐲", "price": 20}, {"emoji": "🤖", "price": 20}, {"emoji": "👽", "price": 25},
+    {"emoji": "🐳", "price": 25}, {"emoji": "🦋", "price": 30}, {"emoji": "🦩", "price": 30},
+    {"emoji": "🦔", "price": 30}, {"emoji": "🦉", "price": 40}, {"emoji": "🐢", "price": 40},
+    {"emoji": "🦀", "price": 40}, {"emoji": "🐬", "price": 50}, {"emoji": "🦕", "price": 50},
+    {"emoji": "🪩", "price": 60}, {"emoji": "🎸", "price": 60}, {"emoji": "🚀", "price": 75},
+    {"emoji": "👑", "price": 100}, {"emoji": "🏆", "price": 120}, {"emoji": "💎", "price": 150},
+]
+FREE_AVATARS = {a["emoji"] for a in AVATAR_SHOP if a["price"] == 0}
+AVATAR_PRICES = {a["emoji"]: a["price"] for a in AVATAR_SHOP}
+
+
+class AvatarBuy(BaseModel):
+    emoji: str
+
+
+@api.post("/profile/buy-avatar")
+async def buy_avatar(body: AvatarBuy, request: Request):
+    user = await current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Sign in to buy avatars")
+    emoji = body.emoji.strip()[:8]
+    if emoji not in AVATAR_PRICES:
+        raise HTTPException(status_code=404, detail="That avatar isn't in the shop")
+    price = AVATAR_PRICES[emoji]
+    stats = await db.reward_stats.find_one({"user_id": user["user_id"]}, {"_id": 0})
+    owned = stats.get("owned_avatars", []) if stats else []
+    coins = stats.get("coins", 0) if stats else 0
+    if emoji in FREE_AVATARS or emoji in owned:
+        return {"ok": True, "emoji": emoji, "coins": coins, "owned_avatars": sorted(set(owned) | FREE_AVATARS)}
+    if coins < price:
+        raise HTTPException(status_code=402, detail=f"Not enough coins — that avatar costs {price} and you have {coins}. Win games to earn more!")
+    await db.reward_stats.update_one(
+        {"user_id": user["user_id"]},
+        {"$inc": {"coins": -price}, "$addToSet": {"owned_avatars": emoji}, "$setOnInsert": {"user_id": user["user_id"]}},
+        upsert=True,
+    )
+    return {"ok": True, "emoji": emoji, "coins": coins - price, "owned_avatars": sorted(set(owned) | FREE_AVATARS | {emoji})}
+
+
 @api.post("/profile/update")
 async def update_profile(body: ProfileUpdate, request: Request):
     user = await current_user(request)
@@ -848,6 +989,12 @@ async def update_profile(body: ProfileUpdate, request: Request):
     avatar = body.avatar[:8]
     country = body.country[:8]
     updates = {"avatar": avatar, "country": country}
+    # emoji avatars must be free or bought from the shop (uploaded /api/ pictures exempt)
+    if not avatar.startswith("/api/") and avatar not in FREE_AVATARS:
+        stats = await db.reward_stats.find_one({"user_id": user["user_id"]}, {"_id": 0})
+        owned = stats.get("owned_avatars", []) if stats else []
+        if avatar not in owned:
+            raise HTTPException(status_code=403, detail="Buy that avatar with coins first!")
     new_name = None
     if body.name is not None:
         cleaned = sanitize_display_name(body.name)
@@ -894,6 +1041,7 @@ async def rewards_status(request: Request):
     stats = await db.reward_stats.find_one({"user_id": user["user_id"]}, {"_id": 0})
     today = datetime.now(timezone.utc).date().isoformat()
     return {
+        "coins": stats.get("coins", 0) if stats else 0,
         "claimed_today": bool(stats and stats.get("last_claim_date") == today),
         "streak": stats.get("streak", 0) if stats else 0,
         "total_stars": stats.get("total_stars", 0) if stats else 0,
@@ -1216,7 +1364,7 @@ def public_room(room: dict) -> dict:
     return {
         "id": room["id"], "theme": room["theme"], "players": room["players"],
         "turn": room["turn"], "over": room["over"],
-        "winner": room.get("winner"),
+        "winner": room.get("winner"), "board_size": room.get("board_size", DEFAULT_BOARD_SIZE),
     }
 
 
@@ -1250,10 +1398,14 @@ def make_room(a: dict, b: dict) -> dict:
 
 def make_room_many(members: list) -> dict:
     room_id = uuid.uuid4().hex[:10]
+    board_size = members[0].get("board_size", DEFAULT_BOARD_SIZE)
+    if board_size not in BOARD_SIZES:
+        board_size = DEFAULT_BOARD_SIZE
     room = {
         "id": room_id,
         "members": [{"user_id": m.get("user_id")} for m in members],
         "theme": members[0].get("theme", "egypt"),
+        "board_size": board_size,
         "sockets": [m["ws"] for m in members],
         "spectators": [],
         "players": [
@@ -1322,7 +1474,13 @@ async def game_ws(ws: WebSocket):
                     await push_live_games()
             elif mtype == "find":
                 me.update({k: str(msg.get(k, me[k]))[:40] for k in ("name", "avatar", "country", "theme")})
-                partner = next((w for w in waiting if w["ws"] is not ws and w["ws"].client_state.name == "CONNECTED"), None)
+                try:
+                    me["board_size"] = int(msg.get("board_size", DEFAULT_BOARD_SIZE))
+                except (TypeError, ValueError):
+                    me["board_size"] = DEFAULT_BOARD_SIZE
+                if me["board_size"] not in BOARD_SIZES:
+                    me["board_size"] = DEFAULT_BOARD_SIZE
+                partner = next((w for w in waiting if w["ws"] is not ws and w.get("board_size", DEFAULT_BOARD_SIZE) == me["board_size"] and w["ws"].client_state.name == "CONNECTED"), None)
                 if partner:
                     waiting.remove(partner)
                     room = make_room(partner, me)
@@ -1337,10 +1495,16 @@ async def game_ws(ws: WebSocket):
                     await ws.send_json({"type": "searching"})
             elif mtype == "find_new_friend":
                 me.update({k: str(msg.get(k, me[k]))[:40] for k in ("name", "avatar", "country", "theme")})
+                try:
+                    me["board_size"] = int(msg.get("board_size", DEFAULT_BOARD_SIZE))
+                except (TypeError, ValueError):
+                    me["board_size"] = DEFAULT_BOARD_SIZE
+                if me["board_size"] not in BOARD_SIZES:
+                    me["board_size"] = DEFAULT_BOARD_SIZE
                 my_country = me["country"]
                 partner = next((
                     w for w in waiting
-                    if w.get("nf") and w["ws"].client_state.name == "CONNECTED"
+                    if w.get("nf") and w.get("board_size", DEFAULT_BOARD_SIZE) == me["board_size"] and w["ws"].client_state.name == "CONNECTED"
                     and w.get("country", "🌍") not in ("🌍", my_country)
                 ), None)
                 if not partner:
@@ -1397,6 +1561,12 @@ async def game_ws(ws: WebSocket):
                     await ws.send_json({"type": "challenge_error", "reason": "That explorer is busy right now!"})
                     continue
                 me.update({k: str(msg.get(k, me[k]))[:40] for k in ("name", "avatar", "country", "theme")})
+                try:
+                    me["board_size"] = int(msg.get("board_size", DEFAULT_BOARD_SIZE))
+                except (TypeError, ValueError):
+                    me["board_size"] = DEFAULT_BOARD_SIZE
+                if me["board_size"] not in BOARD_SIZES:
+                    me["board_size"] = DEFAULT_BOARD_SIZE
                 me["busy"] = True
                 invited = []
                 for target in targets:
@@ -1512,7 +1682,7 @@ async def game_ws(ws: WebSocket):
                 if room["sockets"][idx] is not ws:
                     continue
                 roll = random.randint(1, 6)
-                result = apply_roll(room["players"], idx, roll, room["theme"])
+                result = apply_roll(room["players"], idx, roll, room["theme"], room.get("board_size", DEFAULT_BOARD_SIZE))
                 room["turn"] = result["next"]
                 if any(e.get("type") == "reset_pending" for e in result["events"]):
                     room["pending_twister"] = idx
@@ -1524,6 +1694,11 @@ async def game_ws(ws: WebSocket):
                     winner_uid = room.get("members", [{}])[idx].get("user_id") if idx < len(room.get("members", [])) else None
                     if winner_uid:
                         asyncio.create_task(grant_snake_gift(winner_uid, random.choice(list(SNAKE_SPECIES_GIFT_META.keys())), "win"))
+                        asyncio.create_task(db.reward_stats.update_one(
+                            {"user_id": winner_uid},
+                            {"$inc": {"coins": random.randint(5, 10)}, "$setOnInsert": {"user_id": winner_uid}},
+                            upsert=True,
+                        ))
                     for i, m in enumerate(room.get("members", [])):
                         if m.get("user_id"):
                             won = i == idx

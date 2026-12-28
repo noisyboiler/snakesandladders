@@ -39,9 +39,12 @@ export function SnakeFactCard({ species, onClose }) {
       <motion.div
         initial={{ scale: 0.7, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
-        className="bg-white border-[3px] border-slate-900 rounded-3xl p-6 max-w-sm w-full text-center shadow-[0_8px_0_0_rgba(15,23,42,0.9)]"
+        className="relative bg-white border-[3px] border-slate-900 rounded-3xl p-6 pt-8 max-w-sm w-full text-center shadow-[0_8px_0_0_rgba(15,23,42,0.9)]"
         onClick={(e) => e.stopPropagation()}
       >
+        <button data-testid="snake-card-close-x" onClick={onClose} aria-label="Close snake info" className="toy-btn absolute -top-3 -right-3 w-9 h-9 rounded-full bg-rose-400 border-[3px] border-slate-900 flex items-center justify-center hover:bg-slate-900 hover:text-white">
+          <X size={16} />
+        </button>
         <div className="flex justify-center mb-2"><SnakeIllustration species={species} /></div>
         <div className="font-display font-extrabold text-2xl mb-1" data-testid="snake-card-name">{species.name}</div>
         {met && <div className="inline-block bg-emerald-100 border-2 border-emerald-600 text-emerald-700 text-[11px] font-bold uppercase tracking-widest rounded-lg px-2.5 py-1 mb-3">In your Field Guide</div>}

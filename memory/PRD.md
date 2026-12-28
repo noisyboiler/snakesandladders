@@ -292,6 +292,26 @@
 - Screenshots: 375/768/1366 layouts, theme pick, game start, dice roll with log + board movement, leaderboard tabs
 - NOT verified: real Google OAuth round trip in this environment (requires interactive Google account)
 
+## Implemented (2026-12-28, Round 47 — My Home header link, coins for wins, download share picture)
+- "My Home" link: prominent green toy button in the header for signed-in users (icon + text always visible, phone and desktop) linking to /#my-home; the signed-in home section (Daily Treasure Chest + Snake Picture Wall) now has id="my-home"; verified on desktop (header box visible) and phone 390px (link always shown, tap scrolls to home section with coin balance visible)
+- Coins: every game win (local /leaderboard/win path and online WS winner) grants the signed-in winner 5-10 coins stored in reward_stats.coins; GET /rewards/status and /profile/me expose coins; Daily Chest card shows "🪙 N coins · win games to earn more!"; verified via direct record_win calls (2 wins → 13 coins) and status endpoint
+- Winner dialog: new "🪙 +N coins won!" badge when the signed-in player wins (compares coin balance before/after the recorded win, covers local, pass-and-play and online wins); verified no badge when a bot wins
+- Download Picture: new "⬇️ Download Picture" button in the winner dialog always saves snakes-ladders-summary.png via an anchor download (verified real download fires in browser); the existing 📸 Share Picture (Web Share API with fallback) is unchanged
+
+## Implemented (2026-12-28, Round 48 + 2 bug fixes)
+- Dark-mode in-game readability fix: board top-right controls (−/100%/+/fullscreen) now keep dark icons on white pills in dark mode; robots banner forced dark ink on light sky card; toasts forced white bg + dark text in dark mode (verified dark Space/Party/Classic boards and light mode)
+- Fullscreen snake info fix: SnakeFactCard now renders INSIDE the fullscreen board container (browser Fullscreen API hides root modals), with a new always-visible ✕ close button; verified: tap a snake in fullscreen → card opens, close → still fullscreen
+- Avatar shop (more coins = more avatar styles): AVATAR_SHOP (12 free + 18 priced 20-150 coins) in Trophy Case with coin balance pill; POST /api/profile/buy-avatar (402 when short); /profile/me exposes owned_avatars; /profile/update rejects unbought emoji avatars; verified buy 🦋 for 30 coins and rejected 🐬 when short
+- Play history on the player's home page: HomeHistory section (last 5 games + totals + link to full history page) under the Snake Picture Wall
+- Marquee links: world names in the scrolling strip are now underlined links to each /world/:key page (incl. 🎉 Party Lights)
+- Footer "History of Snakes & Ladders" link → AI popup: POST /api/history-ai/ask (Gemini 3.8 Flash on the universal key, child-friendly system prompt, 200-char question cap); popup has starter questions + free question input; verified a real child-friendly answer about ancient India
+- Custom board length: setup "How many squares on the board?" picker (30-100 in steps of 10, default 100) for bots/pass/online; snakes/ladders/mystery maps scale proportionally; BoardSvg viewBox adapts (fewer rows); win/bounce/replay use board size; online matchmaking pairs players by board_size; instant game now picks random theme + random robot count + random board length (toast announces all); verified a 40-square game renders 40 cells and finishes, and WS matchmaking on a 50-square Party room
+- New 9th board "Party Lights Disco Night" (theme key "party", final name confirmed by user after "Acid Rave" was dropped — no "Acid Rave" remains anywhere): neon-light lavender palette (light) + deep disco purple night colours (dark mode), 6 disco slides + 7 glow ladders, species Green Tree Python + Rattlesnake (facts, gift meta, field guide), own world page /world/party with tips, sitemap + llms.txt entries, printable board, theme-picker tile; verified world page stats (7 ladders/6 disco slides/7 mystery) and dark-mode game
+
+## Implemented (2026-12-28, Round 49 + model correction)
+- History AI model corrected to exactly Gemini 3 Flash (`gemini-3-flash-preview`) per requirements; re-verified a child-friendly on-topic answer about the game reaching England
+- Round 49 board size in full screen: the − / % / + controls now appear in full-screen mode next to the exit-full-screen button and scale the board 50–150%; the chosen size carries over when exiting full screen; dark-mode contrast of the pills kept; snake fact card overlay still works in full screen; verified on desktop (width 846→677→761 px as % changed) and phone 390px (label 90%)
+
 ## Backlog (prioritized)
 - P0: none blocking
 - P1: Player profile page (trophy history, avatar pick, country flag pick so leaderboard shows real flags)

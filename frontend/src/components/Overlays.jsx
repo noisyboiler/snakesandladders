@@ -112,14 +112,17 @@ function roundRect(x, px, py, w, h, r) {
   x.closePath();
 }
 
-export function WinnerDialog({ winner, players, themeName, onPlayAgain, onHome, rematchLabel = "Play Again" }) {
+export function WinnerDialog({ winner, players, themeName, onPlayAgain, onHome, rematchLabel = "Play Again", coinsWon = 0 }) {
   const [sharing, setSharing] = useState(false);
+  const [downloading, setDownloading] = useState(false);
+
+  const makeCard = () => drawSummaryCard(winner, players, themeName || "Snakes & Ladders");
 
   const shareSummary = async () => {
     if (!winner || !players) return;
     setSharing(true);
     try {
-      const dataUrl = drawSummaryCard(winner, players, themeName || "Snakes & Ladders");
+      const dataUrl = makeCard();
       const blob = await (await fetch(dataUrl)).blob();
       const file = new File([blob], "snakes-ladders-summary.png", { type: "image/png" });
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
@@ -136,6 +139,21 @@ export function WinnerDialog({ winner, players, themeName, onPlayAgain, onHome, 
       if (e?.name !== "AbortError") toast.error("Could not make the picture right now");
     }
     setSharing(false);
+  };
+
+  const downloadSummary = () => {
+    if (!winner || !players) return;
+    setDownloading(true);
+    try {
+      const a = document.createElement("a");
+      a.href = makeCard();
+      a.download = "snakes-ladders-summary.png";
+      a.click();
+      toast.success("Picture downloaded! Find it in your Downloads folder.");
+    } catch {
+      toast.error("Could not download the picture right now");
+    }
+    setDownloading(false);
   };
   return (
     <AnimatePresence>
@@ -167,6 +185,11 @@ export function WinnerDialog({ winner, players, themeName, onPlayAgain, onHome, 
               <span className="text-xl">{winner.avatar}</span> <strong>{winner.name}</strong> wins the game!
             </p>
             <p className="text-sm mb-4 on-bright-soft">Finished in {winner.rolls} rolls</p>
+            {coinsWon > 0 && (
+              <div className="mx-auto mb-4 w-fit flex items-center gap-2 bg-amber-300 border-[3px] border-slate-900 rounded-full px-4 py-1.5 font-display font-bold on-bright" data-testid="coins-won-badge">
+                🪙 +{coinsWon} coins won!
+              </div>
+            )}
             {players && players.length > 1 && (
               <div className="mb-6 border-[3px] border-slate-900 rounded-2xl bg-amber-50 p-4 text-left" data-testid="game-summary">
                 <div className="font-display font-bold text-sm mb-2.5 text-center">📋 Game Summary</div>
@@ -192,6 +215,9 @@ export function WinnerDialog({ winner, players, themeName, onPlayAgain, onHome, 
               </button>
               <button data-testid="share-summary-button" onClick={shareSummary} disabled={sharing} className="toy-btn rounded-xl bg-sky-300 px-6 py-3 font-display font-bold hover:bg-slate-900 hover:text-white">
                 {sharing ? "Making picture..." : "📸 Share Picture"}
+              </button>
+              <button data-testid="download-picture-button" onClick={downloadSummary} disabled={downloading} className="toy-btn rounded-xl bg-violet-300 px-6 py-3 font-display font-bold hover:bg-slate-900 hover:text-white">
+                {downloading ? "Saving..." : "⬇️ Download Picture"}
               </button>
               <button data-testid="winner-home-button" onClick={onHome} className="toy-btn rounded-xl bg-white px-6 py-3 font-display font-bold hover:bg-slate-900 hover:text-white">
                 Home

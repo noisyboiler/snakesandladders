@@ -129,6 +129,19 @@ body {
 
 .dark [data-testid="go-indicator-banner"],
 .dark [data-testid="go-indicator-banner"] * { color: #0F172A !important; }
+
+/* board top-right controls: white pills keep dark icons/text in dark mode (normal + full screen) */
+.dark [data-testid="board-size-controls"] .board-ctl, .dark [data-testid="fullscreen-controls"] .board-ctl { color: #0F172A !important; background-color: rgba(255,255,255,0.95) !important; }
+.dark [data-testid="board-size-controls"] .board-ctl:hover:not(:disabled), .dark [data-testid="fullscreen-controls"] .board-ctl:hover:not(:disabled) { background-color: #0F172A !important; color: #F4F1E8 !important; }
+
+/* robots banner: light sky/amber card keeps dark ink in dark mode */
+.dark [data-testid="robots-banner"], .dark [data-testid="robots-banner"] * { color: #0F172A !important; }
+.dark [data-testid="robots-banner"] .on-bright-soft { color: #475569 !important; }
+.dark [data-testid="robots-banner"] { background-color: #BAE6FD !important; }
+
+/* toasts: keep high contrast in dark mode */
+.dark [data-sonner-toast] { background-color: #FFFFFF !important; color: #0F172A !important; border-color: #0F172A !important; }
+.dark [data-sonner-toast] [data-title], .dark [data-sonner-toast] [data-description], .dark [data-sonner-toast] svg { color: #0F172A !important; }
 /* dice result badge stays light-on-slate */
 .dark [data-testid="dice-result-badge"] { background-color: #232E47 !important; color: #FBBF24 !important; }
 

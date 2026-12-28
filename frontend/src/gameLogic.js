@@ -64,6 +64,10 @@ export const SNAKE_SPECIES = {
     { name: "Common Garter Snake", fact: "The friendly garden snake from the original game!", body: "#16A34A", pattern: "stripes", belly: "#D1FAE5" },
     { name: "Common European Viper", fact: "Wears a zigzag down its back.", body: "#365314", pattern: "diamonds", belly: "#ECFCCB" },
   ],
+  party: [
+    { name: "Green Tree Python", fact: "Coils into neat party loops on branches!", body: "#22C55E", pattern: "plain", belly: "#DCFCE7" },
+    { name: "Rattlesnake", fact: "Shakes its tail like a maraca at the party!", body: "#A16207", pattern: "diamonds", belly: "#FEF3C7" },
+  ],
 };
 
 // deterministic species pick for a snake at a given start square
@@ -91,6 +95,8 @@ export const SNAKE_FACTS_EXTRA = {
   "Banded Sea Krait": ["Comes ashore to rest and lay eggs.", "Can stay underwater for over an hour."],
   "Common Garter Snake": ["Often the very first snake kids meet in a garden.", "Wiggles into groups of hundreds to stay warm in winter."],
   "Common European Viper": ["Adder is another name for the same snake.", "Newborn vipers look after themselves from day one."],
+  "Green Tree Python": ["Sleeps all day curled in a spiral, wakes to hunt at night.", "Babies are bright yellow or red — they turn green as they grow!"],
+  "Rattlesnake": ["Its rattle is made of keratin rings — a new one grows each time it sheds.", "It only rattles to say 'please keep away' — it would rather not meet you!"],
 };
 
 // Field Guide progress: which species a kid has met (localStorage)
@@ -110,8 +116,66 @@ export function markSnakeMet(theme, from) {
 }
 export const ALL_SPECIES_COUNT = Object.keys(SNAKE_FACTS_EXTRA).length;
 
-export function themeRules(theme) {
-  return THEME_RULES[theme] || THEME_RULES.default;
+export const BOARD_SIZES = [30, 40, 50, 60, 70, 80, 90, 100];
+export const DEFAULT_BOARD_SIZE = 100;
+
+// Scale a 100-square map onto a board of `size` squares (multiples of 10).
+// Entries that would collapse onto the same square or fall off the board are dropped.
+function scaleMap(map, size) {
+  if (size === 100) return map;
+  const f = size / 100;
+  const out = {};
+  const used = new Set();
+  Object.entries(map)
+    .map(([a, b]) => [Number(a), Number(b)])
+    .sort((x, y) => x[0] - y[0])
+    .forEach(([a, b]) => {
+      const from = Math.max(2, Math.round(a * f));
+      const to = Math.max(1, Math.round(b * f));
+      if (from >= size || to >= size || from === to || used.has(from) || used.has(to)) return;
+      used.add(from);
+      used.add(to);
+      out[from] = to;
+    });
+  return out;
+}
+
+// Mystery squares only exist on boards big enough to hold them all
+function scaledMystery(size) {
+  if (size === 100) return MYSTERY;
+  if (size < 90) return {};
+  const f = size / 100;
+  const out = {};
+  const used = new Set();
+  Object.entries(MYSTERY).forEach(([cell, kind]) => {
+    const c = Math.round(Number(cell) * f);
+    if (c >= size || used.has(c)) return;
+    used.add(c);
+    out[c] = kind;
+  });
+  return out;
+}
+
+// Traditional layout for the Classic board — based on the original 19th-century game
+THEME_RULES.classic = {
+  snakes: { 99: 80, 95: 75, 92: 88, 74: 53, 64: 60, 62: 19, 49: 11, 46: 25, 16: 6 },
+  ladders: { 2: 38, 4: 14, 9: 31, 21: 42, 28: 84, 36: 44, 51: 67, 71: 91, 80: 100 },
+};
+
+THEME_RULES.party = {
+  snakes: { 97: 62, 93: 54, 84: 30, 63: 18, 47: 26, 33: 9 },
+  ladders: { 3: 21, 8: 30, 20: 41, 28: 76, 52: 68, 71: 92, 80: 98 },
+};
+
+export function themeRules(theme, size = DEFAULT_BOARD_SIZE) {
+  const base = THEME_RULES[theme] || THEME_RULES.default;
+  if (size === DEFAULT_BOARD_SIZE) return base;
+  return { snakes: scaleMap(base.snakes, size), ladders: scaleMap(base.ladders, size) };
+}
+
+export function mysteryMap(theme, size = DEFAULT_BOARD_SIZE) {
+  if (theme === "classic") return {};
+  return scaledMystery(size);
 }
 
 const DARK_THEME_OVERRIDES = {
@@ -123,12 +187,7 @@ const DARK_THEME_OVERRIDES = {
   safari: { surface: "#2A1503", cellA: "#4E290B", cellB: "#5F3410", snake: "#FB923C", ladder: "#FBBF24" },
   underwater: { surface: "#02201C", cellA: "#093F38", cellB: "#0E5047", snake: "#2DD4BF", ladder: "#FBBF24" },
   classic: { surface: "#3F2D12", cellA: "#5C451C", cellB: "#6B5224", snake: "#4ADE80", ladder: "#FBBF24" },
-};
-
-// Traditional layout for the Classic board — based on the original 19th-century game
-THEME_RULES.classic = {
-  snakes: { 99: 80, 95: 75, 92: 88, 74: 53, 64: 60, 62: 19, 49: 11, 46: 25, 16: 6 },
-  ladders: { 2: 38, 4: 14, 9: 31, 21: 42, 28: 84, 36: 44, 51: 67, 71: 91, 80: 100 },
+  party: { surface: "#12021F", cellA: "#2A0A45", cellB: "#371058", snake: "#E879F9", ladder: "#FACC15" },
 };
 
 export function isDarkMode() {
@@ -323,28 +382,60 @@ THEMES.classic = {
   image: "https://images.unsplash.com/photo-1611371805429-8b5c1b2c34f5?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDk1Nzh8MHwxfHNlYXJjaHwxfHxib2FyZCUyMGdhbWUlMjBkaWNlJTIwZmFtaWx5fGVufDB8fHx8MTc5ODMyMTAwMHww&ixlib=rb-4.1.0&q=85",
 };
 
+THEMES.party = {
+  key: "party",
+  name: "Party Lights Disco Night",
+  place: "Party",
+  flag: "🎉",
+  accent: "#D946EF",
+  secondary: "#A21CAF",
+  surface: "#FAF5FF",
+  cellA: "#F3E8FF",
+  cellB: "#E9D5FF",
+  snake: "#A21CAF",
+  ladder: "#CA8A04",
+  badge: "Glow Ladders & Disco Slides",
+  mascot: "🪩",
+  darkSurface: true, // dark only in the app's own dark mode
+  image: "https://images.unsplash.com/photo-1533174072545-7a4b6ad7a6c3?crop=entropy&cs=srgb&fm=jpg&q=85&w=940",
+};
+
 export const COUNTRIES = ["🌍", "🇪🇬", "🇯🇵", "🇧🇷", "🇺🇸", "🇬🇧", "🇮🇳", "🇦🇺", "🇨🇦", "🇫🇷", "🇩🇪", "🇪🇸", "🇲🇽", "🇰🇷", "🇿🇦", "🇳🇴"];
 export const AVATARS = ["🦊", "🐼", "🦦", "🦁", "🐸", "🐯", "🐨", "🦄", "🐙", "🦖", "🐧", "🐵"];
 
-export function rollPath(start, roll) {
+// Coin shop: more coins = more avatar styles to customise with
+export const AVATAR_SHOP = [
+  { emoji: "🦊", price: 0 }, { emoji: "🐼", price: 0 }, { emoji: "🦦", price: 0 }, { emoji: "🦁", price: 0 },
+  { emoji: "🐸", price: 0 }, { emoji: "🐯", price: 0 }, { emoji: "🐨", price: 0 }, { emoji: "🦄", price: 0 },
+  { emoji: "🐙", price: 0 }, { emoji: "🦖", price: 0 }, { emoji: "🐧", price: 0 }, { emoji: "🐵", price: 0 },
+  { emoji: "🐲", price: 20 }, { emoji: "🤖", price: 20 }, { emoji: "👽", price: 25 },
+  { emoji: "🐳", price: 25 }, { emoji: "🦋", price: 30 }, { emoji: "🦩", price: 30 },
+  { emoji: "🦔", price: 30 }, { emoji: "🦉", price: 40 }, { emoji: "🐢", price: 40 },
+  { emoji: "🦀", price: 40 }, { emoji: "🐬", price: 50 }, { emoji: "🦕", price: 50 },
+  { emoji: "🪩", price: 60 }, { emoji: "🎸", price: 60 }, { emoji: "🚀", price: 75 },
+  { emoji: "👑", price: 100 }, { emoji: "🏆", price: 120 }, { emoji: "💎", price: 150 },
+];
+
+export function rollPath(start, roll, size = DEFAULT_BOARD_SIZE) {
   const target = start + roll;
   const path = [];
-  for (let i = start + 1; i <= Math.min(target, 100); i++) path.push(i);
-  if (target > 100) {
-    const back = 100 - (target - 100);
-    for (let i = 99; i >= back; i--) path.push(i);
+  for (let i = start + 1; i <= Math.min(target, size); i++) path.push(i);
+  if (target > size) {
+    const back = size - (target - size);
+    for (let i = size - 1; i >= back; i--) path.push(i);
   }
   return path;
 }
 
-export function applyRoll(players, idx, roll, theme = "default") {
-  const { snakes, ladders } = themeRules(theme);
+export function applyRoll(players, idx, roll, theme = "default", size = DEFAULT_BOARD_SIZE) {
+  const { snakes, ladders } = themeRules(theme, size);
+  const mystery = mysteryMap(theme, size);
   const events = [];
   const p = players[idx];
   p.rolls = (p.rolls || 0) + 1;
-  const path = rollPath(p.pos, roll);
+  const path = rollPath(p.pos, roll, size);
   let landing = path.length ? path[path.length - 1] : p.pos;
-  if (p.pos + roll > 100) events.push({ type: "bounce", message: "Too big! Bounced back!" });
+  if (p.pos + roll > size) events.push({ type: "bounce", message: "Too big! Bounced back!" });
   p.pos = landing;
 
   const checkCell = (cell) => {
@@ -367,11 +458,11 @@ export function applyRoll(players, idx, roll, theme = "default") {
   landing = checkCell(landing);
   p.pos = landing;
 
-  if (theme !== "classic" && MYSTERY[landing] && landing !== 100) {
-    const kind = MYSTERY[landing];
+  if (mystery[landing] && landing !== size) {
+    const kind = mystery[landing];
     if (kind === "lucky") {
       events.push({ type: "lucky", message: "Lucky Wind! +3 steps forward!" });
-      landing = Math.min(100, landing + 3);
+      landing = Math.min(size, landing + 3);
       landing = checkCell(landing);
       p.pos = landing;
     } else if (kind === "freeze") {
@@ -392,7 +483,7 @@ export function applyRoll(players, idx, roll, theme = "default") {
     } else if (kind === "double") {
       events.push({ type: "double", message: "Double Roll! Roll again right away!" });
     } else if (kind === "teleport") {
-      const dest = 1 + Math.floor(Math.random() * 99);
+      const dest = 1 + Math.floor(Math.random() * (size - 1));
       let final = dest;
       if (snakes[dest]) {
         if (p.shield) {
@@ -411,7 +502,7 @@ export function applyRoll(players, idx, roll, theme = "default") {
     }
   }
 
-  const winner = p.pos === 100;
+  const winner = p.pos === size;
   if (winner) events.push({ type: "win", message: `${p.name} reached the Golden Trophy!` });
 
   const doubleTurn = events.some((e) => e.type === "double");
@@ -427,7 +518,7 @@ export function applyRoll(players, idx, roll, theme = "default") {
     }
   }
 
-  const idxPath = rollPath(path.length ? path[path.length - 1] : p.pos, 0);
+  const idxPath = rollPath(path.length ? path[path.length - 1] : p.pos, 0, size);
   const trace = [];
   for (const ev of events) {
     if (ev.type === "snake" || ev.type === "ladder") {
