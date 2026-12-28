@@ -18,3 +18,6 @@
 - Asked to remove Facebook sign-in after deploying (Dec 2026). Do not re-pitch Meta/Facebook sign-in.
 - Watch Live: any signed-in user can watch any live game; no friends-only option (user chose b).
 - After a watched game ends, user wants watchers mainly to start their own game (chose b).
+- Dec 2026: user chose to show anonymous players with random names and let anyone challenge them (replaces 'anonymous grouped').
+- Anonymous players' wins: user switched to b — guests earn coins they keep if they sign up afterwards.
+- Guests get random animal avatars (user chose a).

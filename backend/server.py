@@ -997,6 +997,57 @@ class WinRecord(BaseModel):
     rolls: int = 0
     mode: str = "bots"
     players: list = []
+    guest_token: Optional[str] = None
+
+
+# Round 94: signed-out players earn coins from wins (robot + online games, never
+# same-device friend games). Coins are kept server-side under their stable browser
+# token and moved into their account when they sign in or join on the same device.
+async def merge_guest_coins(user_id: str, guest_token: str) -> int:
+    token = (guest_token or "").strip()[:40]
+    if not token:
+        return 0
+    key = f"guest-{token}"
+    doc = await db.reward_stats.find_one_and_update(
+        {"user_id": key},
+        {"$set": {"claimed_by": user_id, "claimed_at": datetime.now(timezone.utc)}},
+        return_document=True,
+    )
+    coins = (doc or {}).get("coins", 0)
+    if coins > 0:
+        await db.reward_stats.update_one(
+            {"user_id": user_id},
+            {"$inc": {"coins": coins}, "$setOnInsert": {"user_id": user_id}},
+            upsert=True,
+        )
+        await db.reward_stats.update_one({"user_id": key}, {"$set": {"coins": 0}})
+    return coins
+
+
+@api.get("/guest/coins")
+async def guest_coins_balance(request: Request):
+    token = (request.query_params.get("token") or "").strip()[:40]
+    if not token:
+        return {"coins": 0}
+    doc = await db.reward_stats.find_one({"user_id": f"guest-{token}"}, {"_id": 0, "coins": 1})
+    return {"coins": (doc or {}).get("coins", 0)}
+
+
+async def award_guest_coins(ws: WebSocket, me: dict, mode: str) -> int:
+    # mode is "bots" or "online" — same-device friend games never reach the WS room win path
+    if me.get("user_id") or me.get("coins_awarded"):
+        return 0
+    token = ws.cookies.get("sl_guest_token", "").strip()[:40]
+    if not token:
+        return 0
+    coins = random.randint(5, 10)
+    me["coins_awarded"] = True  # one win reward per connection; signing in pays the rest via merge
+    await db.reward_stats.update_one(
+        {"user_id": f"guest-{token}"},
+        {"$inc": {"coins": coins}, "$setOnInsert": {"user_id": f"guest-{token}"}},
+        upsert=True,
+    )
+    return coins
 
 
 async def record_win(rec: WinRecord, history: Optional[dict] = None):
@@ -1021,6 +1072,17 @@ async def record_win(rec: WinRecord, history: Optional[dict] = None):
             },
             upsert=True,
         )
+    guest_coins = 0
+    if not history and ranked and rec.guest_token:
+        # Round 94: a signed-out robot-game winner still earns coins under their browser token
+        token = rec.guest_token.strip()[:40]
+        if token:
+            guest_coins = random.randint(5, 10)
+            await db.reward_stats.update_one(
+                {"user_id": f"guest-{token}"},
+                {"$inc": {"coins": guest_coins}, "$setOnInsert": {"user_id": f"guest-{token}"}},
+                upsert=True,
+            )
     if history and history.get("user_id"):
         await db.game_history.insert_one({
             "user_id": history["user_id"],
@@ -1148,6 +1210,19 @@ async def post_win(rec: WinRecord, request: Request):
             rec.avatar = user["picture"]
     await record_win(rec, history={"user_id": user["user_id"], "mode": rec.mode, "players": rec.players} if user else None)
     return {"ok": True}
+
+
+@api.post("/guest/merge-coins")
+async def guest_merge_coins(request: Request):
+    user = await current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Not signed in")
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    merged = await merge_guest_coins(user["user_id"], str(body.get("token", "")))
+    return {"ok": True, "merged": merged}
 
 
 class GameResultIn(BaseModel):
@@ -1481,6 +1556,16 @@ NAME_NOUNS = {
     "film": ["Jedi", "Wizard", "Mermaid", "Dinosaur", "Robot", "Pirate", "Superhero", "Knight", "Explorer", "Astronaut", "Ranger", "Detective", "Inventor", "Pilot", "Cowboy"],
     "book": ["Hobbit", "Wizard", "Witch", "Spy", "Ninja", "Detective", "Astronaut", "Giant", "Fairy", "Knight", "Scout", "Poet", "Captain", "Pioneer", "Storyteller"],
 }
+
+
+# Round 95: cartoon animal (name noun, emoji) pairs for anonymous guests — the avatar
+# always matches the animal in the guest's random name.
+GUEST_ANIMALS = [
+    ("Fox", "🦊"), ("Panda", "🐼"), ("Tiger", "🐯"), ("Otter", "🦦"), ("Falcon", "🦅"),
+    ("Dolphin", "🐬"), ("Penguin", "🐧"), ("Lion", "🦁"), ("Koala", "🐨"), ("Wolf", "🐺"),
+    ("Turtle", "🐢"), ("Owl", "🦉"), ("Rabbit", "🐰"), ("Seal", "🦭"), ("Badger", "🦡"),
+    ("Crane", "🦩"), ("Gecko", "🦎"), ("Jaguar", "🐆"), ("Unicorn", "🦄"), ("Dragon", "🐲"),
+]
 
 
 @api.get("/names/random")
@@ -2059,30 +2144,35 @@ def online_key(me: dict) -> str:
 @api.get("/online/summary")
 async def online_summary(request: Request):
     # HTTP fallback so the online box populates on any domain even if the live
-    # WebSocket upgrade is blocked. Names only for signed-in viewers.
+    # WebSocket upgrade is blocked. Round 93: WebSocket guests show as their own rows
+    # with their random names; HTTPS-only guests stay a grouped count (they can't be
+    # challenged without a live connection).
     user = await current_user(request)
     _prune_http_presence()
     # Merge WebSocket connections and recent HTTPS check-ins (de-duped by user_id).
-    signed_map: dict[str, dict] = {}
+    listed_map: dict[str, dict] = {}
     anon = 0
     for k, u in online_users.items():
         if u.get("user_id"):
-            signed_map[u["user_id"]] = {"key": k, "name": u["name"], "avatar": u["avatar"], "country": u["country"], "busy": u.get("busy", False)}
+            listed_map[u["user_id"]] = {"key": k, "name": u["name"], "avatar": u["avatar"], "country": u["country"], "busy": u.get("busy", False), "guest": False}
         else:
-            anon += 1
+            listed_map[k] = {"key": k, "name": u["name"], "avatar": u["avatar"], "country": u["country"], "busy": u.get("busy", False), "guest": True}
     for k, v in http_presence.items():
         if v.get("user_id"):
-            if v["user_id"] not in signed_map:
-                signed_map[v["user_id"]] = {"key": k, "name": v["name"], "avatar": v["avatar"], "country": v["country"], "busy": False}
+            if v["user_id"] not in listed_map:
+                listed_map[v["user_id"]] = {"key": k, "name": v["name"], "avatar": v["avatar"], "country": v["country"], "busy": False, "guest": False}
         else:
             anon += 1
-    signed = list(signed_map.values())
+    listed = list(listed_map.values())
+    signed_count = sum(1 for v in listed if not v.get("guest"))
     countries = []
-    for v in signed_map.values():
+    for v in listed:
+        if v.get("guest"):
+            continue
         c = (v.get("country") or "").strip()
         if c and c not in countries:
             countries.append(c)
-    out = {"count": len(signed) + anon, "signed_count": len(signed), "anon_count": anon, "countries": countries, "users": signed}
+    out = {"count": len(listed) + anon, "signed_count": signed_count, "anon_count": anon, "countries": countries, "users": listed}
     return out
 
 
@@ -2122,9 +2212,12 @@ async def online_checkin(request: Request):
 
 
 async def push_online_list():
-    signed = [{"key": k, "name": u["name"], "avatar": u["avatar"], "country": u["country"], "busy": u.get("busy", False)}
-              for k, u in online_users.items() if u.get("user_id")]
-    anon = sum(1 for u in online_users.values() if not u.get("user_id"))
+    # Round 93: EVERY live visitor shows as their own row — signed-in players with their
+    # chosen name, anonymous guests with a random friendly name (safe, nothing personal).
+    listed = [{"key": k, "name": u["name"], "avatar": u["avatar"], "country": u["country"], "busy": u.get("busy", False), "guest": not u.get("user_id")}
+              for k, u in online_users.items()]
+    signed_count = sum(1 for u in online_users.values() if u.get("user_id"))
+    anon = len(online_users) - signed_count
     total = len(online_users)
     # Round 66: flags of the countries signed-in players are online from (no names — safe to share).
     countries = []
@@ -2137,7 +2230,7 @@ async def push_online_list():
         try:
             # Round 71: chosen player names are shown to EVERYONE (replaces Round 65).
             # Only chosen names + avatar + flag are shared — never emails or real profile names.
-            payload = {"type": "online_list", "count": total, "signed_count": len(signed), "anon_count": anon, "countries": countries, "users": signed}
+            payload = {"type": "online_list", "count": total, "signed_count": signed_count, "anon_count": anon, "countries": countries, "users": listed}
             await u["ws"].send_json(payload)
         except Exception:
             pass
@@ -2322,7 +2415,10 @@ async def push_live_games():
 @app.websocket("/api/ws")
 async def game_ws(ws: WebSocket):
     await ws.accept()
-    me: dict = {"ws": ws, "name": "Explorer", "avatar": "🦊", "country": "🌍", "theme": "egypt", "room": None, "user_id": None, "busy": False}
+    # Round 95: each guest gets a random cartoon animal avatar matching their name noun,
+    # so the Online now list is easy to tell apart (instead of every guest being 🦊).
+    guest_noun, guest_animal = random.choice(GUEST_ANIMALS)
+    me: dict = {"ws": ws, "name": f"{random.choice(NAME_ADJECTIVES)} {guest_noun} {random.randint(1, 99)}", "avatar": guest_animal, "country": "🌍", "theme": "egypt", "room": None, "user_id": None, "busy": False}
     my_online_key: Optional[str] = None
     try:
         while True:
@@ -2347,6 +2443,14 @@ async def game_ws(ws: WebSocket):
                                 upsert=True,
                             )
                             await ws.send_json({"type": "class_joined", "code": class_code, "class_name": doc["class_name"]})
+                if user and me.get("user_id") and not me.get("coins_merged"):
+                    me["coins_merged"] = True
+                    merged = await merge_guest_coins(me["user_id"], ws.cookies.get("sl_guest_token", ""))
+                    if merged > 0:
+                        try:
+                            await ws.send_json({"type": "coins_merged", "coins": merged})
+                        except Exception:
+                            pass
                 if not my_online_key:
                     my_online_key = online_key(me)
                     online_users[my_online_key] = me
@@ -2579,6 +2683,16 @@ async def game_ws(ws: WebSocket):
                             {"$inc": {"coins": random.randint(5, 10)}, "$setOnInsert": {"user_id": winner_uid}},
                             upsert=True,
                         ))
+                    else:
+                        # Round 94: a signed-out online winner earns coins under their browser token
+                        winner_me = next((u for u in online_users.values() if u.get("room") == my_room and u["name"] == w["name"] and not u.get("user_id")), None)
+                        if winner_me:
+                            gc = await award_guest_coins(winner_me["ws"], winner_me, "online")
+                            if gc > 0:
+                                try:
+                                    await winner_me["ws"].send_json({"type": "guest_coins", "coins": gc})
+                                except Exception:
+                                    pass
                     for i, m in enumerate(room.get("members", [])):
                         if m.get("user_id"):
                             won = i == idx

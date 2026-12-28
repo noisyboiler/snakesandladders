@@ -524,6 +524,23 @@
 - The header rename button now says "Pick a Unique Name" (was "Set Player Name"); the pencil button still opens the rename panel with the random-name dice, and saving a name still works
 - Verified: signed-in header shows "✏️ Pick a Unique Name (Watcher Test)", no nudge box, rename + save confirmed with toast "Player name saved — the world sees it now!"; desktop + phone checked
 
+## Implemented (2026-12-28, Round 93 — anonymous players get random names and anyone can play with them)
+- Every anonymous (signed-out) visitor with a live connection now gets a random friendly name (e.g. "Silent Seal 94", "Jolly Falcon 73") and shows as their own row in the Online now list — no longer just a grouped count. Nothing personal is ever shown (no email, no account name, 🦊 avatar, guest tag)
+- ANYONE — signed in or not — can select free guests (or signed-in players) and challenge them, one or a group, same invite/accept flow as before. Busy players stay non-selectable. HTTPS-only guests (when the live connection is blocked) remain a "+ N more guests browsing" count since they can't be challenged
+- Safety unchanged: messaging stays preset-only and friends-only; anonymous wins follow existing rules (no account = nothing saved)
+- Verified with two guest browsers: each got a random name, saw each other's rows with select + ⚔️ buttons, guest→guest challenge → theme pick → invite → accept → both landed in the same live game and the spacebar roll synced. Signed-in users see and can pick guests the same way
+
+## Implemented (2026-12-28, Round 94 — guests earn coins, kept at sign-in)
+- Signed-out players now earn coins from wins under the existing rules: robot games (via /leaderboard/win with the guest's stable browser token) and online games (server-side at win). Same-device friend games earn nothing, as before. Coins are stored server-side under the browser token (also set as a first-party cookie so the WebSocket can see it)
+- When the guest later signs in or creates an account on the same device, their coins merge into the account — via the WebSocket hello (live "🪙 N coins you won as a guest are now in your account!" toast) and a /guest/merge-coins HTTP safety net
+- The winner card shows the guest's running coin total with "Sign in on this device to keep these coins!"; leaderboard/World Cup/badges still need an account
+- Verified: robot win as guest → +10 coins on the token; sign in → merge moved the 10 into the account and zeroed the guest balance; balance endpoint returns the running total
+
+## Implemented (2026-12-28, Round 95 — random animal avatars for guests)
+- Each anonymous guest now gets a random cartoon animal avatar that matches the animal in their random name (e.g. 🦦 Cosmic Otter 69, 🐆 Noble Jaguar 57, 🦡 Brave Badger 55) instead of every guest being the fox — the Online now list is much easier to tell apart
+- 20 cartoon animals (otter, panda, tiger, falcon, dolphin, penguin, lion, koala, wolf, turtle, owl, rabbit, seal, badger, crane, gecko, jaguar, unicorn, dragon, fox)
+- Verified with 3 guest browsers: each row showed a different matching animal + name
+
 ## Backlog (prioritized)
 - OAuth sign-ins: awaiting each provider's free developer-app secrets (Microsoft/Discord/GitHub/Twitch/X) — code is ready, buttons appear when keys are set
 - Passkeys: full create/get flow needs a real device authenticator to test end-to-end (not testable headless); begin/complete endpoints verified

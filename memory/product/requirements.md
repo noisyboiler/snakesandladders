@@ -565,3 +565,16 @@ replace "start a game and then spacebar rolls the dice!" with "start a game. spa
 "remove "pick your player name" box"
 "change "set player name" to "pick a unique name""
 - The "pick your player name" box is likely the name nudge added in Round 75; remove that box. Rename every "set player name" button/label to "pick a unique name". Players must still be able to choose/change their name via that button.
+
+## Round 93 (user request, verbatim)
+"give anon players a random name and allow anyone to select them and play"
+- This changes the earlier rule that anonymous visitors are only shown as a grouped count. Now each anonymous (signed-out) visitor gets a random friendly name and shows as their own row in the Online now list, like signed-in players.
+- Anyone (signed in or not) can select free anonymous players and start a game with them, the same way as challenging signed-in players. Busy players still can't be selected.
+- Keep existing safety rules: messaging stays preset-only and friends-only; nothing personal is shown for anonymous players.
+- Anonymous wins follow the existing reward rules (no account = nothing saved), unless that already works differently.
+
+## Round 94 (agreed with user — supersedes the reward note in Round 93)
+Signed-out (anonymous) players earn coins from wins that count under the existing reward rules (robot and online games; nothing for same-device friend games). They keep those coins when they create an account or sign in afterwards on the same device. Leaderboard/World Cup/badges still need an account.
+
+## Round 95 (agreed with user)
+Give each guest (anonymous player) a random animal avatar instead of always the fox, so the Online now list is easier to tell apart. Cartoon animals only.

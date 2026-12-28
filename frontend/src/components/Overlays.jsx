@@ -227,7 +227,7 @@ export function CoinCelebration({ milestone, coins, onClose }) {
   );
 }
 
-export function WinnerDialog({ winner, players, themeName, themeKey, onPlayAgain, onHome, rematchLabel = "Play Again", coinsWon = 0 }) {
+export function WinnerDialog({ winner, players, themeName, themeKey, onPlayAgain, onHome, rematchLabel = "Play Again", coinsWon = 0, guestNote = null }) {
   const [sharing, setSharing] = useState(false);
   const [downloading, setDownloading] = useState(false);
 
@@ -304,6 +304,9 @@ export function WinnerDialog({ winner, players, themeName, themeKey, onPlayAgain
               <div className="mx-auto mb-4 w-fit flex items-center gap-2 bg-amber-300 border-[3px] border-slate-900 rounded-full px-4 py-1.5 font-display font-bold on-bright" data-testid="coins-won-badge">
                 🪙 +{coinsWon} coins won!
               </div>
+            )}
+            {guestNote && (
+              <p className="text-xs font-bold mb-4 text-slate-600" data-testid="guest-coins-note">{guestNote}</p>
             )}
             {players && players.length > 1 && (
               <div className="mb-6 border-[3px] border-slate-900 rounded-2xl bg-amber-50 p-4 text-left" data-testid="game-summary">

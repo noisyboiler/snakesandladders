@@ -129,6 +129,21 @@ function readBadge() {
   }
 }
 
+// Round 94: the stable browser token that identifies a signed-out visitor. Server-side
+// guest coins are kept under it and merged into the account at sign-in on this device.
+function getGuestToken() {
+  try {
+    let t = localStorage.getItem("sl_guest_token");
+    if (!t) {
+      t = Math.random().toString(36).slice(2) + Date.now().toString(36);
+      localStorage.setItem("sl_guest_token", t);
+    }
+    return t;
+  } catch (e) {
+    return null;
+  }
+}
+
 // ---------------- Auth ----------------
 function AuthCallback() {
   const navigate = useNavigate();
@@ -1430,9 +1445,25 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
         rolls: w.rolls,
         mode,
         players: players.map((p) => ({ name: p.name, avatar: p.avatar, country: p.country, pos: p.pos, isBot: Boolean(p.isBot) })),
+        guest_token: getGuestToken(),
       }),
     }).then(() => {
       onWinRecorded();
+      if (!user) {
+        // Round 94: a signed-out winner earned coins — show the new balance on the winner card
+        const t = getGuestToken();
+        if (t) {
+          fetch(`${API}/guest/coins?token=${encodeURIComponent(t)}`)
+            .then((r) => (r.ok ? r.json() : null))
+            .then((d) => {
+              if (d && d.coins > 0) {
+                setCoinsWon(d.coins);
+                toast.success(`🪙 Coins earned! Sign in later to keep them.`, { duration: 5000 });
+              }
+            })
+            .catch(() => {});
+        }
+      }
       if (user) {
         fetch(`${API}/rewards/status`, { credentials: "include" })
           .then((r) => (r.ok ? r.json() : null))
@@ -2108,6 +2139,7 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
         themeKey={theme}
         rematchLabel={mode === "online" ? (rematchState === "waiting" ? "Waiting for rival..." : "Rematch!") : mode === "spectate" ? "Back to Home" : "Play Again"}
         coinsWon={mode !== "spectate" ? coinsWon : 0}
+        guestNote={!user && coinsWon > 0 ? "Sign in on this device to keep these coins!" : null}
         onPlayAgain={() => { if (mode === "online") { requestRematch(); } else if (mode === "spectate") { onExit(); } else { winSent.current = false; replayDone.current = false; winnerPosRef.current = null; coinBaseline.current += coinsWon; setCoinsWon(0); setCoinMilestone(0); setLocalRolls({}); setPlayers(buildPlayers(mode, config.count, user?.name)); setTurn(0); setWinner(null); setLastRoll(null); setDiceFace(1); setLog(["New game begins!"]); } }}
         onHome={onExit}
       />
@@ -2146,6 +2178,7 @@ function Home() {
   const [friendQuery, setFriendQuery] = useState("");
   const [foundFriend, setFoundFriend] = useState(null);
   const [challengeTarget, setChallengeTarget] = useState(null); // {key,name,avatar,country} | opens theme picker modal
+  const [guestCoins, setGuestCoins] = useState(0); // Round 94: coins earned while signed out
   const wsRef = useRef(null);
   const gameRef = useRef(null);
   const badgeRef = useRef(badge);
@@ -2218,6 +2251,12 @@ function Home() {
       toast.success(msg.new_friend ? `New Friend invite sent to ${msg.to}!` : `Invite sent to ${msg.to}!`);
     } else if (msg.type === "searching_new_friend") {
       toast.info("Searching for a player from a new country...");
+    } else if (msg.type === "guest_coins") {
+      setGuestCoins((c) => c + (msg.coins || 0));
+      toast.success(`🪙 +${msg.coins} coins! Sign in later to keep them.`, { duration: 5000 });
+    } else if (msg.type === "coins_merged") {
+      setGuestCoins(0);
+      toast.success(`🪙 ${msg.coins} coins you won as a guest are now in your account!`, { duration: 6000 });
     }
   }, []);
 
@@ -2293,14 +2332,9 @@ function Home() {
   // the live WebSocket can't connect on a custom domain. Guests use a stable browser token.
   useEffect(() => {
     let alive = true;
-    let guestToken = null;
-    try {
-      guestToken = localStorage.getItem("sl_guest_token");
-      if (!guestToken) {
-        guestToken = Math.random().toString(36).slice(2) + Date.now().toString(36);
-        localStorage.setItem("sl_guest_token", guestToken);
-      }
-    } catch {}
+    const guestToken = getGuestToken();
+    // Round 94: a first-party cookie so the WebSocket (same site) can see the token too
+    try { document.cookie = `sl_guest_token=${guestToken}; path=/; max-age=31536000; SameSite=Lax`; } catch (e) {}
     const beat = () => {
       fetch(`${API}/online/checkin`, {
         method: "POST",
@@ -2312,6 +2346,34 @@ function Home() {
     beat();
     const t = setInterval(beat, 20000);
     return () => { alive = false; clearInterval(t); };
+  }, [user]);
+
+  // Round 94: show a signed-out visitor their guest-coin balance; when they sign in,
+  // the coins move into their account (also merged live over the WebSocket).
+  useEffect(() => {
+    const token = getGuestToken();
+    if (!token) return;
+    if (user) {
+      fetch(`${API}/guest/merge-coins`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token }),
+      })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (d && d.merged > 0) {
+            setGuestCoins(0);
+            toast.success(`🪙 ${d.merged} coins you won as a guest are now in your account!`, { duration: 6000 });
+          }
+        })
+        .catch(() => {});
+      return;
+    }
+    fetch(`${API}/guest/coins?token=${encodeURIComponent(token)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (d && typeof d.coins === "number") setGuestCoins(d.coins); })
+      .catch(() => {});
   }, [user]);
 
   // Round 70: load unread message count (and refresh it periodically).
