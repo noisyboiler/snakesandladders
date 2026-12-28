@@ -489,7 +489,15 @@
 ## Implemented (2026-12-28, Round 84 — Our Values page)
 - New /values page "What this game stands for" with 5 short, child-friendly cards: Uniting the world, Real people/real friendship, Kept safe for kids, Fair play for everyone, and Supporting artists & creators (the reason there's no Meta sign-in). Linked from the "Why no Facebook or Instagram sign-in?" note ("Read our values →"), added to the footer ("Our Values") and to sitemap.xml. Verified: the page renders all 5 cards, the note link navigates to it, and the footer link exists
 
+## Implemented (2026-12-28, Round 85 — many free sign-in options)
+- Passkeys (WebAuthn): fingerprint / face / device PIN sign-in — free, no outside account. "Use my passkey" (login) and "Create a passkey" (register) buttons show when the browser supports it. Full backend (register/login begin+complete, credential storage, challenge handling) with RP ID derived from the request host so it works on preview AND the live domain. Same grown-up check. Verified: begin endpoints return valid options with the correct rpId for the current domain
+- Free OAuth sign-ins (hidden until each provider's free developer-app secrets are set, same pattern as Facebook): Microsoft (MICROSOFT_CLIENT_ID/SECRET), Discord (DISCORD_*), GitHub (GITHUB_*), Twitch (TWITCH_*), X (X_*, PKCE). Generic OAuth start/callback flow with per-provider profile normalisation, account linking by provider-id or email, session issuance. /auth/oauth/providers lists which are enabled; buttons render only for enabled providers. Same grown-up check. Apple excluded (paid account)
+- Callback URLs to add in each provider's developer app (per provider): https://snake-dice-fun--19ke2onf.preview.emergentagent.com/auth/oauth/callback/{provider} and https://snakesandladders.world/auth/oauth/callback/{provider} where {provider} = microsoft, discord, github, twitch, or x
+- Existing Google, magic link and email&password (with forgot password) all kept
+
 ## Backlog (prioritized)
+- OAuth sign-ins: awaiting each provider's free developer-app secrets (Microsoft/Discord/GitHub/Twitch/X) — code is ready, buttons appear when keys are set
+- Passkeys: full create/get flow needs a real device authenticator to test end-to-end (not testable headless); begin/complete endpoints verified
 - None outstanding for Facebook sign-in; user must add the two redirect URIs above in their Meta app settings
 - P0: none blocking
 - P1: Player profile page (trophy history, avatar pick, country flag pick so leaderboard shows real flags)

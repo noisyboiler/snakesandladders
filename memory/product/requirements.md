@@ -526,3 +526,12 @@ Home-page dice is mainly for new visitors as a quick "just play" button. Add a s
 "Our Values Page: Add a short page explaining what the game stands for, linked from the sign-in note"
 - Short, child-friendly page, based on what the user has said the game stands for: uniting the world / international friendship is the heart of the game ("uniting the world"); real human beings playing together across countries; kept safe for kids (preset safe messages, parent switch, grown-up check, cartoon avatars only); fair play (only robot and World Match wins count for rankings); supporting artists and creators (the reason there's no Meta sign-in).
 - Link it from the "Why no Facebook or Instagram sign-in?" note. Add it to the footer and sitemap if that fits.
+
+## Round 85 (user request, verbatim)
+"add as many free to use sign in options as possible."
+- Keep existing: Google (Emergent-managed), email magic link, email & password. NO Meta/Facebook/Instagram (user removed it on principle).
+- Add Passkeys (fingerprint/face/device PIN, WebAuthn) — free, needs no outside account; build and test fully now.
+- Add these free sign-ins, each needing the user's own free developer app; build each so its button is hidden until its secrets are set (same pattern used earlier for Facebook): Microsoft (MICROSOFT_CLIENT_ID / MICROSOFT_CLIENT_SECRET), Discord (DISCORD_CLIENT_ID / DISCORD_CLIENT_SECRET), GitHub (GITHUB_CLIENT_ID / GITHUB_CLIENT_SECRET), Twitch (TWITCH_CLIENT_ID / TWITCH_CLIENT_SECRET), X (X_CLIENT_ID / X_CLIENT_SECRET).
+- Apple sign-in is excluded (needs a paid Apple developer account).
+- All keep the same grown-up check. Keep the sign-in area tidy with this many options.
+- In your report, list the exact callback URLs for each provider for preview and https://snakesandladders.world.

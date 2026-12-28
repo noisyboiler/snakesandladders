@@ -40,7 +40,7 @@ import { THEMES, TOKENS, BOT_NAMES, BOARD_SIZES, applyRoll, delay, themePalette,
 import { Link } from "react-router-dom";
 import { sfx, setMuted, isMuted } from "./sounds";
 import { useDarkMode } from "./useDarkMode";
-import { Globe, Users, Bot, Sparkles, Play, X, Mail, Maximize, Minimize, Minus, Plus, Lock } from "lucide-react";
+import { Globe, Users, Bot, Sparkles, Play, X, Mail, Maximize, Minimize, Minus, Plus, Lock, Fingerprint } from "lucide-react";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
@@ -358,7 +358,7 @@ function Hero({ onPlay, onQuickStart, onWorldStart }) {
 }
 
 // ---------------- Setup ----------------
-function Setup({ user, onGoogle, onStart, onOnline, onlineState, onCancelSearch, onMagicRequest, onlineUsers = [], onChallengePlayers, onPasswordAuth }) {
+function Setup({ user, onGoogle, onStart, onOnline, onlineState, onCancelSearch, onMagicRequest, onlineUsers = [], onChallengePlayers, onPasswordAuth, requireGrownup }) {
   const [theme, setTheme] = useState("egypt");
   const [mode, setMode] = useState(null); // null until picked | bots | pass | online
   const [count, setCount] = useState(2);
@@ -370,6 +370,14 @@ function Setup({ user, onGoogle, onStart, onOnline, onlineState, onCancelSearch,
   const [pwPassword, setPwPassword] = useState("");
   const [pwBusy, setPwBusy] = useState(false);
   const [forgotSent, setForgotSent] = useState(false);
+  const [oauthProviders, setOauthProviders] = useState([]);
+  const [passkeyOk, setPasskeyOk] = useState(false);
+  useEffect(() => {
+    // Round 85: free OAuth sign-ins appear only when their secrets are set; passkeys are
+    // free and always available when the browser supports them.
+    fetch(`${API}/auth/oauth/providers`).then((r) => (r.ok ? r.json() : null)).then((d) => d && setOauthProviders(d.providers || [])).catch(() => {});
+    setPasskeyOk(!!(window.PublicKeyCredential && navigator.credentials));
+  }, []);
 
   const onForgot = async () => {
     if (!pwEmail.includes("@")) { toast.error("Enter your email above first, then tap Forgot password"); return; }
@@ -411,12 +419,124 @@ function Setup({ user, onGoogle, onStart, onOnline, onlineState, onCancelSearch,
     setPwBusy(false);
   };
 
+  // ---- Round 85: passkey (WebAuthn) + free OAuth helpers ----
+  const b64ToBuf = (b64) => Uint8Array.from(atob(b64.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0)).buffer;
+  const bufToB64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  const prepPublicKey = (opts) => {
+    const o = { ...opts };
+    o.challenge = b64ToBuf(opts.challenge);
+    if (o.user) o.user = { ...o.user, id: b64ToBuf(opts.user.id) };
+    if (o.allowCredentials) o.allowCredentials = o.allowCredentials.map((c) => ({ ...c, id: b64ToBuf(c.id) }));
+    if (o.excludeCredentials) o.excludeCredentials = o.excludeCredentials.map((c) => ({ ...c, id: b64ToBuf(c.id) }));
+    return o;
+  };
+  const credToJSON = (cred) => ({
+    id: cred.id,
+    rawId: bufToB64(cred.rawId),
+    type: cred.type,
+    response: {
+      clientDataJSON: bufToB64(cred.response.clientDataJSON),
+      attestationObject: cred.response.attestationObject ? bufToB64(cred.response.attestationObject) : undefined,
+      authenticatorData: cred.response.authenticatorData ? bufToB64(cred.response.authenticatorData) : undefined,
+      signature: cred.response.signature ? bufToB64(cred.response.signature) : undefined,
+      userHandle: cred.response.userHandle ? bufToB64(cred.response.userHandle) : undefined,
+    },
+    clientExtensionResults: cred.getClientExtensionResults ? cred.getClientExtensionResults() : {},
+  });
+
+  const passkeyLogin = async () => {
+    if (requireGrownup && !requireGrownup()) return;
+    try {
+      sfx.click();
+      const begin = await fetch(`${API}/auth/passkey/login/begin`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({}) }).then((r) => r.json());
+      const assertion = await navigator.credentials.get({ publicKey: prepPublicKey(begin) });
+      const res = await fetch(`${API}/auth/passkey/login/complete`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, credentials: "include",
+        body: JSON.stringify({ credential: credToJSON(assertion) }),
+      });
+      if (res.ok) { toast.success("Welcome back! 🎉"); window.location.reload(); }
+      else { const e = await res.json().catch(() => ({})); toast.error(e.detail || "Passkey sign-in didn't work — try another way!"); }
+    } catch (err) {
+      if (err && err.name !== "NotAllowedError") toast.error("Passkey sign-in didn't work — try another way!");
+    }
+  };
+
+  const passkeyRegister = async () => {
+    if (requireGrownup && !requireGrownup()) return;
+    try {
+      sfx.click();
+      const begin = await fetch(`${API}/auth/passkey/register/begin`, { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "include", body: JSON.stringify({ name: pwName }) }).then((r) => r.json());
+      const attestation = await navigator.credentials.create({ publicKey: prepPublicKey(begin) });
+      const res = await fetch(`${API}/auth/passkey/register/complete`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, credentials: "include",
+        body: JSON.stringify({ credential: credToJSON(attestation) }),
+      });
+      if (res.ok) { toast.success("Passkey created — you're signed in! 🎉"); window.location.reload(); }
+      else { const e = await res.json().catch(() => ({})); toast.error(e.detail || "Couldn't set up your passkey — try again!"); }
+    } catch (err) {
+      if (err && err.name !== "NotAllowedError") toast.error("Couldn't set up your passkey — try again!");
+    }
+  };
+
+  const OAUTH_META = {
+    microsoft: { label: "Microsoft", bg: "bg-[#2F2F2F]", icon: "⊞" },
+    discord: { label: "Discord", bg: "bg-[#5865F2]", icon: "◉" },
+    github: { label: "GitHub", bg: "bg-[#24292e]", icon: "" },
+    twitch: { label: "Twitch", bg: "bg-[#9146FF]", icon: "▣" },
+    x: { label: "X", bg: "bg-black", icon: "𝕏" },
+  };
+
+  const oauthSignin = async (pid) => {
+    if (requireGrownup && !requireGrownup()) return; // same grown-up check as other sign-ins
+    sfx.click();
+    const redirectUri = `${window.location.origin}/auth/oauth/callback/${pid}`;
+    const res = await fetch(`${API}/auth/oauth/${pid}/start`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ redirect_uri: redirectUri }),
+    }).catch(() => null);
+    if (res && res.ok) {
+      const d = await res.json();
+      window.location.href = d.url;
+    } else {
+      toast.error(`${OAUTH_META[pid]?.label || pid} sign-in isn't available right now!`);
+    }
+  };
+
   return (
     <section id="play" className="max-w-7xl mx-auto px-4 sm:px-6 py-16" data-testid="setup-section">
       <motion.div initial={{ opacity: 0, y: 30 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-80px" }} transition={{ duration: 0.6 }}>
         {!user && <div className="text-xs font-bold uppercase tracking-[0.25em] text-slate-500 mb-2">Step 1 · Sign in</div>}
         {!user && <h2 className="font-display font-extrabold text-2xl sm:text-3xl lg:text-4xl tracking-tight mb-6">Join the World Expedition</h2>}
         {!user && (
+        <>
+        <div className="grid sm:grid-cols-2 gap-4 mb-4">
+          {passkeyOk && (
+            <div className="toy-card rounded-2xl bg-white p-5 sm:col-span-2" data-testid="passkey-card">
+              <div className="flex items-center gap-4 mb-3">
+                <div className="w-11 h-11 rounded-xl border-[3px] border-slate-900 bg-emerald-200 flex items-center justify-center shrink-0">
+                  <Fingerprint size={22} />
+                </div>
+                <div>
+                  <div className="font-display font-bold text-lg">Passkey</div>
+                  <div className="text-sm text-slate-600 font-medium">Sign in with your fingerprint, face or device PIN — free, no account needed</div>
+                </div>
+              </div>
+              <div className="flex gap-2">
+                <button data-testid="passkey-login-button" onClick={passkeyLogin} className="toy-btn flex-1 rounded-xl bg-slate-900 text-amber-300 px-4 py-2.5 font-display font-bold text-sm hover:bg-emerald-500 hover:text-white">Use my passkey</button>
+                <button data-testid="passkey-register-button" onClick={passkeyRegister} className="toy-btn flex-1 rounded-xl bg-emerald-400 px-4 py-2.5 font-display font-bold text-sm hover:bg-slate-900 hover:text-white">Create a passkey</button>
+              </div>
+            </div>
+          )}
+          {oauthProviders.map((pid) => (
+            <button key={pid} data-testid={`oauth-${pid}-button`} onClick={() => oauthSignin(pid)} className="toy-card rounded-2xl bg-white p-5 text-left flex items-center gap-4">
+              <div className={`w-11 h-11 rounded-xl border-[3px] border-slate-900 ${OAUTH_META[pid]?.bg || "bg-slate-700"} flex items-center justify-center text-white font-extrabold text-lg shrink-0`}>{OAUTH_META[pid]?.icon || "•"}</div>
+              <div>
+                <div className="font-display font-bold text-lg">Continue with {OAUTH_META[pid]?.label || pid}</div>
+                <div className="text-sm text-slate-600 font-medium">Use your {OAUTH_META[pid]?.label || pid} account</div>
+              </div>
+            </button>
+          ))}
+        </div>
         <div className="grid sm:grid-cols-2 gap-4 mb-12">
           <button data-testid="google-signin-button" onClick={onGoogle} className="toy-card rounded-2xl bg-white p-6 text-left flex items-center gap-4">
             <div className="w-12 h-12 rounded-xl border-[3px] border-slate-900 bg-white flex items-center justify-center shrink-0">
@@ -524,6 +644,7 @@ function Setup({ user, onGoogle, onStart, onOnline, onlineState, onCancelSearch,
             </div>
           </div>
         </div>
+        </>
         )}
         {/* Round 83: a small, calm note about why there's no Meta sign-in (our choice/opinion) */}
         {!user && (
@@ -2499,7 +2620,7 @@ function Home() {
               </button>
             </div>
           </div>
-          <Setup user={user} onGoogle={onGoogle} onStart={startLocal} onOnline={startOnline} onlineState={onlineState} onCancelSearch={cleanupWs} onMagicRequest={requestMagicLink} onlineUsers={onlineUsers} onChallengePlayers={challengeOnlinePlayers} onPasswordAuth={passwordAuth} />
+          <Setup user={user} onGoogle={onGoogle} onStart={startLocal} onOnline={startOnline} onlineState={onlineState} onCancelSearch={cleanupWs} onMagicRequest={requestMagicLink} onlineUsers={onlineUsers} onChallengePlayers={challengeOnlinePlayers} onPasswordAuth={passwordAuth} requireGrownup={() => { if (!readGrownupOk()) { setGrownupGate("oauth"); return false; } return true; }} />
           {user && liveGames.length > 0 && (
             <section className="max-w-5xl mx-auto px-4 sm:px-6 pb-14" data-testid="live-games-section">
               <div className="border-[3px] border-slate-900 rounded-3xl bg-white p-6 shadow-[0_8px_0_0_rgba(15,23,42,0.9)]">
@@ -2730,6 +2851,26 @@ function MagicVerify() {
   );
 }
 
+function OAuthDone() {
+  const navigate = useNavigate();
+  const hasProcessed = useRef(false);
+  useEffect(() => {
+    if (hasProcessed.current) return;
+    hasProcessed.current = true;
+    toast.success("Welcome! You're signed in 🎉");
+    navigate("/", { replace: true });
+    window.location.reload();
+  }, [navigate]);
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-[#FFFDF7]">
+      <div className="flex flex-col items-center gap-4">
+        <div className="spin-slow"><LogoMark size={64} /></div>
+        <p className="font-display font-bold text-lg">Signing you in...</p>
+      </div>
+    </div>
+  );
+}
+
 function ResetPassword() {
   const navigate = useNavigate();
   const [password, setPassword] = useState("");
@@ -2803,6 +2944,7 @@ function AppRouter() {
       <Route path="/values" element={<ValuesPage />} />
       <Route path="/auth/magic" element={<MagicVerify />} />
       <Route path="/reset-password" element={<ResetPassword />} />
+      <Route path="/auth/oauth/done" element={<OAuthDone />} />
       <Route path="/admin" element={<AdminPage />} />
     </Routes>
   );

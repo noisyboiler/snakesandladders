@@ -585,6 +585,365 @@ async def password_reset(body: ResetPassword):
     return {"status": "ok"}
 
 
+# ---------------- Free OAuth sign-ins (Round 85) ----------------
+# Each button is hidden until the provider's free developer-app secrets are set. All use
+# the same user-data + session flow as Google sign-in, with the same grown-up check.
+import urllib.request as _ur
+import json as _json
+
+OAUTH_PROVIDERS = {
+    "microsoft": {
+        "client_id": os.environ.get("MICROSOFT_CLIENT_ID", ""),
+        "client_secret": os.environ.get("MICROSOFT_CLIENT_SECRET", ""),
+        "auth_url": "https://login.microsoftonline.com/common/oauth2/v2.0/authorize",
+        "token_url": "https://login.microsoftonline.com/common/oauth2/v2.0/token",
+        "user_url": "https://graph.microsoft.com/v1.0/me",
+        "scope": "openid email profile User.Read",
+        "label": "Microsoft",
+    },
+    "discord": {
+        "client_id": os.environ.get("DISCORD_CLIENT_ID", ""),
+        "client_secret": os.environ.get("DISCORD_CLIENT_SECRET", ""),
+        "auth_url": "https://discord.com/oauth2/authorize",
+        "token_url": "https://discord.com/api/oauth2/token",
+        "user_url": "https://discord.com/api/users/@me",
+        "scope": "identify email",
+        "label": "Discord",
+    },
+    "github": {
+        "client_id": os.environ.get("GITHUB_CLIENT_ID", ""),
+        "client_secret": os.environ.get("GITHUB_CLIENT_SECRET", ""),
+        "auth_url": "https://github.com/login/oauth/authorize",
+        "token_url": "https://github.com/login/oauth/access_token",
+        "user_url": "https://api.github.com/user",
+        "scope": "read:user user:email",
+        "label": "GitHub",
+    },
+    "twitch": {
+        "client_id": os.environ.get("TWITCH_CLIENT_ID", ""),
+        "client_secret": os.environ.get("TWITCH_CLIENT_SECRET", ""),
+        "auth_url": "https://id.twitch.tv/oauth2/authorize",
+        "token_url": "https://id.twitch.tv/oauth2/token",
+        "user_url": "https://api.twitch.tv/helix/users",
+        "scope": "user:read:email",
+        "label": "Twitch",
+    },
+    "x": {
+        "client_id": os.environ.get("X_CLIENT_ID", ""),
+        "client_secret": os.environ.get("X_CLIENT_SECRET", ""),
+        "auth_url": "https://twitter.com/i/oauth2/authorize",
+        "token_url": "https://api.twitter.com/2/oauth2/token",
+        "user_url": "https://api.twitter.com/2/users/me?user.fields=profile_image_url",
+        "scope": "users.read tweet.read offline.access",
+        "label": "X",
+        "pkce": True,
+    },
+}
+
+
+def _oauth_enabled(pid: str) -> bool:
+    p = OAUTH_PROVIDERS.get(pid, {})
+    return bool(p.get("client_id") and p.get("client_secret"))
+
+
+@api.get("/auth/oauth/providers")
+async def oauth_providers():
+    return {"providers": [pid for pid in OAUTH_PROVIDERS if _oauth_enabled(pid)]}
+
+
+class OAuthStart(BaseModel):
+    redirect_uri: str
+
+
+def _http_json(url: str, data: dict = None, headers: dict = None, method: str = None):
+    body = None
+    hdrs = {"Accept": "application/json"}
+    if headers:
+        hdrs.update(headers)
+    if data is not None:
+        body = urllib.parse.urlencode(data).encode()
+        hdrs["Content-Type"] = "application/x-www-form-urlencoded"
+    req = _ur.Request(url, data=body, headers=hdrs, method=method)
+    with _ur.urlopen(req, timeout=15) as r:
+        return _json.loads(r.read().decode())
+
+
+@api.post("/auth/oauth/{provider}/start")
+async def oauth_start(provider: str, body: OAuthStart):
+    if provider not in OAUTH_PROVIDERS:
+        raise HTTPException(status_code=404, detail="Unknown sign-in provider")
+    if not _oauth_enabled(provider):
+        raise HTTPException(status_code=400, detail=f"{OAUTH_PROVIDERS[provider]['label']} sign-in is not set up yet")
+    p = OAUTH_PROVIDERS[provider]
+    state = uuid.uuid4().hex
+    extra = {}
+    if p.get("pkce"):
+        import base64 as _b64
+        verifier = uuid.uuid4().hex + uuid.uuid4().hex
+        challenge = _b64.urlsafe_b64encode(__import__("hashlib").sha256(verifier.encode()).digest()).rstrip(b"=").decode()
+        extra = {"code_challenge": challenge, "code_challenge_method": "S256", "verifier": verifier}
+    await db.oauth_states.insert_one({
+        "state": state, "provider": provider, "redirect_uri": body.redirect_uri,
+        "verifier": extra.get("verifier"),
+        "expires_at": datetime.now(timezone.utc) + timedelta(minutes=10),
+    })
+    q = {
+        "client_id": p["client_id"],
+        "redirect_uri": body.redirect_uri,
+        "response_type": "code",
+        "scope": p["scope"],
+        "state": state,
+    }
+    if p.get("pkce"):
+        q["code_challenge"] = extra["code_challenge"]
+        q["code_challenge_method"] = "S256"
+    url = f"{p['auth_url']}?{urllib.parse.urlencode(q)}"
+    return {"url": url}
+
+
+def _oauth_user(provider: str, p: dict, access: str) -> dict:
+    """Fetch the provider's profile and normalise to {id, name, email, picture}."""
+    headers = {"Authorization": f"Bearer {access}", "User-Agent": "snakes-ladders-app"}
+    if provider == "microsoft":
+        d = _http_json(p["user_url"], headers=headers)
+        return {"id": d.get("id"), "name": d.get("displayName") or "Explorer",
+                "email": (d.get("mail") or d.get("userPrincipalName") or "").lower(), "picture": ""}
+    if provider == "discord":
+        d = _http_json(p["user_url"], headers=headers)
+        av = d.get("avatar")
+        pic = f"https://cdn.discordapp.com/avatars/{d.get('id')}/{av}.png" if av else ""
+        return {"id": d.get("id"), "name": d.get("global_name") or d.get("username") or "Explorer",
+                "email": (d.get("email") or "").lower(), "picture": pic}
+    if provider == "github":
+        d = _http_json(p["user_url"], headers=headers)
+        email = (d.get("email") or "").lower()
+        if not email:
+            try:
+                emails = _http_json("https://api.github.com/user/emails", headers=headers)
+                prim = next((e for e in emails if e.get("primary") and e.get("verified")), None)
+                if prim:
+                    email = (prim.get("email") or "").lower()
+            except Exception:
+                pass
+        return {"id": str(d.get("id")), "name": d.get("name") or d.get("login") or "Explorer",
+                "email": email, "picture": d.get("avatar_url") or ""}
+    if provider == "twitch":
+        d = _http_json(p["user_url"], headers={**headers, "Client-Id": p["client_id"]})
+        u = (d.get("data") or [{}])[0]
+        return {"id": u.get("id"), "name": u.get("display_name") or u.get("login") or "Explorer",
+                "email": (u.get("email") or "").lower(), "picture": u.get("profile_image_url") or ""}
+    if provider == "x":
+        d = _http_json(p["user_url"], headers=headers)
+        u = d.get("data") or {}
+        return {"id": u.get("id"), "name": u.get("name") or u.get("username") or "Explorer",
+                "email": "", "picture": u.get("profile_image_url") or ""}
+    raise HTTPException(status_code=404, detail="Unknown sign-in provider")
+
+
+@api.get("/auth/oauth/{provider}/callback")
+async def oauth_callback(provider: str, code: str = "", state: str = ""):
+    if provider not in OAUTH_PROVIDERS:
+        raise HTTPException(status_code=404, detail="Unknown sign-in provider")
+    if not _oauth_enabled(provider):
+        raise HTTPException(status_code=400, detail=f"{OAUTH_PROVIDERS[provider]['label']} sign-in is not set up yet")
+    p = OAUTH_PROVIDERS[provider]
+    st = await db.oauth_states.find_one({"state": state, "provider": provider}, {"_id": 0})
+    if not st:
+        raise HTTPException(status_code=401, detail="Invalid sign-in state — try again")
+    await db.oauth_states.delete_many({"state": state})
+    redirect_uri = st["redirect_uri"]
+    tok_data = {
+        "client_id": p["client_id"],
+        "client_secret": p["client_secret"],
+        "code": code,
+        "redirect_uri": redirect_uri,
+        "grant_type": "authorization_code",
+    }
+    headers = {}
+    if p.get("pkce"):
+        tok_data["code_verifier"] = st.get("verifier") or ""
+        headers["Content-Type"] = "application/x-www-form-urlencoded"
+    try:
+        tok = _http_json(p["token_url"], data=tok_data, headers=headers)
+    except Exception:
+        raise HTTPException(status_code=401, detail=f"Could not verify with {p['label']} — try again")
+    access = tok.get("access_token")
+    if not access:
+        raise HTTPException(status_code=401, detail=f"Could not verify with {p['label']} — try again")
+    try:
+        prof = _oauth_user(provider, p, access)
+    except Exception:
+        raise HTTPException(status_code=401, detail=f"Could not read your {p['label']} profile — try again")
+    pid = prof.get("id")
+    if not pid:
+        raise HTTPException(status_code=401, detail=f"Could not read your {p['label']} profile — try again")
+    email = prof.get("email") or ""
+    name = (prof.get("name") or "Explorer")[:30]
+    picture = prof.get("picture") or ""
+    idkey = f"{provider}_id"
+    user = await db.users.find_one({idkey: pid}, {"_id": 0})
+    if not user and email:
+        user = await db.users.find_one({"email": email}, {"_id": 0})
+    if user:
+        user_id = user["user_id"]
+        await db.users.update_one({"user_id": user_id}, {"$set": {idkey: pid, **({"picture": picture} if picture else {})}})
+    else:
+        user_id = f"user_{uuid.uuid4().hex[:12]}"
+        await db.users.insert_one({"user_id": user_id, idkey: pid, "email": email, "name": name, "picture": picture, "name_chosen": False})
+    session_token = uuid.uuid4().hex + uuid.uuid4().hex
+    await db.user_sessions.insert_one({
+        "session_token": session_token, "user_id": user_id,
+        "expires_at": datetime.now(timezone.utc) + timedelta(days=7),
+        "created_at": datetime.now(timezone.utc),
+    })
+    return RedirectResponse(url=f"{app_base_url()}/auth/oauth/done#st={session_token}")
+
+
+# ---------------- Passkeys (WebAuthn) sign-in (Round 85) ----------------
+# Free, no outside account — fingerprint / face / device PIN. Works fully now.
+from webauthn import (
+    generate_registration_options,
+    verify_registration_response,
+    generate_authentication_options,
+    verify_authentication_response,
+    options_to_json,
+)
+from webauthn.helpers.structs import (
+    PublicKeyCredentialRpEntity,
+    PublicKeyCredentialUserEntity,
+    RegistrationCredential,
+    AuthenticationCredential,
+)
+import base64 as _b64
+
+
+def _passkey_rp(request: Request = None):
+    # WebAuthn requires the RP ID + origin to match the domain the browser is on. Use the
+    # request's own host (works on preview AND the live custom domain).
+    if request is not None:
+        host = request.headers.get("x-forwarded-host") or request.headers.get("host") or ""
+        host = host.split(":")[0].split(",")[0].strip() or urllib.parse.urlparse(app_base_url()).hostname
+    else:
+        host = urllib.parse.urlparse(app_base_url()).hostname or "localhost"
+    proto = "https" if host != "localhost" else "http"
+    return PublicKeyCredentialRpEntity(id=host, name="Snakes & Ladders World Game"), host, f"{proto}://{host}"
+
+
+class PasskeyRegisterBegin(BaseModel):
+    name: str = ""
+
+
+class PasskeyBegin(BaseModel):
+    email: str = ""
+
+
+@api.post("/auth/passkey/register/begin")
+async def passkey_register_begin(body: PasskeyRegisterBegin, request: Request):
+    user = await current_user(request)
+    rp, _, origin = _passkey_rp(request)
+    if user:
+        uid = user["user_id"]
+        display = user.get("name") or "Explorer"
+    else:
+        # allow a fresh passkey account: use a temporary id, name given by the user
+        uid = f"pk_{uuid.uuid4().hex[:12]}"
+        display = (body.name or "").strip()[:30] or "Explorer"
+    challenge_store = {
+        "user_id": uid, "display": display,
+        "expires_at": datetime.now(timezone.utc) + timedelta(minutes=10),
+        "created_at": datetime.now(timezone.utc),
+    }
+    opts = generate_registration_options(
+        rp_id=rp.id,
+        rp_name=rp.name,
+        user_id=uid.encode(),
+        user_name=display,
+        user_display_name=display,
+    )
+    challenge_store["challenge"] = _b64.urlsafe_b64encode(opts.challenge).rstrip(b"=").decode()
+    await db.passkey_challenges.insert_one(challenge_store)
+    return _json.loads(options_to_json(opts))
+
+
+@api.post("/auth/passkey/register/complete")
+async def passkey_register_complete(request: Request, response: Response):
+    body = await request.json()
+    challenge_b64 = (body.pop("challenge_ref", "") or "")
+    cred = RegistrationCredential.parse_raw(_json.dumps(body.get("credential", body)))
+    # find the most recent unconsumed challenge
+    doc = await db.passkey_challenges.find_one({}, sort=[("created_at", -1)])
+    if not doc:
+        raise HTTPException(status_code=401, detail="Passkey setup expired — try again")
+    rp, _, origin = _passkey_rp(request)
+    challenge = _b64.urlsafe_b64decode(doc["challenge"] + "==")
+    try:
+        ver = verify_registration_response(
+            credential=cred,
+            expected_challenge=challenge,
+            expected_rp_id=rp.id,
+            expected_origin=origin,
+        )
+    except Exception:
+        raise HTTPException(status_code=401, detail="Could not verify your passkey — try again")
+    uid = doc["user_id"]
+    if uid.startswith("pk_"):
+        # brand-new account via passkey
+        user = await db.users.find_one({"user_id": uid}, {"_id": 0})
+        if not user:
+            await db.users.insert_one({"user_id": uid, "email": "", "name": doc.get("display") or "Explorer", "picture": "", "name_chosen": bool(doc.get("display"))})
+    await db.passkeys.insert_one({
+        "user_id": uid,
+        "credential_id": _b64.urlsafe_b64encode(ver.credential_id).rstrip(b"=").decode(),
+        "public_key": _b64.urlsafe_b64encode(ver.credential_public_key).rstrip(b"=").decode(),
+        "sign_count": ver.sign_count,
+        "created_at": datetime.now(timezone.utc),
+    })
+    await db.passkey_challenges.delete_many({"user_id": uid})
+    return await _issue_session(response, uid)
+
+
+@api.post("/auth/passkey/login/begin")
+async def passkey_login_begin(body: PasskeyBegin, request: Request):
+    rp, _, _ = _passkey_rp(request)
+    opts = generate_authentication_options(rp_id=rp.id)
+    await db.passkey_challenges.insert_one({
+        "challenge": _b64.urlsafe_b64encode(opts.challenge).rstrip(b"=").decode(),
+        "login": True,
+        "expires_at": datetime.now(timezone.utc) + timedelta(minutes=10),
+        "created_at": datetime.now(timezone.utc),
+    })
+    return _json.loads(options_to_json(opts))
+
+
+@api.post("/auth/passkey/login/complete")
+async def passkey_login_complete(request: Request, response: Response):
+    body = await request.json()
+    cred = AuthenticationCredential.parse_raw(_json.dumps(body.get("credential", body)))
+    cred_id_b64 = _b64.urlsafe_b64encode(cred.raw_id).rstrip(b"=").decode()
+    pk = await db.passkeys.find_one({"credential_id": cred_id_b64}, {"_id": 0})
+    if not pk:
+        raise HTTPException(status_code=401, detail="That passkey isn't registered here — sign in another way")
+    doc = await db.passkey_challenges.find_one({"login": True}, sort=[("created_at", -1)])
+    if not doc:
+        raise HTTPException(status_code=401, detail="Passkey sign-in expired — try again")
+    rp, _, origin = _passkey_rp(request)
+    challenge = _b64.urlsafe_b64decode(doc["challenge"] + "==")
+    try:
+        ver = verify_authentication_response(
+            credential=cred,
+            expected_challenge=challenge,
+            expected_rp_id=rp.id,
+            expected_origin=origin,
+            credential_public_key=_b64.urlsafe_b64decode(pk["public_key"] + "=="),
+            credential_current_sign_count=pk.get("sign_count", 0),
+        )
+    except Exception:
+        raise HTTPException(status_code=401, detail="Could not verify your passkey — try again")
+    await db.passkeys.update_one({"credential_id": cred_id_b64}, {"$set": {"sign_count": ver.new_sign_count}})
+    await db.passkey_challenges.delete_many({"login": True})
+    return await _issue_session(response, pk["user_id"])
+
+
 # ---------------- History of Snakes & Ladders (AI Q&A, child friendly) ----------------
 class HistoryQuestion(BaseModel):
     question: str
