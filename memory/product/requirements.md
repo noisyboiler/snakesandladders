@@ -425,3 +425,11 @@ Context: "Explorers Online Now" currently sits BELOW the hero banner and the scr
 ## Round 68 (user request, verbatim)
 "add admin page that shows me who is signed in"
 Context: the page is for the site owner only — it must be locked so only the owner's account can open it (kids' site; player details stay private). Owner's sign-in email: noisyboiler@googlemail.com (Google may report the same account as noisyboiler@gmail.com — treat both as the owner).
+
+## Round 69 (user request, verbatim — user is frustrated)
+"show online players on home page!!!!!!"
+Bug on the LIVE site (https://snakesandladders.world): the online box shows but is EMPTY even though people are online. Works in preview.
+User's design change (verbatim): "a descrete list on the right is prefarable. remove the massive and ugly "explorers online now" box"
+Context: replace the large "Explorers Online Now" card at the top of the home page with a small, discreet list of online players on the right side of the home page. Keep the existing privacy rule (names only for signed-in viewers; signed-out see counts), the anonymous group, flags and the challenge ability for signed-in players.
+- (Round 69, user verbatim) "add top margin to online now modal so it looks better"
+Context: the "Online now" panel on the right currently touches the bottom of the header with no gap.

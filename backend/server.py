@@ -1430,10 +1430,86 @@ async def seed_leaderboard():
 waiting: list[dict] = []
 rooms: dict[str, dict] = {}
 online_users: dict[str, dict] = {}  # key: user_id or guest-uuid -> {ws, name, avatar, country, busy}
+# Round 69: presence via plain HTTPS check-in, so the online list/counts work even when
+# the live WebSocket upgrade is blocked on a custom domain. key: user_id or guest token.
+http_presence: dict[str, dict] = {}  # key -> {name, avatar, country, user_id, last_seen}
+HTTP_PRESENCE_TTL = 45  # seconds; clients check in every ~20s
+
+
+def _prune_http_presence():
+    now = datetime.now(timezone.utc).timestamp()
+    for k in [k for k, v in http_presence.items() if now - v.get("last_seen", 0) > HTTP_PRESENCE_TTL]:
+        http_presence.pop(k, None)
 
 
 def online_key(me: dict) -> str:
     return me.get("user_id") or f"guest-{id(me['ws'])}"
+
+
+@api.get("/online/summary")
+async def online_summary(request: Request):
+    # HTTP fallback so the online box populates on any domain even if the live
+    # WebSocket upgrade is blocked. Names only for signed-in viewers.
+    user = await current_user(request)
+    _prune_http_presence()
+    # Merge WebSocket connections and recent HTTPS check-ins (de-duped by user_id).
+    signed_map: dict[str, dict] = {}
+    anon = 0
+    for k, u in online_users.items():
+        if u.get("user_id"):
+            signed_map[u["user_id"]] = {"key": k, "name": u["name"], "avatar": u["avatar"], "country": u["country"], "busy": u.get("busy", False)}
+        else:
+            anon += 1
+    for k, v in http_presence.items():
+        if v.get("user_id"):
+            if v["user_id"] not in signed_map:
+                signed_map[v["user_id"]] = {"key": k, "name": v["name"], "avatar": v["avatar"], "country": v["country"], "busy": False}
+        else:
+            anon += 1
+    signed = list(signed_map.values())
+    countries = []
+    for v in signed_map.values():
+        c = (v.get("country") or "").strip()
+        if c and c not in countries:
+            countries.append(c)
+    out = {"count": len(signed) + anon, "signed_count": len(signed), "anon_count": anon, "countries": countries}
+    if user:
+        out["users"] = signed
+    return out
+
+
+@api.post("/online/checkin")
+async def online_checkin(request: Request):
+    # Round 69: light HTTPS presence so the online list/counts are right even when the
+    # live WebSocket can't connect. Signed-in visitors are recognised by session; guests
+    # send a stable anonymous token kept in their browser.
+    user = await current_user(request)
+    _prune_http_presence()
+    now = datetime.now(timezone.utc).timestamp()
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    if user:
+        http_presence[user["user_id"]] = {
+            "user_id": user["user_id"],
+            "name": str(user.get("name", "Explorer"))[:30],
+            "avatar": str(user.get("avatar", "🦊"))[:8],
+            "country": str(user.get("country", "🌍"))[:8],
+            "last_seen": now,
+        }
+        return {"ok": True, "kind": "signed"}
+    token = str(body.get("token", "")).strip()[:40]
+    if not token:
+        return {"ok": False}
+    http_presence[f"guest-{token}"] = {
+        "user_id": None,
+        "name": "Explorer",
+        "avatar": "🦊",
+        "country": "🌍",
+        "last_seen": now,
+    }
+    return {"ok": True, "kind": "guest"}
 
 
 async def push_online_list():

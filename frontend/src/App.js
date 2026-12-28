@@ -16,6 +16,8 @@ import { DailyChest } from "./components/DailyChest";
 import { LogoMark } from "./components/LogoMark";
 import { TrophyCase } from "./components/TrophyCase";
 import { AdminPage } from "./components/AdminPage";
+import { OnlinePanel } from "./components/OnlinePanel";
+import { TickingNumber, CountryFlags } from "./components/OnlineBits";
 import { WorldPage } from "./components/WorldPage";
 import { HallOfFame } from "./components/HallOfFame";
 import { LegalPage } from "./components/LegalPage";
@@ -272,7 +274,7 @@ function MiniBoard() {
 function Hero({ onPlay, onQuickStart, onWorldStart }) {
   return (
     <section className="relative overflow-hidden bg-[#FFFDF7] checker-bg" data-testid="hero-section">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-14 pb-16 sm:pt-20 sm:pb-24 grid lg:grid-cols-2 gap-12 items-center relative">
+      <div className="mx-auto pt-14 pb-16 sm:pt-20 sm:pb-24 grid lg:grid-cols-2 gap-10 items-center relative">
         <div>
           <motion.span
             initial={{ opacity: 0, y: -12 }}
@@ -325,7 +327,7 @@ function Hero({ onPlay, onQuickStart, onWorldStart }) {
           className="relative hidden lg:block"
         >
           <div className="float-slow mx-auto w-fit relative">
-            <div className="game-box rounded-3xl p-4 w-[380px] rotate-2" style={{ background: isDarkMode() ? "#241A04" : "#FFFBEB" }}>
+            <div className="game-box rounded-3xl p-4 w-full max-w-[380px] rotate-2" style={{ background: isDarkMode() ? "#241A04" : "#FFFBEB" }}>
               <div className="flex items-center justify-between px-1 pb-2">
                 <span className="font-display font-bold text-xs tracking-widest uppercase text-slate-500">Game Board</span>
                 <span className="font-mono-micro text-[10px] text-slate-400">No. 001 · WORLD</span>
@@ -338,7 +340,7 @@ function Hero({ onPlay, onQuickStart, onWorldStart }) {
           </div>
           <div className="absolute -top-6 -left-4 bg-emerald-400 border-[3px] border-slate-900 rounded-2xl px-4 py-2 font-display font-bold shadow-[0_4px_0_0_rgba(15,23,42,0.9)] -rotate-6">🪜 Magic Ladders</div>
           <div className="absolute -bottom-4 right-2 bg-rose-400 border-[3px] border-slate-900 rounded-2xl px-4 py-2 font-display font-bold shadow-[0_4px_0_0_rgba(15,23,42,0.9)] rotate-3">🐍 Slippery Snakes</div>
-          <div className="absolute top-1/3 -right-8 bg-amber-300 border-[3px] border-slate-900 rounded-2xl px-4 py-2 font-display font-bold shadow-[0_4px_0_0_rgba(15,23,42,0.9)] rotate-6">🎁 Mystery Squares</div>
+          <div className="absolute top-1/3 -right-2 bg-amber-300 border-[3px] border-slate-900 rounded-2xl px-4 py-2 font-display font-bold shadow-[0_4px_0_0_rgba(15,23,42,0.9)] rotate-6">🎁 Mystery Squares</div>
         </motion.div>
       </div>
       <Marquee items={[
@@ -650,35 +652,6 @@ function StandingsRow({ p, rank, boardLen, isTurn, isYou, delta, compact }) {
         </span>
       )}
       <span className="font-mono-micro text-xs w-12 text-right text-slate-500 shrink-0">{p.pos}/{boardLen}</span>
-    </div>
-  );
-}
-
-// Round 66: a number that pops briefly whenever it changes, so counts feel live.
-function TickingNumber({ value, testid, className = "" }) {
-  const [bump, setBump] = useState(false);
-  const first = useRef(true);
-  useEffect(() => {
-    if (first.current) { first.current = false; return; }
-    setBump(true);
-    const t = setTimeout(() => setBump(false), 500);
-    return () => clearTimeout(t);
-  }, [value]);
-  return (
-    <span data-testid={testid} className={`inline-block transition-transform duration-300 ${bump ? "scale-125" : "scale-100"} ${className}`}>
-      {value}
-    </span>
-  );
-}
-
-// Round 66: a row of flags for the countries players are online from right now.
-function CountryFlags({ countries, testid }) {
-  if (!countries || !countries.length) return null;
-  return (
-    <div className="flex items-center justify-center gap-1.5 flex-wrap" data-testid={testid}>
-      {countries.map((c, i) => (
-        <span key={i} className="text-xl" title="Online from here">{c}</span>
-      ))}
     </div>
   );
 }
@@ -1845,6 +1818,7 @@ function Home() {
   const [anonCount, setAnonCount] = useState(0);
   const [signedCount, setSignedCount] = useState(0);
   const [onlineCountries, setOnlineCountries] = useState([]);
+  const [wsLive, setWsLive] = useState(false); // Round 69: is the live game connection up?
   const [invite, setInvite] = useState(null); // {key,name,avatar,country,theme}
   const [challenging, setChallenging] = useState(null);
   const [selectedExplorers, setSelectedExplorers] = useState([]);
@@ -1932,12 +1906,14 @@ function Home() {
     const ws = new WebSocket(`${proto}://${window.location.host}/api/ws`);
     wsRef.current = ws;
     ws.onopen = () => {
+      setWsLive(true);
       ws.send(JSON.stringify({ type: "hello" }));
     };
     ws.onmessage = (e) => handleWsMessage(e, ws);
-    ws.onerror = () => toast.error("Connection hiccup. Try again!");
+    ws.onerror = () => { setWsLive(false); };
     ws.onclose = () => {
       if (wsRef.current === ws) wsRef.current = null;
+      setWsLive(false);
       setOnlineState((s) => (s === "searching" ? "idle" : s));
       setOnlineUsers([]);
       setInvite(null);
@@ -1952,6 +1928,53 @@ function Home() {
     // signed-in-only — the backend sends counts only to guests).
     connectWs();
   }, [user, connectWs]);
+
+  // Round 69: also load the online summary over plain HTTP so the box populates on any
+  // domain even if the live WebSocket upgrade is blocked. WS still gives live updates.
+  useEffect(() => {
+    let alive = true;
+    const load = () => {
+      fetch(`${API}/online/summary`, { credentials: "include" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (!alive || !d) return;
+          if (Array.isArray(d.users)) setOnlineUsers(d.users);
+          if (typeof d.count === "number") setOnlineCount(d.count);
+          if (typeof d.anon_count === "number") setAnonCount(d.anon_count);
+          if (typeof d.signed_count === "number") setSignedCount(d.signed_count);
+          if (Array.isArray(d.countries)) setOnlineCountries(d.countries);
+        })
+        .catch(() => {});
+    };
+    load();
+    const t = setInterval(load, 15000);
+    return () => { alive = false; clearInterval(t); };
+  }, [user]);
+
+  // Round 69: light HTTPS presence check-in so the online list/counts are right even when
+  // the live WebSocket can't connect on a custom domain. Guests use a stable browser token.
+  useEffect(() => {
+    let alive = true;
+    let guestToken = null;
+    try {
+      guestToken = localStorage.getItem("sl_guest_token");
+      if (!guestToken) {
+        guestToken = Math.random().toString(36).slice(2) + Date.now().toString(36);
+        localStorage.setItem("sl_guest_token", guestToken);
+      }
+    } catch {}
+    const beat = () => {
+      fetch(`${API}/online/checkin`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token: guestToken }),
+      }).catch(() => {});
+    };
+    beat();
+    const t = setInterval(beat, 20000);
+    return () => { alive = false; clearInterval(t); };
+  }, [user]);
 
   const openChallengePicker = (target) => {
     sfx.click();
@@ -2211,164 +2234,36 @@ function Home() {
         <TrophyCase onBack={closeProfile} />
       ) : (
         <>
-          {!user && checked && (
-            <section className="max-w-5xl mx-auto px-4 sm:px-6 pt-6 pb-6" data-testid="online-players-section">
-              <div className="border-[3px] border-slate-900 rounded-3xl bg-white p-6 shadow-[0_8px_0_0_rgba(15,23,42,0.9)] text-center">
-                <div className="flex items-center justify-center gap-3 mb-3">
-                  <span className="relative flex h-3.5 w-3.5">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                    <span className="relative inline-flex rounded-full h-3.5 w-3.5 bg-emerald-500"></span>
-                  </span>
-                  <h3 className="font-display font-bold text-xl">Explorers Online Now</h3>
-                </div>
-                <p className="font-semibold text-slate-600 text-sm mb-4" data-testid="online-signin-prompt">
-                  <span data-testid="guest-online-count" className="font-display font-extrabold text-emerald-600">{onlineCount !== null ? `${onlineCount} explorer${onlineCount === 1 ? "" : "s"} online right now! ` : ""}</span>
-                  Sign in to see who's online and challenge them to a game — or pick a few explorers for a group match!
-                </p>
-                <div className="flex items-center justify-center gap-3 mb-3 flex-wrap" data-testid="guest-online-breakdown">
-                  <span className="inline-flex items-center gap-1.5 bg-sky-100 border-2 border-slate-900 rounded-xl px-3 py-1.5 text-sm font-bold on-bright">
-                    🧑‍🚀 <TickingNumber value={signedCount} testid="guest-signed-count" /> signed-in explorer{signedCount === 1 ? "" : "s"}
-                  </span>
-                  <span className="inline-flex items-center gap-1.5 bg-slate-100 border-2 border-slate-900 rounded-xl px-3 py-1.5 text-sm font-bold on-bright">
-                    🕵️ <TickingNumber value={anonCount} testid="guest-anon-count" /> anonymous explorer{anonCount === 1 ? "" : "s"}
-                  </span>
-                </div>
-                <div className="mb-4"><CountryFlags countries={onlineCountries} testid="guest-online-countries" /></div>
-                <button data-testid="online-signin-button" onClick={onGoogle} className="toy-btn rounded-xl bg-emerald-400 px-6 py-3 font-display font-bold hover:bg-slate-900 hover:text-white">
-                  Sign in to play together
-                </button>
-              </div>
-            </section>
-          )}
-          {user && (
-            <section className="max-w-5xl mx-auto px-4 sm:px-6 pt-6 pb-6" data-testid="online-players-section">
-              <div className="border-[3px] border-slate-900 rounded-3xl bg-white p-6 shadow-[0_8px_0_0_rgba(15,23,42,0.9)]">
-                <div className="flex items-center gap-3 mb-4">
-                  <span className="relative flex h-3.5 w-3.5">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                    <span className="relative inline-flex rounded-full h-3.5 w-3.5 bg-emerald-500"></span>
-                  </span>
-                  <h3 className="font-display font-bold text-xl">Explorers Online Now</h3>
-                  <span className="text-sm font-bold text-slate-500"><TickingNumber value={onlineUsers.length + anonCount} testid="online-count" /> online</span>
-                </div>
-                <div className="mb-3"><CountryFlags countries={onlineCountries} testid="online-countries" /></div>
-                {friendCode && (
-                  <div className="mb-4 flex flex-col sm:flex-row sm:items-center gap-3" data-testid="friend-code-section">
-                    <div className="flex items-center gap-2 bg-amber-100 border-[3px] border-slate-900 rounded-xl px-4 py-2">
-                      <span className="text-xs font-bold uppercase tracking-widest on-bright-soft">Your friend code</span>
-                      <span className="font-mono-micro font-bold text-lg on-bright" data-testid="my-friend-code">{friendCode}</span>
-                      <button data-testid="copy-friend-code" onClick={() => { navigator.clipboard?.writeText(friendCode); toast.success("Code copied!"); }} className="text-xs font-bold underline on-bright-soft hover:opacity-70">copy</button>
-                    </div>
-                    <div className="flex gap-2 flex-1">
-                      <input
-                        data-testid="friend-code-input"
-                        value={friendQuery}
-                        onChange={(e) => { setFriendQuery(e.target.value.toUpperCase().slice(0, 6)); setFoundFriend(null); }}
-                        placeholder="Friend's code (e.g. A1B2C3)"
-                        className="flex-1 min-w-0 border-[3px] border-slate-900 rounded-xl px-4 py-2 font-mono-micro font-bold text-sm bg-white text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-4 focus:ring-emerald-300"
-                      />
-                      <button data-testid="find-friend-button" onClick={findFriend} className="toy-btn rounded-xl bg-sky-300 px-4 py-2 font-display font-bold text-sm hover:bg-slate-900 hover:text-white shrink-0">
-                        Find
-                      </button>
-                    </div>
-                    {foundFriend && (
-                      <div className="flex items-center gap-2 bg-emerald-100 border-[3px] border-slate-900 rounded-xl px-3 py-2" data-testid="friend-found-card">
-                        <span className="text-xl">{foundFriend.avatar}</span>
-                        <span className="font-display font-bold on-bright">{foundFriend.name} {foundFriend.country}</span>
-                        <button data-testid="challenge-friend-button" onClick={() => openChallengePicker(foundFriend)} className="toy-btn rounded-lg bg-emerald-400 px-3 py-1.5 font-display font-bold text-xs hover:bg-slate-900 hover:text-white">
-                          ⚔️ Play!
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                )}
-                {(() => {
-                  const sorted = [...onlineUsers].sort((a, b) => Number(Boolean(a.busy)) - Number(Boolean(b.busy)));
-                  const readyCount = sorted.filter((u) => !u.busy && (u.name || "").trim().toLowerCase() !== (user?.name || "").trim().toLowerCase()).length;
-                  return (
-                    <>
-                      {onlineUsers.length <= 1 ? (
-                        <p className="font-semibold text-slate-500 text-sm">You're the only explorer here right now — invite a friend or start a World Match!</p>
-                      ) : (
-                        <>
-                          <p className="text-xs font-semibold text-slate-500 mb-3" data-testid="online-select-hint">
-                            Tap explorers to pick them, then challenge everyone at once — or use ⚔️ Play! for a one-on-one game. Explorers already in a game sit at the bottom.
-                          </p>
-                          <div className="grid sm:grid-cols-2 gap-3">
-                            {sorted.map((u, i) => {
-                              const isMe = (u.name || "").trim().toLowerCase() === (user?.name || "").trim().toLowerCase();
-                              const selected = selectedExplorers.includes(u.key);
-                              return (
-                                <div
-                                  key={u.key || i}
-                                  className={`flex items-center gap-3 border-[3px] rounded-2xl px-4 py-3 transition-colors ${u.busy ? "border-slate-900/20 bg-slate-100 opacity-60" : selected ? "border-slate-900 bg-emerald-100 shadow-[0_3px_0_0_rgba(15,23,42,0.9)]" : "border-slate-900 bg-slate-50"}`}
-                                  data-testid={`online-player-${i}`}
-                                >
-                                  {!isMe && !u.busy ? (
-                                    <button
-                                      data-testid={`select-explorer-${i}`}
-                                      onClick={() => toggleExplorer(u)}
-                                      aria-label={`Pick ${u.name} for a group game`}
-                                      className={`w-6 h-6 shrink-0 rounded-lg border-[3px] border-slate-900 flex items-center justify-center font-bold text-sm ${selected ? "bg-emerald-400" : "bg-white hover:bg-emerald-100"}`}
-                                    >
-                                      {selected ? "✓" : ""}
-                                    </button>
-                                  ) : (
-                                    <span className="w-6 shrink-0" />
-                                  )}
-                                  <span className="text-2xl">{String(u.avatar || "🦊").startsWith("http") ? "🧭" : u.avatar}</span>
-                                  <div className="flex-1 min-w-0">
-                                    <div className="font-display font-bold truncate">{u.name}{isMe ? " (You)" : ""}</div>
-                                    <div className="text-xs font-semibold text-slate-500" data-testid={`online-status-${i}`}>{u.country} {u.busy ? "· 🎮 in a game — not selectable" : "· ready to play"}</div>
-                                  </div>
-                                  {!isMe && !u.busy && (
-                                    <button
-                                      data-testid={`challenge-button-${i}`}
-                                      onClick={() => openChallengePicker(u)}
-                                      disabled={challenging === u.key}
-                                      className="toy-btn rounded-xl bg-emerald-400 px-3.5 py-2 font-display font-bold text-sm hover:bg-slate-900 hover:text-white shrink-0"
-                                    >
-                                      {challenging === u.key ? "Invited..." : "⚔️ Play!"}
-                                    </button>
-                                  )}
-                                </div>
-                              );
-                            })}
-                          </div>
-                          {selectedExplorers.length > 0 && (
-                            <div className="mt-4 flex flex-wrap items-center gap-3 bg-emerald-100 border-[3px] border-slate-900 rounded-2xl px-4 py-3" data-testid="group-challenge-bar">
-                              <span className="font-display font-bold on-bright" data-testid="group-selected-count">{selectedExplorers.length} explorer{selectedExplorers.length > 1 ? "s" : ""} picked</span>
-                              <button
-                                data-testid="group-challenge-button"
-                                onClick={openGroupChallengePicker}
-                                className="toy-btn rounded-xl bg-slate-900 text-amber-300 px-5 py-2.5 font-display font-bold hover:bg-emerald-500 hover:text-white"
-                              >
-                                ⚔️ Challenge them all!
-                              </button>
-                              <button data-testid="group-clear-button" onClick={() => setSelectedExplorers([])} className="font-bold text-sm underline on-bright-soft hover:opacity-70">clear</button>
-                            </div>
-                          )}
-                          {readyCount === 0 && onlineUsers.length > 1 && (
-                            <p className="mt-3 text-sm font-semibold text-slate-500">Everyone else is in a game right now — check back in a moment!</p>
-                          )}
-                        </>
-                      )}
-                      {anonCount > 0 && (
-                        <div className="mt-4 flex items-center gap-3 border-[3px] border-dashed border-slate-900/40 rounded-2xl px-4 py-3 bg-slate-50" data-testid="anon-explorers-card">
-                          <span className="text-2xl">🕵️</span>
-                          <div>
-                            <div className="font-display font-bold on-bright"><TickingNumber value={anonCount} testid="anon-explorers-count" /> anonymous explorer{anonCount === 1 ? "" : "s"}</div>
-                            <div className="text-xs font-semibold text-slate-500">Visiting without signing in — they can watch but can't be challenged.</div>
-                          </div>
-                        </div>
-                      )}
-                    </>
-                  );
-                })()}
-              </div>
-            </section>
-          )}
-          <Hero onPlay={scrollToPlay} onQuickStart={() => quickStart()} onWorldStart={(themeKey) => quickStart(themeKey)} />
+          <div className="flex flex-col lg:flex-row items-start gap-6 max-w-6xl mx-auto px-4 sm:px-6 pt-6 sm:pt-10">
+            <div className="flex-1 min-w-0 w-full">
+              <Hero onPlay={scrollToPlay} onQuickStart={() => quickStart()} onWorldStart={(themeKey) => quickStart(themeKey)} />
+            </div>
+            {checked && (
+              <OnlinePanel
+                user={user}
+                onlineUsers={onlineUsers}
+                onlineCount={onlineCount}
+                signedCount={signedCount}
+                anonCount={anonCount}
+                onlineCountries={onlineCountries}
+                onGoogle={onGoogle}
+                friendCode={friendCode}
+                friendQuery={friendQuery}
+                setFriendQuery={setFriendQuery}
+                foundFriend={foundFriend}
+                setFoundFriend={setFoundFriend}
+                findFriend={findFriend}
+                copyFriendCode={() => { navigator.clipboard?.writeText(friendCode); toast.success("Code copied!"); }}
+                selectedExplorers={selectedExplorers}
+                toggleExplorer={toggleExplorer}
+                openChallengePicker={openChallengePicker}
+                openGroupChallengePicker={openGroupChallengePicker}
+                setSelectedExplorers={setSelectedExplorers}
+                challenging={challenging}
+                wsLive={wsLive}
+              />
+            )}
+          </div>
           <Setup user={user} onGoogle={onGoogle} onStart={startLocal} onOnline={startOnline} onlineState={onlineState} onCancelSearch={cleanupWs} onMagicRequest={requestMagicLink} />
           {user && liveGames.length > 0 && (
             <section className="max-w-5xl mx-auto px-4 sm:px-6 pb-14" data-testid="live-games-section">
