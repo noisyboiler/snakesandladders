@@ -179,6 +179,49 @@ export function mysteryMap(theme, size = DEFAULT_BOARD_SIZE) {
   return scaledMystery(size);
 }
 
+// Round 64: which roll is best from the current square. Dice stay fair and random —
+// this only advises. Returns { best, note } with best in 1..6.
+export function idealRoll(pos, theme = "default", size = DEFAULT_BOARD_SIZE) {
+  const { snakes, ladders } = themeRules(theme, size);
+  const safe = (r) => {
+    if (pos + r > size) return null; // overshoot bounces back — not ideal
+    const cell = pos + r;
+    if (snakes[cell]) return { r, score: snakes[cell] - cell, kind: "snake" };
+    if (ladders[cell]) return { r, score: ladders[cell] - cell + 3, kind: "ladder" };
+    return { r, score: 0, kind: "plain" };
+  };
+  const opts = [1, 2, 3, 4, 5, 6].map(safe);
+  const playable = opts.filter(Boolean);
+  const ladder = playable.find((o) => o.kind === "ladder");
+  if (ladder) return { best: ladder.r, note: `A ${ladder.r} lands on a ladder to ${ladders[pos + ladder.r]}! 🪜` };
+  const maxR = playable.length ? Math.max(...playable.map((o) => o.r)) : 0;
+  if (maxR === 0) return { best: null, note: "Every roll bounces back — wait it out! 😅" };
+  const plain = playable.filter((o) => o.kind !== "snake");
+  if (!plain.length) {
+    const least = [...playable].sort((a, b) => b.score - a.score)[0];
+    return { best: least.r, note: `A ${least.r} is your safest escape from the snakes! 🐍` };
+  }
+  const bestPlain = Math.max(...plain.map((o) => o.r));
+  const snakeNear = playable.some((o) => o.kind === "snake");
+  return {
+    best: bestPlain,
+    note: snakeNear
+      ? `A ${bestPlain} moves you furthest and dodges the snakes! 🏃`
+      : `A ${bestPlain} moves you furthest ahead! 🏃`,
+  };
+}
+
+// Round 63: a compact race standings row shared by the game page and the full-screen
+// column. Shows rank movement and a big progress bar so position changes feel exciting.
+export function rankChanges(prevPos, players) {
+  // prevPos: array of previous positions by player idx
+  const order = players.map((p, idx) => ({ p, idx })).sort((a, b) => b.p.pos - a.p.pos);
+  const prevOrder = players.map((p, idx) => ({ p: { ...p, pos: prevPos?.[idx] ?? p.pos }, idx })).sort((a, b) => b.p.pos - a.p.pos);
+  const cur = new Map(order.map((o, r) => [o.idx, r]));
+  const prev = new Map(prevOrder.map((o, r) => [o.idx, r]));
+  return players.map((_, idx) => (prev.get(idx) ?? idx) - (cur.get(idx) ?? idx)); // +ve = climbed
+}
+
 const DARK_THEME_OVERRIDES = {
   egypt: { surface: "#241A04", cellA: "#4A3810", cellB: "#5C4718", snake: "#F59E0B", ladder: "#FBBF24" },
   japan: { surface: "#2A0E16", cellA: "#521A28", cellB: "#64202F", snake: "#FB7185", ladder: "#FBBF24" },

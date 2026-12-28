@@ -381,6 +381,15 @@
 ## Implemented (2026-12-28, Round 62 fix — board fills height, column hugs its right edge)
 - Regression fix: the side column had drifted to the far screen edge with a ~400px gap. Now the fullscreen row centres the board+column as a group, the board sizes to the FULL available height (chips row is hidden in full screen — the standings already list every player), and the column stays flush 16px from the board's right edge. Board size is computed from the container minus a fixed column allowance (no self-referential wrapper width). Verified: 1920x800 board 770×770 group-centred gap 16; 1366x768 board 738×738; 390px phone board 264×264 with the compact column fitting and a roll working
 
+## Implemented (2026-12-28, Round 63 — bigger, more exciting Race Positions)
+- Race Positions rebuilt as a shared `StandingsRow`: bigger avatars, chunky animated progress bars in each player's colour, medal ranks, and a highlight on the current turn. When a player overtakes or is overtaken, a green ▲/red ▼ badge and a glow flash on their row for ~2s. Used on the game page and in the compact full-screen column (still fits beside the board without covering it). Rank movement is tracked for both local and online rolls
+
+## Implemented (2026-12-28, Round 64 — ideal dice roll hint)
+- Before rolling, a hint card above the dice tells the player the best roll for the current board: "Best roll: 2 — A 2 lands on a ladder to 38! 🪜", "…dodges the snakes! 🏃", "…safest escape from the snakes! 🐍", or "wait it out" if every roll bounces. Dice stay fair and random — the card only advises. Shown on the game page and in the full-screen dice column; hidden on opponents'/bots' turns
+
+## Implemented (2026-12-28, Round 63 fix — full-screen league stays large & readable)
+- Full-screen side column now has a proper minimum width (236px desktop / 136px phone) and the board shrinks to fit whatever width remains, so Race Positions always shows full names, medal ranks and squares even on wide short boards with 10 players. Compact rows are now two-line (name on top, progress bar + square below) so names never collapse to one letter. The − / 100% / + zoom controls moved to the top-left so they never overlap the "Best roll" hint. Verified at 1920×800 on 50-square (10 players) and 100-square (4 players) boards, and on a 390px phone
+
 ## Backlog (prioritized)
 - P0: none blocking
 - P1: Player profile page (trophy history, avatar pick, country flag pick so leaderboard shows real flags)

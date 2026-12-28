@@ -397,3 +397,12 @@ Also (fix): the preview leaderboard, World Cup and Hall of Fame show leftover te
 ## Round 62 (user request, verbatim)
 "can the board go totsl full screen whilst leaving space for the dice and race positions?"
 Context: in full screen today the board sits centred at a fixed size with a column on its right (dice on top, race positions below — Round 53). The user wants the board to fill the whole screen (total full screen) as large as possible, while still leaving room for that dice + race positions column so nothing is covered. Board zoom (−/+) and the phone layout should still work.
+
+## Round 63 (user request, verbatim)
+"make race position league much larger and more exciting as players change position"
+Context: the Race Positions list appears above the Adventure Log on the game page and in the full-screen column under the dice (Round 51/53/62). Today it is a small list with rank, name and square (e.g. "0/100"). In full screen it must still fit beside the board without covering it.
+
+## Round 64 (user request, verbatim)
+"tell the player what the ideal dice roll is"
+Context: before rolling, the player sees which roll would be best for them on the current board (e.g. which number lands on a ladder or avoids a snake). Dice stay fair and random.
+Note: Round 63 (bigger, more exciting Race Positions) was interrupted before finishing — build Round 63 and Round 64 together.

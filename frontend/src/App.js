@@ -31,7 +31,7 @@ import { HistoryPopup } from "./components/HistoryPopup";
 import { HomeHistory } from "./components/HomeHistory";
 import { ShareButtons } from "./components/ShareButtons";
 import { markSnakeMet } from "./gameLogic";
-import { THEMES, TOKENS, BOT_NAMES, BOARD_SIZES, applyRoll, delay, themePalette, isDarkMode } from "./gameLogic";
+import { THEMES, TOKENS, BOT_NAMES, BOARD_SIZES, applyRoll, delay, themePalette, isDarkMode, idealRoll, rankChanges } from "./gameLogic";
 import { Link } from "react-router-dom";
 import { sfx, setMuted, isMuted } from "./sounds";
 import { useDarkMode } from "./useDarkMode";
@@ -587,6 +587,72 @@ function buildPlayers(mode, count, userName) {
   return players;
 }
 
+// Round 63: a bigger, more exciting race standings row. Shows rank movement arrows,
+// a chunky progress bar, and a glow when a player just moved. `compact` for fullscreen.
+function StandingsRow({ p, rank, boardLen, isTurn, isYou, delta, compact }) {
+  const pct = Math.min(100, (p.pos / boardLen) * 100);
+  const moved = delta !== 0 && delta !== undefined;
+  // Compact (full-screen column): two-line row so the name is always readable.
+  if (compact) {
+    return (
+      <div
+        className={`flex items-center gap-2 rounded-xl border-2 px-2 py-1.5 transition-all duration-500 ${
+          isTurn ? "border-slate-900 bg-amber-100 shadow-[0_3px_0_0_rgba(15,23,42,0.9)]" : "border-slate-900/15 bg-white"
+        } ${moved ? "ring-2 ring-amber-400 scale-[1.02]" : ""}`}
+        data-testid={`fs-position-row-${rank}`}
+      >
+        <span className="w-5 text-[13px] text-center font-extrabold text-slate-500 shrink-0">
+          {rank === 0 ? "🥇" : rank === 1 ? "🥈" : rank === 2 ? "🥉" : `${rank + 1}.`}
+        </span>
+        <span className="text-xl shrink-0">{p.avatar}</span>
+        <div className="flex-1 min-w-0">
+          <div className="truncate font-display font-bold on-bright text-[13px] leading-tight">
+            {p.name}{isYou ? " (You)" : ""}{p.isBot ? " 🤖" : ""}
+            {moved && (
+              <span className={`ml-1 font-extrabold ${delta > 0 ? "text-emerald-600" : "text-rose-500"}`} data-testid={`fs-rank-delta-${rank}`}>
+                {delta > 0 ? `▲${delta}` : `▼${Math.abs(delta)}`}
+              </span>
+            )}
+          </div>
+          <div className="mt-0.5 flex items-center gap-1.5">
+            <div className="flex-1 h-2 rounded-full bg-slate-200 border border-slate-900/20 overflow-hidden">
+              <div className="h-full rounded-full transition-all duration-700" style={{ width: `${pct}%`, background: p.color }} />
+            </div>
+            <span className="font-mono-micro text-[11px] text-slate-500 shrink-0">{p.pos}/{boardLen}</span>
+          </div>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div
+      className={`flex items-center gap-2.5 rounded-xl border-2 transition-all duration-500 ${
+        isTurn ? "border-slate-900 bg-amber-100 shadow-[0_3px_0_0_rgba(15,23,42,0.9)]" : "border-slate-900/15 bg-white"
+      } ${moved ? "ring-2 ring-amber-400 scale-[1.02]" : ""} px-3 py-2`}
+      data-testid={`position-row-${rank}`}
+    >
+      <span className="w-7 text-base text-center font-extrabold text-slate-500">
+        {rank === 0 ? "🥇" : rank === 1 ? "🥈" : rank === 2 ? "🥉" : `${rank + 1}.`}
+      </span>
+      <span className="text-2xl">{p.avatar}</span>
+      <div className="flex-1 min-w-0">
+        <div className="truncate font-display font-bold on-bright text-sm">
+          {p.name}{isYou ? " (You)" : ""}{p.isBot ? " 🤖" : ""}
+        </div>
+        <div className="mt-1 h-2.5 rounded-full bg-slate-200 border border-slate-900/20 overflow-hidden">
+          <div className="h-full rounded-full transition-all duration-700" style={{ width: `${pct}%`, background: p.color }} />
+        </div>
+      </div>
+      {moved && (
+        <span className={`font-extrabold text-sm ${delta > 0 ? "text-emerald-600" : "text-rose-500"}`} data-testid={`rank-delta-${rank}`}>
+          {delta > 0 ? `▲${delta}` : `▼${Math.abs(delta)}`}
+        </span>
+      )}
+      <span className="font-mono-micro text-xs w-12 text-right text-slate-500 shrink-0">{p.pos}/{boardLen}</span>
+    </div>
+  );
+}
+
 function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinRecorded }) {
   const { theme, mode } = config;
   const boardLen = config.boardSize || 100;
@@ -602,6 +668,16 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
   const [players, setPlayers] = useState(() =>
     mode === "online" ? [] : buildPlayers(mode, config.count, user?.name)
   );
+  const prevPosRef = useRef(null); // Round 63: previous positions for rank movement
+  const [rankDelta, setRankDelta] = useState([]); // Round 63: +climbed / -dropped per player
+  useEffect(() => {
+    if (prevPosRef.current) {
+      setRankDelta(rankChanges(prevPosRef.current, players));
+      prevPosRef.current = null;
+      const t = setTimeout(() => setRankDelta([]), 2400);
+      return () => clearTimeout(t);
+    }
+  }, [players]);
   const [turn, setTurn] = useState(0);
   const [rolling, setRolling] = useState(false);
   const [tumbling, setTumbling] = useState(false);
@@ -737,7 +813,9 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
     const compute = () => {
       // side column ≈ 210px (desktop) / 80px (phone) + gaps; chips are hidden in full screen
       const narrow = window.innerWidth <= 640;
-      const colW = narrow ? 80 : 210;
+      // Round 63 fix: reserve a readable minimum for the dice+standings column,
+      // and shrink the board to fit whatever width remains.
+      const colW = narrow ? 148 : 244;
       const gap = 16 + 24; // flex gap + container padding
       const availW = el.clientWidth - colW - gap;
       const availH = el.clientHeight - 24;
@@ -958,6 +1036,7 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
     setTumbling(false);
     setLastRoll(msg.roll);
     await animatePath(msg.room.players, msg.roller, msg.path || []);
+    prevPosRef.current = playersRef.current.map((p) => p.pos); // Round 63: snapshot before the move
     setPlayers(msg.room.players.map((p, i) => ({
       ...p, color: TOKENS[i].color,
       name: youIdx !== null && i === youIdx ? `${p.name.replace(" (You)", "")} (You)` : p.name.replace(" (You)", ""),
@@ -1011,6 +1090,7 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
     setLastRoll(roll);
 
     setPlayers((prev) => {
+      prevPosRef.current = prev.map((p) => p.pos); // Round 63: snapshot before the move
       const draft = prev.map((p) => ({ ...p }));
       const result = applyRoll(draft, turn, roll, theme, boardLen);
       // saved chest moves (robot games & Play with Friends only)
@@ -1189,6 +1269,8 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
   const isSpectator = mode === "spectate";
   const isMyTurn = isSpectator ? false : (mode === "online" ? turn === youIdx && !opponentLeft : current && !current.isBot);
   const canRoll = !rolling && !winner && isMyTurn && !isSpectator;
+  // Round 64: tell the player the ideal roll before they roll (dice stay random)
+  const hint = canRoll && current ? idealRoll(current.pos, theme, boardLen) : null;
 
   return (
     <section className="max-w-7xl mx-auto px-4 sm:px-6 py-10" data-testid="game-screen">
@@ -1282,7 +1364,7 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
             </div>
           )}
           {isFullscreen && (
-            <div className="absolute top-3 right-3 z-30 flex items-center gap-1.5" data-testid="fullscreen-controls">
+            <div className="absolute top-3 left-3 z-30 flex items-center gap-1.5" data-testid="fullscreen-controls">
               <button
                 data-testid="board-size-out"
                 onClick={() => { sfx.click(); setBoardSize((s) => Math.max(50, s - 10)); }}
@@ -1373,22 +1455,30 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
             </div>
           ) : null}
           {isFullscreen && (
-            <div className="flex flex-col gap-3 items-stretch self-center shrink-0 max-h-full pt-1 sm:pt-2" data-testid="fs-side-column">
+            <div className="flex flex-col gap-3 items-stretch self-center shrink-0 max-h-full pt-1 sm:pt-2 w-[136px] sm:w-[236px]" data-testid="fs-side-column">
               <div className="touch-none select-none" data-testid="fs-dice-panel">
-                <div className="rounded-2xl border-[3px] border-slate-900 bg-white/95 px-3 py-2 shadow-[0_6px_0_0_rgba(15,23,42,0.9)] w-[168px]" data-testid="fs-dice-card">
+                <div className="rounded-2xl border-[3px] border-slate-900 bg-white/95 px-3 py-2 shadow-[0_6px_0_0_rgba(15,23,42,0.9)] w-full" data-testid="fs-dice-card">
                   {isSpectator ? (
                     <div className="flex flex-col items-center gap-1 py-2" data-testid="fs-spectator-note">
                       <div className="text-3xl">📺</div>
                       <div className="font-display font-bold text-xs on-bright">Live — players roll here</div>
                     </div>
                   ) : (
-                    <DiceShaker
-                      canRoll={canRoll}
-                      label="Shake the dice"
-                      onRelease={mode === "online" ? doOnlineRoll : doLocalRoll}
-                      externalFace={diceFace}
-                      tumbling={tumbling}
-                    />
+                    <>
+                      {hint && (
+                        <div className="mb-2 w-full rounded-xl border-2 border-slate-900 bg-amber-200 px-2 py-1.5 text-center" data-testid="fs-ideal-roll-hint">
+                          <span className="font-display font-extrabold text-[11px] text-slate-900">🎯 Best roll: {hint.best ?? "—"}</span>
+                          <div className="text-[10px] font-semibold text-slate-700 leading-tight">{hint.note}</div>
+                        </div>
+                      )}
+                      <DiceShaker
+                        canRoll={canRoll}
+                        label="Shake the dice"
+                        onRelease={mode === "online" ? doOnlineRoll : doLocalRoll}
+                        externalFace={diceFace}
+                        tumbling={tumbling}
+                      />
+                    </>
                   )}
                   {lastRoll && (
                     <div className="result-bounce mt-2 bg-slate-900 text-amber-300 font-display font-extrabold text-sm rounded-xl px-3 py-1 text-center" data-testid="fs-dice-result-badge">
@@ -1398,22 +1488,26 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
                 </div>
               </div>
               {showFsPositions && (
-                <div className="overflow-y-auto rounded-2xl border-[3px] border-slate-900 bg-white/95 p-2 sm:p-3 shadow-[0_6px_0_0_rgba(15,23,42,0.9)] w-28 sm:w-48 max-h-[30vh] sm:max-h-[46vh]" data-testid="fs-positions-overlay">
+                <div className="overflow-y-auto rounded-2xl border-[3px] border-slate-900 bg-white/95 p-2 shadow-[0_6px_0_0_rgba(15,23,42,0.9)] w-full max-h-[44vh] sm:max-h-[52vh]" data-testid="fs-positions-overlay">
                   <div className="font-display font-bold text-[10px] sm:text-xs mb-1.5 uppercase tracking-widest on-bright flex items-center justify-between">
                     <span>🏁 Race Positions</span>
                     <button data-testid="fs-positions-close" onClick={() => setShowFsPositions(false)} aria-label="Hide race positions" className="text-slate-500 hover:text-slate-900 font-extrabold">✕</button>
                   </div>
-                  <div className="space-y-1">
+                  <div className="space-y-1.5">
                     {[...players]
                       .map((p, idx) => ({ ...p, idx }))
                       .sort((a, b) => b.pos - a.pos)
                       .map((p, rank) => (
-                        <div key={p.idx} className={`flex items-center gap-1.5 rounded-lg border-2 px-1.5 py-0.5 ${p.idx === turn && !winner ? "border-slate-900 bg-amber-100" : "border-slate-900/15 bg-white"}`} data-testid={`fs-position-row-${rank}`}>
-                          <span className="w-4 text-center text-[10px] font-extrabold text-slate-500">{rank === 0 ? "🥇" : rank === 1 ? "🥈" : rank === 2 ? "🥉" : `${rank + 1}`}</span>
-                          <span className="text-sm">{p.avatar}</span>
-                          <span className="flex-1 truncate font-display font-bold text-[10px] sm:text-xs on-bright">{p.name}</span>
-                          <span className="font-mono-micro text-[9px] sm:text-[10px] text-slate-500">{p.pos}/{boardLen}</span>
-                        </div>
+                        <StandingsRow
+                          key={p.idx}
+                          p={p}
+                          rank={rank}
+                          boardLen={boardLen}
+                          isTurn={p.idx === turn && !winner}
+                          isYou={p.idx === youIdx && mode === "online"}
+                          delta={rankDelta[p.idx]}
+                          compact
+                        />
                       ))}
                   </div>
                 </div>
@@ -1490,14 +1584,22 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
                 <p className="text-sm font-semibold text-slate-500 text-center">Sit back and enjoy — the players roll the dice here.</p>
               </div>
             ) : (
-            <DiceShaker
-              canRoll={canRoll}
-              label="Shake the dice"
-              onRelease={mode === "online" ? doOnlineRoll : doLocalRoll}
-              externalFace={diceFace}
-              tumbling={tumbling}
-              onAfterRoll={() => { scrollToBoard(0, "instant"); scrollToBoard(350, "instant"); scrollToBoard(1000, "instant"); }}
-            />
+            <>
+              {hint && (
+                <div className="mb-4 w-full max-w-md rounded-2xl border-[3px] border-slate-900 bg-amber-200 px-5 py-3 text-center shadow-[0_5px_0_0_rgba(15,23,42,0.9)]" data-testid="ideal-roll-hint">
+                  <span className="font-display font-extrabold text-lg text-slate-900">🎯 Best roll: {hint.best ?? "—"}</span>
+                  <div className="text-sm font-semibold text-slate-700 mt-0.5">{hint.note}</div>
+                </div>
+              )}
+              <DiceShaker
+                canRoll={canRoll}
+                label="Shake the dice"
+                onRelease={mode === "online" ? doOnlineRoll : doLocalRoll}
+                externalFace={diceFace}
+                tumbling={tumbling}
+                onAfterRoll={() => { scrollToBoard(0, "instant"); scrollToBoard(350, "instant"); scrollToBoard(1000, "instant"); }}
+              />
+            </>
             )}
             {lastRoll && (
               <div className="result-bounce mt-4 bg-slate-900 text-amber-300 font-display font-extrabold text-xl rounded-2xl px-6 py-2" data-testid="dice-result-badge">
@@ -1615,15 +1717,15 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
                 .map((p, idx) => ({ ...p, idx }))
                 .sort((a, b) => b.pos - a.pos)
                 .map((p, rank) => (
-                  <div key={p.idx} className={`flex items-center gap-2.5 rounded-xl border-2 px-3 py-1.5 ${p.idx === turn && !winner ? "border-slate-900 bg-amber-100" : "border-slate-900/15 bg-white"}`} data-testid={`position-row-${rank}`}>
-                    <span className="w-5 text-center text-sm font-extrabold text-slate-500">{rank === 0 ? "🥇" : rank === 1 ? "🥈" : rank === 2 ? "🥉" : `${rank + 1}.`}</span>
-                    <span className="text-lg">{p.avatar}</span>
-                    <span className="flex-1 truncate font-display font-bold text-sm on-bright">{p.name}{p.idx === youIdx && mode === "online" ? " (You)" : ""}{p.isBot ? " 🤖" : ""}</span>
-                    <div className="w-24 h-2.5 rounded-full bg-slate-200 border border-slate-900/20 overflow-hidden shrink-0">
-                      <div className="h-full rounded-full" style={{ width: `${Math.min(100, (p.pos / boardLen) * 100)}%`, background: p.color }} />
-                    </div>
-                    <span className="font-mono-micro text-xs text-slate-500 w-12 text-right">{p.pos}/{boardLen}</span>
-                  </div>
+                  <StandingsRow
+                    key={p.idx}
+                    p={p}
+                    rank={rank}
+                    boardLen={boardLen}
+                    isTurn={p.idx === turn && !winner}
+                    isYou={p.idx === youIdx && mode === "online"}
+                    delta={rankDelta[p.idx]}
+                  />
                 ))}
             </div>
           </div>
