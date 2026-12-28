@@ -416,6 +416,15 @@
 - When the live game connection can't be made, the online panel shows a friendly note: "Live games (World Match, challenges, spectating) can't connect right now…" — those real-time features DO need the WebSocket, so if the custom domain blocks WS upgrades, Emergent Support would need to enable WebSocket proxying for them to work live; presence/counts still work without it
 - Visual: the hero's "Mystery Squares" tag is no longer clipped (now fits inside next to the panel), and the "Online now" panel has comfortable top margin (pt-6/pt-10 + lg:mt-2) so it doesn't touch the header and lines up with the hero, on desktop and phone. Verified at 1920×800 (tag fully visible, panel spaced) and on a 390px phone (panel stacks below hero with spacing, buttons unpushed)
 
+## Implemented (2026-12-28, Round 70 — header online count + friendly friend messaging)
+- The header now shows a live "N online" badge (pulsing dot) so the online count is always visible, plus a messages button for signed-in players with an unread-count badge
+- Friendly messaging: signed-in players can send preset friendly messages ("Hello! 👋", "Good luck! 🍀", etc.) to known friends only (added by friend code or played with before). NO free typing (Safe Chat rule). The Parent Controls phrases switch turns messaging off entirely. Recipients get a live toast + unread badge if connected. Verified: valid message delivered (unread:1), free text rejected, messaging a stranger rejected, parent-switch-off blocked, signed-out rejected. UI verified: header badge, friend picker, 10 preset phrases, "no typing" safety note
+
+## Implemented (2026-12-28, Round 71 — names shown to everyone, rectangular panel, "Snake" fallback)
+- Privacy rule change (replaces Round 65): the right-side "Online now" panel now lists signed-in players' CHOSEN player names to EVERYONE, including signed-out visitors. Only chosen names + avatar + flag are shared — never emails or real profile names. Challenging and messaging still require sign-in; anonymous visitors stay grouped as one count. Verified: signed-out summary showed the chosen name "Daring Robot 88" with avatar/flag
+- Rectangular design: the panel and its player list are now clean rectangles with square corners (border-radius 0px), tidy and readable, in light and dark mode, on desktop and phone. Verified signed out and signed in
+- "Snake" fallback: anywhere a player's name is shown to others, a signed-in player with no chosen player name now shows as "Snake" — never their real Google or email name. The backend tracks name_chosen (set when a player picks a name) and a public_name helper returns "Snake" otherwise. Verified: a Google-name user with no chosen name appeared as "Snake" in both the HTTPS summary and the WebSocket list; emails never exposed
+
 ## Backlog (prioritized)
 - P0: none blocking
 - P1: Player profile page (trophy history, avatar pick, country flag pick so leaderboard shows real flags)

@@ -2,9 +2,9 @@ import { useState } from "react";
 import { LogoMark } from "./LogoMark";
 import { THEMES } from "../gameLogic";
 import { sfx } from "../sounds";
-import { Volume2, VolumeX, LogOut, Trophy, Moon, Sun, Globe, Home, Shield } from "lucide-react";
+import { Volume2, VolumeX, LogOut, Trophy, Moon, Sun, Globe, Home, Shield, MessageCircle } from "lucide-react";
 
-export function Header({ user, muted, onToggleMute, onLogout, onProfile, dark, onToggleDark, nameSlot, isOwner, onAdmin }) {
+export function Header({ user, muted, onToggleMute, onLogout, onProfile, dark, onToggleDark, nameSlot, isOwner, onAdmin, onlineCount, unreadMessages, onMessages }) {
   return (
     <header data-testid="app-header" className="sticky top-0 z-40 app-header-bg backdrop-blur-xl border-b-[3px] border-slate-900">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
@@ -16,6 +16,25 @@ export function Header({ user, muted, onToggleMute, onLogout, onProfile, dark, o
           </div>
         </a>
         <div className="flex items-center gap-2 sm:gap-3">
+          {typeof onlineCount === "number" && (
+            <span data-testid="header-online-count" title="Explorers online now" className="hidden sm:inline-flex items-center gap-1.5 rounded-xl border-2 border-slate-900 bg-emerald-100 px-2.5 py-1.5 font-display font-bold text-xs text-slate-900">
+              <span className="relative flex h-2 w-2"><span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span><span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span></span>
+              {onlineCount} online
+            </span>
+          )}
+          {user && (
+            <button
+              data-testid="header-messages-button"
+              onClick={() => { sfx.click(); onMessages && onMessages(); }}
+              aria-label="Messages"
+              className="relative toy-btn rounded-xl p-2.5 bg-white text-slate-900 hover:bg-slate-900 hover:text-white"
+            >
+              <MessageCircle size={18} />
+              {unreadMessages > 0 && (
+                <span data-testid="header-unread-badge" className="absolute -top-1.5 -right-1.5 bg-rose-500 text-white text-[10px] font-bold rounded-full min-w-[18px] h-[18px] flex items-center justify-center px-1 border-2 border-white">{unreadMessages}</span>
+              )}
+            </button>
+          )}
           {user && (
             <a
               href="/#my-home"

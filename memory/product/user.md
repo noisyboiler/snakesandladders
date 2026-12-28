@@ -12,3 +12,4 @@
 - Likes educational touches: snake species + fun facts (chose yes).
 - Coins purpose: more coins = more avatar customisation (user idea).
 - Owner/admin email: noisyboiler@googlemail.com
+- Changed mind (Round 71): online players' chosen names visible to everyone, incl. guests.

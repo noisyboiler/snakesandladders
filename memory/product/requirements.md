@@ -433,3 +433,16 @@ User's design change (verbatim): "a descrete list on the right is prefarable. re
 Context: replace the large "Explorers Online Now" card at the top of the home page with a small, discreet list of online players on the right side of the home page. Keep the existing privacy rule (names only for signed-in viewers; signed-out see counts), the anonymous group, flags and the challenge ability for signed-in players.
 - (Round 69, user verbatim) "add top margin to online now modal so it looks better"
 Context: the "Online now" panel on the right currently touches the bottom of the header with no gap.
+
+## Round 70 (user request, verbatim)
+"show online user count in the header and allow messaging"
+Context: online counts come from the "Online now" panel (Round 69). Existing safety rules on this kids' site: Safe Chat in games is preset phrases only, no free typing, with a Parent Controls switch (Round 8); snake gifts go only to known friends (friend code or played before) with preset notes (Round 45). Messaging decision (user chose): "Friendly preset messages only, sent to friends, with the parent switch" — no free typing; recipients are friends only (added with a friend code or played with before); the Parent Controls phrases switch turns messaging off.
+
+## Round 71 (user request, verbatim)
+"list the "set names" of signed in players as a right side panel"
+Context: the "Online now" right-side panel (Round 69) already lists signed-in players' chosen names, but only to signed-in viewers (Round 65 decision); signed-out viewers see counts only. Clarifying with user what they're seeing.
+- (Round 71 decision, user chose) "Show the names to everyone, including visitors who aren't signed in" — this replaces the Round 65 rule. The right-side "Online now" panel lists signed-in players' chosen player names (set names) for ALL visitors. Only chosen player names are shown, never emails or real profile names. Challenging and messaging still require sign-in. Anonymous visitors stay grouped as one count.
+- (Round 71, user verbatim) "make the list rectangle"
+Context: the right-side "Online now" players list/panel — make it a clean rectangle (square corners) rather than the current rounded card.
+- (Round 71, user verbatim) "if no profile name avaiable paste "snake""
+Context: in the online players list (and wherever a player's chosen name is shown publicly), if a signed-in player has no chosen player name, show "Snake" instead — never fall back to their real Google/email name.

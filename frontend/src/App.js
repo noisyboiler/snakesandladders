@@ -17,6 +17,7 @@ import { LogoMark } from "./components/LogoMark";
 import { TrophyCase } from "./components/TrophyCase";
 import { AdminPage } from "./components/AdminPage";
 import { OnlinePanel } from "./components/OnlinePanel";
+import { MessagesPanel } from "./components/MessagesPanel";
 import { TickingNumber, CountryFlags } from "./components/OnlineBits";
 import { WorldPage } from "./components/WorldPage";
 import { HallOfFame } from "./components/HallOfFame";
@@ -1819,6 +1820,8 @@ function Home() {
   const [signedCount, setSignedCount] = useState(0);
   const [onlineCountries, setOnlineCountries] = useState([]);
   const [wsLive, setWsLive] = useState(false); // Round 69: is the live game connection up?
+  const [showMessages, setShowMessages] = useState(false); // Round 70
+  const [unreadMessages, setUnreadMessages] = useState(0); // Round 70
   const [invite, setInvite] = useState(null); // {key,name,avatar,country,theme}
   const [challenging, setChallenging] = useState(null);
   const [selectedExplorers, setSelectedExplorers] = useState([]);
@@ -1857,6 +1860,9 @@ function Home() {
     } else if (msg.type === "friend_not_found") {
       setFoundFriend(null);
       toast.error("No online explorer with that code right now.");
+    } else if (msg.type === "new_message") {
+      setUnreadMessages((n) => n + 1);
+      toast.success(`💬 ${msg.from}: ${msg.text}`);
     } else if (msg.type === "stamp_earned") {
       setStampCelebration(msg);
     } else if (msg.type === "spectating") {
@@ -1973,6 +1979,21 @@ function Home() {
     };
     beat();
     const t = setInterval(beat, 20000);
+    return () => { alive = false; clearInterval(t); };
+  }, [user]);
+
+  // Round 70: load unread message count (and refresh it periodically).
+  useEffect(() => {
+    if (!user) { setUnreadMessages(0); return; }
+    let alive = true;
+    const load = () => {
+      fetch(`${API}/messages`, { credentials: "include" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => { if (alive && d) setUnreadMessages(d.unread || 0); })
+        .catch(() => {});
+    };
+    load();
+    const t = setInterval(load, 30000);
     return () => { alive = false; clearInterval(t); };
   }, [user]);
 
@@ -2227,7 +2248,7 @@ function Home() {
 
   return (
     <div className="min-h-screen bg-[#FFFDF7]">
-      <Header user={user} muted={muted} onToggleMute={() => { const m = !muted; setMutedState(m); setMuted(m); if (!m) sfx.click(); }} onLogout={logout} onProfile={openProfile} dark={dark} onToggleDark={toggleDark} nameSlot={<NameBar user={user} onNameSaved={updateName} />} isOwner={isOwner} onAdmin={openAdmin} />
+      <Header user={user} muted={muted} onToggleMute={() => { const m = !muted; setMutedState(m); setMuted(m); if (!m) sfx.click(); }} onLogout={logout} onProfile={openProfile} dark={dark} onToggleDark={toggleDark} nameSlot={<NameBar user={user} onNameSaved={updateName} />} isOwner={isOwner} onAdmin={openAdmin} onlineCount={onlineUsers.length + anonCount} unreadMessages={unreadMessages} onMessages={() => setShowMessages(true)} />
       {game ? (
         <GameScreen config={game} user={user} badge={badge} crownKey={crownKey} decorations={decorations} onExit={exitGame} onWinRecorded={() => setLbKey((k) => k + 1)} />
       ) : view === "profile" ? (
@@ -2395,6 +2416,9 @@ function Home() {
             )}
           </AnimatePresence>
           <AnimatePresence>
+            {showMessages && user && (
+              <MessagesPanel user={user} onClose={() => setShowMessages(false)} onUnread={setUnreadMessages} />
+            )}
             {invite && (
               <motion.div
                 className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4"

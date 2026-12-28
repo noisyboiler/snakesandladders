@@ -782,6 +782,82 @@ async def known_friends(request: Request):
     return {"friends": [{"user_id": u["user_id"], "name": u.get("name", "Explorer"), "avatar": u.get("avatar", "🦊"), "country": u.get("country", "🌍")} for u in users]}
 
 
+# ---------------- Friend messages (Round 70) ----------------
+MESSAGE_PHRASES = [
+    "Hello! 👋", "Good luck! 🍀", "Great roll! 🎲", "Let's play! 🎮",
+    "Good game! 🏆", "Watch out for snakes! 🐍", "Yay, a ladder! 🪜",
+    "Let's play again! 🔁", "Well done! 🌟", "See you soon! 😊",
+]
+
+
+class MessageIn(BaseModel):
+    to: str  # friend user_id
+    text: str
+
+
+@api.get("/messages/phrases")
+async def message_phrases(request: Request):
+    user = await current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Not signed in")
+    return {"phrases": MESSAGE_PHRASES}
+
+
+@api.post("/messages/send")
+async def send_message(body: MessageIn, request: Request):
+    """Send a friendly preset message to a known friend only (Safe Chat rule).
+    No free typing; the Parent Controls phrases switch turns messaging off."""
+    user = await current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Not signed in")
+    if body.text not in MESSAGE_PHRASES:
+        raise HTTPException(status_code=400, detail="Pick a friendly message from the list!")
+    target = await db.users.find_one({"user_id": body.to}, {"_id": 0, "user_id": 1, "name": 1})
+    if not target:
+        raise HTTPException(status_code=404, detail="Friend not found")
+    known = await is_known_friend(user["user_id"], target["user_id"])
+    if not known:
+        raise HTTPException(status_code=403, detail="You can only message friends you've added or played with before!")
+    # Parent Controls switch (sender's own parent) turns messaging off.
+    parental = await db.parental_settings.find_one({"user_id": user["user_id"]}, {"_id": 0})
+    if parental and not parental.get("chat_enabled", True):
+        raise HTTPException(status_code=403, detail="Messaging is turned off in Parent Controls")
+    now = datetime.now(timezone.utc)
+    doc = {
+        "from": user["user_id"], "from_name": public_name(user), "from_avatar": user.get("avatar", "🦊"),
+        "to": target["user_id"], "text": body.text, "read": False, "ts": now.isoformat(),
+    }
+    await db.messages.insert_one(doc)
+    # notify the recipient live if they're connected
+    for u in list(online_users.values()):
+        if u.get("user_id") == target["user_id"]:
+            try:
+                await u["ws"].send_json({"type": "new_message", "from": public_name(user), "text": body.text})
+            except Exception:
+                pass
+    return {"ok": True}
+
+
+@api.get("/messages")
+async def my_messages(request: Request):
+    user = await current_user(request)
+    if not user:
+        return {"messages": [], "unread": 0}
+    docs = await db.messages.find({"to": user["user_id"]}).sort("ts", -1).limit(40).to_list(40)
+    out = [{"id": str(d["_id"]), "from_name": d.get("from_name", "Explorer"), "from_avatar": d.get("from_avatar", "🦊"), "text": d.get("text", ""), "read": d.get("read", False), "ts": d.get("ts", "")} for d in docs]
+    unread = sum(1 for d in out if not d["read"])
+    return {"messages": out, "unread": unread}
+
+
+@api.post("/messages/read")
+async def mark_messages_read(request: Request):
+    user = await current_user(request)
+    if not user:
+        return {"ok": False}
+    await db.messages.update_many({"to": user["user_id"], "read": False}, {"$set": {"read": True}})
+    return {"ok": True}
+
+
 @api.get("/gifts")
 async def my_gifts(request: Request):
     user = await current_user(request)
@@ -987,6 +1063,14 @@ def sanitize_display_name(raw: str) -> str:
     return name
 
 
+def public_name(user: dict) -> str:
+    # Round 71: only show a chosen player name to others. If the player hasn't picked one
+    # (name_chosen not set), show "Snake" — never their real Google or email name.
+    if user.get("name_chosen"):
+        return str(user.get("name", "Snake"))[:30]
+    return "Snake"
+
+
 AVATAR_SHOP = [
     {"emoji": e, "price": 0} for e in ["🦊", "🐼", "🦦", "🦁", "🐸", "🐯", "🐨", "🦄", "🐙", "🦖", "🐧", "🐵"]
 ] + [
@@ -1148,6 +1232,7 @@ async def update_profile(body: ProfileUpdate, request: Request):
             raise HTTPException(status_code=422, detail="That name isn't very friendly — try a kinder one!")
         new_name = cleaned
         updates["name"] = cleaned
+        updates["name_chosen"] = True  # Round 71: this is a chosen player name, safe to show
     await db.users.update_one({"user_id": user["user_id"]}, {"$set": updates})
     old_key = user.get("name", "").strip().lower()[:30]
     name_key = old_key
@@ -1472,9 +1557,7 @@ async def online_summary(request: Request):
         c = (v.get("country") or "").strip()
         if c and c not in countries:
             countries.append(c)
-    out = {"count": len(signed) + anon, "signed_count": len(signed), "anon_count": anon, "countries": countries}
-    if user:
-        out["users"] = signed
+    out = {"count": len(signed) + anon, "signed_count": len(signed), "anon_count": anon, "countries": countries, "users": signed}
     return out
 
 
@@ -1493,7 +1576,7 @@ async def online_checkin(request: Request):
     if user:
         http_presence[user["user_id"]] = {
             "user_id": user["user_id"],
-            "name": str(user.get("name", "Explorer"))[:30],
+            "name": public_name(user),
             "avatar": str(user.get("avatar", "🦊"))[:8],
             "country": str(user.get("country", "🌍"))[:8],
             "last_seen": now,
@@ -1526,11 +1609,9 @@ async def push_online_list():
                 countries.append(c)
     for u in list(online_users.values()):
         try:
-            # Signed-in viewers get names of signed-in players; everyone gets counts.
-            # Guests (not signed in) receive no names — counts only.
-            payload = {"type": "online_list", "count": total, "signed_count": len(signed), "anon_count": anon, "countries": countries}
-            if u.get("user_id"):
-                payload["users"] = signed
+            # Round 71: chosen player names are shown to EVERYONE (replaces Round 65).
+            # Only chosen names + avatar + flag are shared — never emails or real profile names.
+            payload = {"type": "online_list", "count": total, "signed_count": len(signed), "anon_count": anon, "countries": countries, "users": signed}
             await u["ws"].send_json(payload)
         except Exception:
             pass
@@ -1725,7 +1806,7 @@ async def game_ws(ws: WebSocket):
                 user = await current_user_ws(ws)
                 if user:
                     me["user_id"] = user["user_id"]
-                    me["name"] = str(user.get("name", "Explorer"))[:30]
+                    me["name"] = public_name(user)
                     if user.get("avatar"):
                         me["avatar"] = str(user["avatar"])[:8]
                     if user.get("country"):

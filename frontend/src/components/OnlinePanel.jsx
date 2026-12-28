@@ -36,39 +36,56 @@ export function OnlinePanel({
   // Round 69: a friendly note when the live game connection can't be made, so players
   // know World Match / challenges are unavailable right now (presence still works via HTTPS).
   const liveNote = !wsLive ? (
-    <div className="mb-3 rounded-lg border-2 border-amber-400 bg-amber-100 px-2.5 py-2 text-[11px] font-semibold text-amber-900" data-testid="live-connection-warning">
+    <div className="mb-3 border-2 border-amber-400 bg-amber-100 px-2.5 py-2 text-[11px] font-semibold text-amber-900" data-testid="live-connection-warning">
       ⚠️ Live games (World Match, challenges, spectating) can't connect right now. You're still counted as online — try again in a moment.
     </div>
   ) : null;
 
+  const sorted = [...onlineUsers].sort((a, b) => Number(Boolean(a.busy)) - Number(Boolean(b.busy)));
+
+  // Round 71: chosen player names are shown to EVERYONE (signed out too). Only chosen
+  // names + avatar + flag — never emails or real profile names. Round 71 detail: clean
+  // rectangle with square corners, tidy and readable, light and dark mode.
   if (!user) {
     return (
-      <aside className="w-full lg:w-72 shrink-0 lg:mt-2 border-[3px] border-slate-900 rounded-2xl bg-white p-4 shadow-[0_5px_0_0_rgba(15,23,42,0.9)]" data-testid="online-panel">
-        <div className="flex items-center gap-2 mb-3">
+      <aside className="w-full lg:w-72 shrink-0 lg:mt-2 border-[3px] border-slate-900 bg-white p-4 shadow-[0_5px_0_0_rgba(15,23,42,0.9)]" data-testid="online-panel">
+        <div className="flex items-center gap-2 mb-2">
           {onlineDot}
           <span className="font-display font-bold text-sm">Online now</span>
+          <span className="text-xs font-bold text-slate-500 ml-auto"><TickingNumber value={signedCount + anonCount} testid="online-count" /></span>
         </div>
         {liveNote}
-        <div className="flex items-center gap-2 flex-wrap mb-3" data-testid="guest-online-breakdown">
-          <span className="inline-flex items-center gap-1 bg-sky-100 border-2 border-slate-900 rounded-lg px-2 py-1 text-xs font-bold on-bright">
-            🧑‍🚀 <TickingNumber value={signedCount} testid="guest-signed-count" /> signed-in
-          </span>
-          <span className="inline-flex items-center gap-1 bg-slate-100 border-2 border-slate-900 rounded-lg px-2 py-1 text-xs font-bold on-bright">
-            🕵️ <TickingNumber value={anonCount} testid="guest-anon-count" /> guests
-          </span>
+        <div className="mb-2"><CountryFlags countries={onlineCountries} testid="guest-online-countries" /></div>
+        <div className="space-y-1.5 max-h-[280px] overflow-y-auto" data-testid="online-list">
+          {sorted.length === 0 ? (
+            <p className="font-semibold text-slate-500 text-xs">No signed-in players right now.</p>
+          ) : (
+            sorted.map((u, i) => (
+              <div key={u.key || i} className="flex items-center gap-2 border-2 border-slate-900/20 bg-slate-50 px-2 py-1.5" data-testid={`online-player-${i}`}>
+                <span className="text-lg shrink-0">{String(u.avatar || "🦊").startsWith("http") ? "🧭" : u.avatar}</span>
+                <div className="flex-1 min-w-0">
+                  <div className="font-display font-bold text-xs truncate">{u.name}</div>
+                  <div className="text-[10px] font-semibold text-slate-500">{u.country}{u.busy ? " · 🎮 busy" : ""}</div>
+                </div>
+              </div>
+            ))
+          )}
         </div>
-        <div className="mb-3"><CountryFlags countries={onlineCountries} testid="guest-online-countries" /></div>
-        <button data-testid="online-signin-button" onClick={onGoogle} className="toy-btn w-full rounded-xl bg-emerald-400 px-4 py-2.5 font-display font-bold text-sm hover:bg-slate-900 hover:text-white">
-          Sign in to play together
+        {anonCount > 0 && (
+          <div className="mt-2 flex items-center gap-2 border-2 border-dashed border-slate-900/30 px-2.5 py-1.5 bg-slate-50" data-testid="anon-explorers-card">
+            <span className="text-lg">🕵️</span>
+            <div className="font-display font-bold text-xs on-bright"><TickingNumber value={anonCount} testid="anon-explorers-count" /> guest{anonCount === 1 ? "" : "s"} watching</div>
+          </div>
+        )}
+        <button data-testid="online-signin-button" onClick={onGoogle} className="toy-btn mt-3 w-full bg-emerald-400 px-4 py-2.5 font-display font-bold text-sm hover:bg-slate-900 hover:text-white">
+          Sign in to challenge them
         </button>
       </aside>
     );
   }
 
-  const sorted = [...onlineUsers].sort((a, b) => Number(Boolean(a.busy)) - Number(Boolean(b.busy)));
-
   return (
-    <aside className="w-full lg:w-72 shrink-0 lg:mt-2 border-[3px] border-slate-900 rounded-2xl bg-white p-4 shadow-[0_5px_0_0_rgba(15,23,42,0.9)]" data-testid="online-panel">
+    <aside className="w-full lg:w-72 shrink-0 lg:mt-2 border-[3px] border-slate-900 bg-white p-4 shadow-[0_5px_0_0_rgba(15,23,42,0.9)]" data-testid="online-panel">
       <div className="flex items-center gap-2 mb-2">
         {onlineDot}
         <span className="font-display font-bold text-sm">Online now</span>
@@ -79,7 +96,7 @@ export function OnlinePanel({
 
       {friendCode && (
         <div className="mb-3" data-testid="friend-code-section">
-          <div className="flex items-center gap-1.5 bg-amber-100 border-2 border-slate-900 rounded-lg px-2.5 py-1.5 mb-1.5">
+          <div className="flex items-center gap-1.5 bg-amber-100 border-2 border-slate-900 px-2.5 py-1.5 mb-1.5">
             <span className="text-[10px] font-bold uppercase tracking-widest on-bright-soft">Your code</span>
             <span className="font-mono-micro font-bold text-sm on-bright ml-auto" data-testid="my-friend-code">{friendCode}</span>
             <button data-testid="copy-friend-code" onClick={copyFriendCode} className="text-[10px] font-bold underline on-bright-soft hover:opacity-70">copy</button>
@@ -90,15 +107,15 @@ export function OnlinePanel({
               value={friendQuery}
               onChange={(e) => { setFriendQuery(e.target.value.toUpperCase().slice(0, 6)); setFoundFriend(null); }}
               placeholder="Friend's code"
-              className="flex-1 min-w-0 border-2 border-slate-900 rounded-lg px-2.5 py-1.5 font-mono-micro font-bold text-xs bg-white text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-300"
+              className="flex-1 min-w-0 border-2 border-slate-900 px-2.5 py-1.5 font-mono-micro font-bold text-xs bg-white text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-300"
             />
-            <button data-testid="find-friend-button" onClick={findFriend} className="toy-btn rounded-lg bg-sky-300 px-2.5 py-1.5 font-display font-bold text-xs hover:bg-slate-900 hover:text-white shrink-0">Find</button>
+            <button data-testid="find-friend-button" onClick={findFriend} className="toy-btn bg-sky-300 px-2.5 py-1.5 font-display font-bold text-xs hover:bg-slate-900 hover:text-white shrink-0">Find</button>
           </div>
           {foundFriend && (
-            <div className="mt-1.5 flex items-center gap-1.5 bg-emerald-100 border-2 border-slate-900 rounded-lg px-2.5 py-1.5" data-testid="friend-found-card">
+            <div className="mt-1.5 flex items-center gap-1.5 bg-emerald-100 border-2 border-slate-900 px-2.5 py-1.5" data-testid="friend-found-card">
               <span className="text-lg">{foundFriend.avatar}</span>
               <span className="font-display font-bold text-xs on-bright flex-1 truncate">{foundFriend.name} {foundFriend.country}</span>
-              <button data-testid="challenge-friend-button" onClick={() => openChallengePicker(foundFriend)} className="toy-btn rounded-md bg-emerald-400 px-2 py-1 font-display font-bold text-[10px] hover:bg-slate-900 hover:text-white">⚔️ Play!</button>
+              <button data-testid="challenge-friend-button" onClick={() => openChallengePicker(foundFriend)} className="toy-btn bg-emerald-400 px-2 py-1 font-display font-bold text-[10px] hover:bg-slate-900 hover:text-white">⚔️ Play!</button>
             </div>
           )}
         </div>
@@ -112,9 +129,9 @@ export function OnlinePanel({
             const isMe = (u.name || "").trim().toLowerCase() === (user?.name || "").trim().toLowerCase();
             const selected = selectedExplorers.includes(u.key);
             return (
-              <div key={u.key || i} className={`flex items-center gap-2 border-2 rounded-lg px-2 py-1.5 ${u.busy ? "border-slate-900/15 bg-slate-100 opacity-60" : selected ? "border-slate-900 bg-emerald-100" : "border-slate-900/20 bg-slate-50"}`} data-testid={`online-player-${i}`}>
+              <div key={u.key || i} className={`flex items-center gap-2 border-2 px-2 py-1.5 ${u.busy ? "border-slate-900/15 bg-slate-100 opacity-60" : selected ? "border-slate-900 bg-emerald-100" : "border-slate-900/20 bg-slate-50"}`} data-testid={`online-player-${i}`}>
                 {!isMe && !u.busy ? (
-                  <button data-testid={`select-explorer-${i}`} onClick={() => toggleExplorer(u)} aria-label={`Pick ${u.name}`} className={`w-5 h-5 shrink-0 rounded border-2 border-slate-900 flex items-center justify-center font-bold text-xs ${selected ? "bg-emerald-400" : "bg-white hover:bg-emerald-100"}`}>{selected ? "✓" : ""}</button>
+                  <button data-testid={`select-explorer-${i}`} onClick={() => toggleExplorer(u)} aria-label={`Pick ${u.name}`} className={`w-5 h-5 shrink-0 border-2 border-slate-900 flex items-center justify-center font-bold text-xs ${selected ? "bg-emerald-400" : "bg-white hover:bg-emerald-100"}`}>{selected ? "✓" : ""}</button>
                 ) : <span className="w-5 shrink-0" />}
                 <span className="text-lg shrink-0">{String(u.avatar || "🦊").startsWith("http") ? "🧭" : u.avatar}</span>
                 <div className="flex-1 min-w-0">
@@ -122,7 +139,7 @@ export function OnlinePanel({
                   <div className="text-[10px] font-semibold text-slate-500" data-testid={`online-status-${i}`}>{u.country}{u.busy ? " · 🎮 busy" : ""}</div>
                 </div>
                 {!isMe && !u.busy && (
-                  <button data-testid={`challenge-button-${i}`} onClick={() => openChallengePicker(u)} disabled={challenging === u.key} className="toy-btn rounded-md bg-emerald-400 px-2 py-1 font-display font-bold text-[10px] hover:bg-slate-900 hover:text-white shrink-0">
+                  <button data-testid={`challenge-button-${i}`} onClick={() => openChallengePicker(u)} disabled={challenging === u.key} className="toy-btn bg-emerald-400 px-2 py-1 font-display font-bold text-[10px] hover:bg-slate-900 hover:text-white shrink-0">
                     {challenging === u.key ? "..." : "⚔️"}
                   </button>
                 )}
@@ -133,15 +150,15 @@ export function OnlinePanel({
       </div>
 
       {selectedExplorers.length > 0 && (
-        <div className="mt-2 flex items-center gap-2 bg-emerald-100 border-2 border-slate-900 rounded-lg px-2.5 py-2" data-testid="group-challenge-bar">
+        <div className="mt-2 flex items-center gap-2 bg-emerald-100 border-2 border-slate-900 px-2.5 py-2" data-testid="group-challenge-bar">
           <span className="font-display font-bold text-xs on-bright" data-testid="group-selected-count">{selectedExplorers.length} picked</span>
-          <button data-testid="group-challenge-button" onClick={openGroupChallengePicker} className="toy-btn rounded-md bg-slate-900 text-amber-300 px-3 py-1.5 font-display font-bold text-xs hover:bg-emerald-500 hover:text-white">⚔️ Challenge!</button>
+          <button data-testid="group-challenge-button" onClick={openGroupChallengePicker} className="toy-btn bg-slate-900 text-amber-300 px-3 py-1.5 font-display font-bold text-xs hover:bg-emerald-500 hover:text-white">⚔️ Challenge!</button>
           <button data-testid="group-clear-button" onClick={() => setSelectedExplorers([])} className="font-bold text-xs underline on-bright-soft hover:opacity-70">clear</button>
         </div>
       )}
 
       {anonCount > 0 && (
-        <div className="mt-2 flex items-center gap-2 border-2 border-dashed border-slate-900/30 rounded-lg px-2.5 py-1.5 bg-slate-50" data-testid="anon-explorers-card">
+        <div className="mt-2 flex items-center gap-2 border-2 border-dashed border-slate-900/30 px-2.5 py-1.5 bg-slate-50" data-testid="anon-explorers-card">
           <span className="text-lg">🕵️</span>
           <div className="font-display font-bold text-xs on-bright"><TickingNumber value={anonCount} testid="anon-explorers-count" /> guest{anonCount === 1 ? "" : "s"} watching</div>
         </div>
