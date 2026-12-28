@@ -560,3 +560,8 @@ underneath the play buttons add "start a game and then spacebar rolls the dice!"
 ## Round 91 (user request, verbatim)
 replace "start a game and then spacebar rolls the dice!" with "start a game. spacebar rolls the dice. good luck!"
 - Use the new text exactly, in the same spot under the home page play buttons.
+
+## Round 92 (user request, verbatim)
+"remove "pick your player name" box"
+"change "set player name" to "pick a unique name""
+- The "pick your player name" box is likely the name nudge added in Round 75; remove that box. Rename every "set player name" button/label to "pick a unique name". Players must still be able to choose/change their name via that button.

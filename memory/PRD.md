@@ -519,6 +519,11 @@
 - The hint under the home play buttons now reads exactly "start a game. spacebar rolls the dice. good luck!" (replacing the Round 90 wording), same spot, same keyboard icon
 - Verified: exact text present on desktop (1366px) and phone (390px)
 
+## Implemented (2026-12-28, Round 92 — name-nudge box removed, button renamed "Pick a Unique Name")
+- Removed the amber "Pick your player name!" nudge banner that appeared under the header for signed-in players who hadn't picked a name yet
+- The header rename button now says "Pick a Unique Name" (was "Set Player Name"); the pencil button still opens the rename panel with the random-name dice, and saving a name still works
+- Verified: signed-in header shows "✏️ Pick a Unique Name (Watcher Test)", no nudge box, rename + save confirmed with toast "Player name saved — the world sees it now!"; desktop + phone checked
+
 ## Backlog (prioritized)
 - OAuth sign-ins: awaiting each provider's free developer-app secrets (Microsoft/Discord/GitHub/Twitch/X) — code is ready, buttons appear when keys are set
 - Passkeys: full create/get flow needs a real device authenticator to test end-to-end (not testable headless); begin/complete endpoints verified

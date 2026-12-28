@@ -2636,17 +2636,6 @@ function Home() {
         <TrophyCase onBack={closeProfile} />
       ) : (
         <>
-          {user && !user.name_chosen && (
-            <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-4" data-testid="pick-name-nudge">
-              <div className="border-[3px] border-slate-900 bg-amber-200 px-4 py-3 flex items-center gap-3 shadow-[0_4px_0_0_rgba(15,23,42,0.9)]">
-                <span className="text-2xl">✏️</span>
-                <div className="flex-1">
-                  <span className="font-display font-bold text-sm text-slate-900">Pick your player name!</span>
-                  <span className="text-xs font-semibold text-slate-700 ml-1.5">You're showing as "{user.name?.split(" ")[0] || "Snake"}" — tap "Set Player Name" above to choose a fun name friends will see.</span>
-                </div>
-              </div>
-            </div>
-          )}
           <div className="flex flex-col lg:flex-row items-start gap-6 max-w-6xl mx-auto px-4 sm:px-6 pt-6 sm:pt-10">
             <div className="flex-1 min-w-0 w-full">
               <Hero onPlay={scrollToPlay} onQuickStart={() => quickStart()} onWorldStart={(themeKey) => quickStart(themeKey)} />
