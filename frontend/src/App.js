@@ -2179,6 +2179,7 @@ function Home() {
   const [foundFriend, setFoundFriend] = useState(null);
   const [challengeTarget, setChallengeTarget] = useState(null); // {key,name,avatar,country} | opens theme picker modal
   const [guestCoins, setGuestCoins] = useState(0); // Round 94: coins earned while signed out
+  const [guestIdentity, setGuestIdentity] = useState(null); // Round 96: {name, avatar} this guest is playing as
   const wsRef = useRef(null);
   const gameRef = useRef(null);
   const badgeRef = useRef(badge);
@@ -2257,6 +2258,8 @@ function Home() {
     } else if (msg.type === "coins_merged") {
       setGuestCoins(0);
       toast.success(`🪙 ${msg.coins} coins you won as a guest are now in your account!`, { duration: 6000 });
+    } else if (msg.type === "you_are") {
+      setGuestIdentity({ name: msg.name, avatar: msg.avatar });
     }
   }, []);
 
@@ -2732,6 +2735,7 @@ function Home() {
                   wsLive={wsLive}
                   liveGames={liveGames}
                   onWatch={startSpectate}
+                  guestIdentity={guestIdentity}
                 />
               )}
               {/* Round 78/79: a dice under the Online now panel; clicking starts a random robot game */}

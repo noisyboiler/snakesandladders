@@ -578,3 +578,7 @@ Signed-out (anonymous) players earn coins from wins that count under the existin
 
 ## Round 95 (agreed with user)
 Give each guest (anonymous player) a random animal avatar instead of always the fox, so the Online now list is easier to tell apart. Cartoon animals only.
+
+## Round 96 (user request, verbatim)
+"tell anon users what their random name is and urge them to create an account or sign in"
+- Show each guest their own random name and animal clearly (e.g. "You're playing as Jolly Dragon 27"), with a friendly push to create an account or sign in (e.g. to keep coins, pick a unique name, get on the leaderboard), with a button that goes to the sign-in options. Child-friendly tone; don't block play.

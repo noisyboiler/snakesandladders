@@ -27,6 +27,7 @@ export function OnlinePanel({
   wsLive = true,
   liveGames = [],
   onWatch,
+  guestIdentity = null,
 }) {
   const onlineDot = (
     <span className="relative flex h-2.5 w-2.5 shrink-0">
@@ -130,9 +131,16 @@ export function OnlinePanel({
           </div>
         )}
         {WatchLiveBlock}
-        <button data-testid="online-signin-button" onClick={onGoogle} className="toy-btn mt-3 w-full bg-emerald-400 px-4 py-2.5 font-display font-bold text-sm hover:bg-slate-900 hover:text-white">
-          Sign in to keep your wins
-        </button>
+        {/* Round 96: tell the guest who they're playing as, with a friendly nudge to join */}
+        <div className="mt-3 border-[3px] border-slate-900 bg-amber-100 px-3 py-2.5" data-testid="guest-identity-card">
+          <div className="font-display font-bold text-xs" data-testid="guest-identity-name">
+            You're playing as {guestIdentity ? <>{guestIdentity.avatar} <span className="text-slate-900">{guestIdentity.name}</span></> : "a mystery guest!"}
+          </div>
+          <p className="text-[10px] font-semibold text-slate-600 mt-0.5 mb-2">Join free to keep your coins, pick your own name and climb the leaderboard!</p>
+          <button data-testid="online-signin-button" onClick={onGoogle} className="toy-btn w-full bg-emerald-400 px-4 py-2.5 font-display font-bold text-sm hover:bg-slate-900 hover:text-white">
+            Join or Sign in — it's free!
+          </button>
+        </div>
       </aside>
     );
   }

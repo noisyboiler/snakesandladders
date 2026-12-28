@@ -2456,6 +2456,12 @@ async def game_ws(ws: WebSocket):
                     online_users[my_online_key] = me
                     await push_online_list()
                     await push_live_games()
+                    if not me.get("user_id"):
+                        # Round 96: tell each guest their own random name + animal
+                        try:
+                            await ws.send_json({"type": "you_are", "name": me["name"], "avatar": me["avatar"]})
+                        except Exception:
+                            pass
             elif mtype == "find":
                 me.update({k: str(msg.get(k, me[k]))[:40] for k in ("name", "avatar", "country", "theme")})
                 try:

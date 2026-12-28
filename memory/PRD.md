@@ -541,6 +541,11 @@
 - 20 cartoon animals (otter, panda, tiger, falcon, dolphin, penguin, lion, koala, wolf, turtle, owl, rabbit, seal, badger, crane, gecko, jaguar, unicorn, dragon, fox)
 - Verified with 3 guest browsers: each row showed a different matching animal + name
 
+## Implemented (2026-12-28, Round 96 — guests see their own name + a friendly join nudge)
+- The Online now panel now tells each guest exactly who they're playing as — "You're playing as 🦭 Mighty Seal 51" — with the friendly line "Join free to keep your coins, pick your own name and climb the leaderboard!" and a "Join or Sign in — it's free!" button to the sign-in options
+- The guest's name + animal come straight from the server over the live connection (a "you_are" hello), so it always matches what everyone else sees in the list. Play is never blocked
+- Verified: card shows the exact random name + matching animal on desktop and phone; the sign-in button goes to the existing sign-in options
+
 ## Backlog (prioritized)
 - OAuth sign-ins: awaiting each provider's free developer-app secrets (Microsoft/Discord/GitHub/Twitch/X) — code is ready, buttons appear when keys are set
 - Passkeys: full create/get flow needs a real device authenticator to test end-to-end (not testable headless); begin/complete endpoints verified
