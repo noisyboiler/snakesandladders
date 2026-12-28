@@ -146,7 +146,7 @@ export function LegalPage({ kind }) {
         </div>
       </main>
       <Marquee items={["Safe For Kids", "No Ads", "No Free Chat", "Preset Phrases Only", "Parent Controls", "Play Free Worldwide"]} />
-      <footer className="border-t-[3px] border-slate-900 bg-slate-900 text-white py-8">
+      <footer data-testid="app-footer" className="border-t-[3px] border-slate-900 bg-slate-900 text-white py-8">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-sm text-slate-400 font-semibold">
           <span>Snakes &amp; Ladders · Uniting The World</span>
           <div className="flex gap-5">

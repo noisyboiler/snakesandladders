@@ -211,11 +211,29 @@ body {
 /* dice result badge stays light-on-slate */
 .dark [data-testid="dice-result-badge"] { background-color: #232E47 !important; color: #FBBF24 !important; }
 
-/* keep the dark slate buttons readable in dark mode (NOT in the footer — Round 123) */
-.dark .bg-slate-900.text-white:hover { background-color: var(--app-ink) !important; color: #0F172A !important; }
-.dark [data-testid="app-footer"] .bg-slate-900.text-white:hover,
-.dark [data-testid="app-footer"] .bg-slate-900.text-white:focus { background-color: #0F172A !important; color: #FFFFFF !important; }
+/* keep the dark slate buttons readable in dark mode — hover to a slightly lighter slate,
+   keep light text. NEVER flip to cream. Exclude the footer: it must stay EXACTLY its
+   resting colours on hover (Round 123 — the footer carries bg-slate-900+text-white, and
+   any lighter-slate hover on it is a visible change). */
+.dark .bg-slate-900.text-white:hover:not(footer):not([data-testid="app-footer"]) { background-color: #232E47 !important; color: #F4F1E8 !important; }
 .dark .bg-slate-900:not(.text-white) { background-color: #232E47 !important; }
+
+/* Round 123 (footer container): the footer's hover state must be byte-for-byte identical
+   to its normal state — same bg rgb(15,23,42), same text rgb(255,255,255) — in light and
+   dark mode. Very high specificity + !important beats the global dark hover rules. */
+html body footer[data-testid="app-footer"],
+html body footer[data-testid="app-footer"]:hover,
+html body footer[data-testid="app-footer"]:focus,
+html body footer[data-testid="app-footer"]:focus-within,
+html body .dark footer[data-testid="app-footer"],
+html body .dark footer[data-testid="app-footer"]:hover,
+html body .dark footer[data-testid="app-footer"]:focus,
+html body .dark footer[data-testid="app-footer"]:focus-within,
+.dark html body footer[data-testid="app-footer"]:hover,
+.dark html body footer[data-testid="app-footer"]:focus-within {
+  background-color: #0F172A !important;
+  color: #FFFFFF !important;
+}
 
 /* Visibility helpers for elements on light/bright containers in dark mode */
 .dark .on-bright { color: #0F172A !important; }
