@@ -365,3 +365,7 @@ Context: the "Pass & Play" game mode name in Step 3 and anywhere else it appears
 ## Bug (user, verbatim)
 "just ensure music does not go crazy when in full screen"
 Expected: in full screen, sounds behave exactly like on the normal page — dice sounds during a roll, one short snake/ladder sound on landing, then silence. No repeated, doubled, overlapping or looping sounds.
+
+## Round 56 (user request, verbatim)
+"when "play with friends" on device do not give the signed in player any gifts or coins"
+Context: applies to the "Play with Friends on This Device" mode. "Gifts" = snake picture gifts on the home wall; "coins" = the 5–10 win coins and coin milestones.

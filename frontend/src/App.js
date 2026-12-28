@@ -983,6 +983,9 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
               .catch(() => {});
           }
           if (draft[turn].isBot) reportLocalResult("loss", draft[turn].name);
+          if (mode === "pass" && user) {
+            toast.info("Playing with friends on this device — wins here don't give coins or snake gifts. Win online or vs robots to earn them!", { duration: 5000 });
+          }
         } else {
           setTurn(result.next);
         }

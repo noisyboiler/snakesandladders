@@ -351,6 +351,10 @@
 - Fix: one shared charge owner across all dice instances; the hidden dice never answers the spacebar (visibility check); the roll fires exactly once per press (rollOnce dedupe); safety nets stop ticks on pointerup/pointercancel anywhere, page hidden, fullscreen exit mid-charge, and unmount
 - Verified with a real sound log: panel click = exactly 1 roll + steps; release-outside = 1 roll, ticks stop; spacebar = 5 ticks during hold + 1 roll, ticks stop; exit-full-screen mid-charge = ticks stop, no looping; zoom = zero sounds; phone 390px = 1 roll, ticks stop (earlier double counts were the bot's own turn, not a double)
 
+## Implemented (2026-12-28, Round 56 — no rewards in Play with Friends)
+- "Play with Friends on This Device" games no longer give the signed-in player any coins or snake picture gifts: backend record_win skips the coin/grant for mode "pass" (history is still recorded); frontend skips the coin-milestone check, "+N coins" badge and gift toasts for pass wins and instead shows a one-line toast explaining wins here don't pay
+- Verified backend directly: a pass win adds 0 coins and 0 gifts, while a robot win adds coins + a gift as before
+
 ## Backlog (prioritized)
 - P0: none blocking
 - P1: Player profile page (trophy history, avatar pick, country flag pick so leaderboard shows real flags)

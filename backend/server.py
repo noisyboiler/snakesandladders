@@ -471,15 +471,18 @@ async def record_win(rec: WinRecord, history: Optional[dict] = None):
             "players": history.get("players", []),
             "ts": now,
         })
-        # win reward: coins + a random snake picture gift for the winner's home page
-        coins = random.randint(5, 10)
-        await db.reward_stats.update_one(
-            {"user_id": history["user_id"]},
-            {"$inc": {"coins": coins}, "$setOnInsert": {"user_id": history["user_id"]}},
-            upsert=True,
-        )
-        species = random.choice(list(SNAKE_SPECIES_GIFT_META.keys()))
-        await grant_snake_gift(history["user_id"], species, "win")
+        # win reward: coins + a random snake picture gift for the winner's home page.
+        # Round 56: "Play with Friends on This Device" games share one screen, so the
+        # signed-in player gets NO gifts or coins there — only online and robot wins pay.
+        if history.get("mode") != "pass":
+            coins = random.randint(5, 10)
+            await db.reward_stats.update_one(
+                {"user_id": history["user_id"]},
+                {"$inc": {"coins": coins}, "$setOnInsert": {"user_id": history["user_id"]}},
+                upsert=True,
+            )
+            species = random.choice(list(SNAKE_SPECIES_GIFT_META.keys()))
+            await grant_snake_gift(history["user_id"], species, "win")
 
 
 class ClassCodeCreate(BaseModel):
