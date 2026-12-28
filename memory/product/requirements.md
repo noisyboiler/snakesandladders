@@ -380,3 +380,7 @@ Context: "winning photos" = the end-of-game Share/Download Picture (Round 43/47)
 - "Slithering Snakes: Add a gentle slithering movement to the snakes so the board feels alive"
 - "True Snake Colours: Give every species its real colours and markings so each snake is easy to tell apart"
 Context: seen on the Egypt board after Round 57 — the Egyptian Cobra and Horned Viper look almost identical (same orange-brown body, same round head) and blend into the yellow squares. Each species should match its real colours and markings (and its realistic photo from Round 52), on all 9 boards, in light and dark mode.
+
+## Round 59 (user request, verbatim)
+"replace "a real kid" with a "real human beings""
+Context: e.g. the World Match card in Step 3 reads "Live match with a real kid somewhere on Earth" — replace "a real kid" with "real human beings" there and anywhere else it appears.

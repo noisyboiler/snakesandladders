@@ -364,6 +364,9 @@
 - Slithering snakes: every board snake now gently sways side to side (a smooth spline whole-snake SMIL translate, staggered per snake) so the board feels alive; verified live: the snake's position measurably moves
 - True Snake Colours: each species re-tuned to its real colours/markings so species never blur together — Egyptian Cobra now dark brown with a hood vs the sandy spotted Horned Viper with horns (they looked identical before); Kingsnake black with white bands, Grass Snake olive with a yellow collar, Boomslang bright green with big eyes, Rattlesnake tan diamonds with a rattle, Anaconda/Python extra thick, etc.; markings use dedicated true colours (bandColor/spotColor/diamondColor/stripeColor); verified cobra=#4A3418 vs viper=#E3C489 and both read clearly in light and dark mode
 
+## Implemented (2026-12-28, Round 59 — wording)
+- "a real kid" → "real human beings": the World Match card in Step 3 now reads "Live match with real human beings somewhere on Earth"; verified no "real kid" remains anywhere on the page or in the code
+
 ## Backlog (prioritized)
 - P0: none blocking
 - P1: Player profile page (trophy history, avatar pick, country flag pick so leaderboard shows real flags)

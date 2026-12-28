@@ -431,7 +431,7 @@ function Setup({ user, onGoogle, onStart, onOnline, onlineState, onCancelSearch,
           {[
             { key: "bots", icon: <Bot size={26} />, title: "vs Robot Players", desc: "Play with 1-9 computer robots — not real humans" },
             { key: "pass", icon: <Users size={26} />, title: "Play with Friends on This Device", desc: "2-10 players on this device" },
-            { key: "online", icon: <Globe size={26} />, title: "World Match", desc: "Live match with a real kid somewhere on Earth" },
+            { key: "online", icon: <Globe size={26} />, title: "World Match", desc: "Live match with real human beings somewhere on Earth" },
           ].map((m) => (
             <button
               key={m.key}
