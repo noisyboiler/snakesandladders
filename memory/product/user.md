@@ -14,3 +14,4 @@
 - Owner/admin email: noisyboiler@googlemail.com
 - Changed mind (Round 71): online players' chosen names visible to everyone, incl. guests.
 - Home-page clickable dice is mainly for new visitors as a quick 'just play' entry (user chose a).
+- Expects Facebook sign-in to be used mostly by older teens (13+) playing themselves (user chose b).

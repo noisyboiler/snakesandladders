@@ -475,8 +475,13 @@
 - Forgot Password: a "Forgot password?" link on the password card emails a reset link (using the same email sending as the magic link). The link opens /reset-password to choose a new password (works once, expires in 15 min). It never reveals whether an email has an account. Verified end-to-end: reset token → set new password → sign in with the new password works, old password rejected. Note: in this preview the reset email to a fake address was rejected by the email sandbox ("undeliverable recipient") — the mechanism works with a real email (same as magic link)
 - Facebook (Meta) sign-in: full OAuth flow built (start → Facebook → callback → session) alongside Google, with the same grown-up check and "13+" note. It only appears and activates when META_APP_ID and META_APP_SECRET are set; otherwise the button is hidden. Awaiting the owner's Meta app keys (secrets). The referral reward applies as for other sign-ins
 
+## Implemented (2026-12-28, Round 81 — Facebook sign-in ACTIVE with keys)
+- Facebook sign-in is now live: the owner added META_APP_ID and META_APP_SECRET secrets, the backend was restarted, /auth/facebook/status returns enabled:true, and the "Continue with Facebook (13+)" button now appears in sign-in. The OAuth start builds a valid Facebook dialog URL (App ID 1492004783079107, correct redirect URI, state, scopes); Facebook accepts it (302 to its login). Callback handling exchanges the code, reads the profile, creates/links the user, sets the session and signs in; invalid state is rejected. Grown-up check applies. The user must add these redirect URIs in their Meta app's Facebook Login settings:
+  - Preview: https://snake-dice-fun--19ke2onf.preview.emergentagent.com/auth/facebook/callback
+  - Live: https://snakesandladders.world/auth/facebook/callback
+
 ## Backlog (prioritized)
-- Meta/Facebook sign-in: awaiting META_APP_ID + META_APP_SECRET secrets (13+ accounts only) — code is ready, activates when keys are set
+- None outstanding for Facebook sign-in; user must add the two redirect URIs above in their Meta app settings
 - P0: none blocking
 - P1: Player profile page (trophy history, avatar pick, country flag pick so leaderboard shows real flags)
 - P1: Online rematch button + in-game emotes for World Match
