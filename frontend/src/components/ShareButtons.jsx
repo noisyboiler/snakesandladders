@@ -1,0 +1,82 @@
+import { useState } from "react";
+import { Share2, Link2, Check } from "lucide-react";
+import { toast } from "sonner";
+import { sfx } from "../sounds";
+
+// Round 60: buttons that let visitors share the website itself
+const SITE_URL = "https://snakesandladders.world";
+const SHARE_TEXT = "Play free Snakes & Ladders online with the whole world — robots, friends and real players across 9 world boards! 🐍🎲🏆";
+
+export function ShareButtons({ compact = false }) {
+  const [copied, setCopied] = useState(false);
+  const url = encodeURIComponent(SITE_URL);
+  const text = encodeURIComponent(SHARE_TEXT);
+
+  const copyLink = async () => {
+    sfx.click();
+    const done = () => {
+      setCopied(true);
+      toast.success("Link copied! Paste it anywhere to invite friends.");
+      setTimeout(() => setCopied(false), 2000);
+    };
+    try {
+      await navigator.clipboard.writeText(SITE_URL);
+      done();
+    } catch {
+      // fallback for browsers that block the async clipboard API
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = SITE_URL;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+        done();
+      } catch {
+        toast.error("Could not copy — long-press the address bar instead.");
+      }
+    }
+  };
+
+  const open = (href) => { sfx.click(); window.open(href, "_blank", "noopener,noreferrer,width=620,height=540"); };
+
+  const btn = "inline-flex items-center gap-2 rounded-xl border-2 border-slate-900 font-display font-bold text-sm px-3.5 py-2 transition-colors text-slate-900";
+  const list = [
+    { key: "whatsapp", label: "WhatsApp", color: "#25D366", onClick: () => open(`https://wa.me/?text=${text}%20${url}`) },
+    { key: "facebook", label: "Facebook", color: "#1877F2", onClick: () => open(`https://www.facebook.com/sharer/sharer.php?u=${url}`) },
+    { key: "x", label: "X", color: "#000000", onClick: () => open(`https://twitter.com/intent/tweet?text=${text}&url=${url}`) },
+    { key: "email", label: "Email", color: "#F59E0B", onClick: () => { sfx.click(); window.location.href = `mailto:?subject=${encodeURIComponent("Come play Snakes & Ladders with me!")}&body=${text}%0A%0A${url}`; } },
+  ];
+
+  return (
+    <div className={compact ? "flex flex-wrap gap-2" : "flex flex-wrap items-center gap-2"} data-testid="share-buttons">
+      {!compact && (
+        <span className="inline-flex items-center gap-1.5 text-sm font-bold text-slate-400 mr-1">
+          <Share2 size={15} /> Share the fun:
+        </span>
+      )}
+      {list.map((b) => (
+        <button
+          key={b.key}
+          data-testid={`share-${b.key}-button`}
+          onClick={b.onClick}
+          className={`${btn} bg-white hover:bg-slate-900 hover:text-white`}
+          style={{ borderLeftWidth: 6, borderLeftColor: b.color }}
+        >
+          {b.label}
+        </button>
+      ))}
+      <button
+        data-testid="share-copy-button"
+        onClick={copyLink}
+        className={`${btn} ${copied ? "bg-emerald-400" : "bg-white hover:bg-slate-900 hover:text-white"}`}
+        style={{ borderLeftWidth: 6, borderLeftColor: "#0F172A" }}
+      >
+        {copied ? <><Check size={15} /> Copied!</> : <><Link2 size={15} /> Copy Link</>}
+      </button>
+    </div>
+  );
+}

@@ -29,6 +29,7 @@ import { SnakeFactCard } from "./components/SnakeFactCard";
 import { SnakeGiftGallery } from "./components/SnakeGiftGallery";
 import { HistoryPopup } from "./components/HistoryPopup";
 import { HomeHistory } from "./components/HomeHistory";
+import { ShareButtons } from "./components/ShareButtons";
 import { markSnakeMet } from "./gameLogic";
 import { THEMES, TOKENS, BOT_NAMES, BOARD_SIZES, applyRoll, delay, themePalette, isDarkMode } from "./gameLogic";
 import { Link } from "react-router-dom";
@@ -2327,8 +2328,9 @@ function Home() {
                   <div className="text-xs text-slate-400 font-medium">Shake gently. The serpents are friendly. Mostly.</div>
                 </div>
               </div>
-              <div className="flex flex-col sm:items-end gap-2">
-                <div className="text-sm text-slate-400 font-semibold">🇪🇬 🇯🇵 🇧🇷 ❄️ 🚀 🦒 🌊 Seven worlds, one golden trophy</div>
+              <div className="flex flex-col sm:items-end gap-3">
+                <ShareButtons />
+                <div className="text-sm text-slate-400 font-semibold">🇪🇬 🇯🇵 🇧🇷 ❄️ 🚀 🦒 🌊 🎉 Nine worlds, one golden trophy</div>
                 <div className="flex gap-4 text-sm font-bold">
                   <Link to="/privacy" className="text-slate-400 hover:text-amber-300" data-testid="footer-privacy-link">Privacy</Link>
                   <Link to="/data-protection" className="text-slate-400 hover:text-amber-300" data-testid="footer-data-protection-link">Data Protection</Link>

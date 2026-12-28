@@ -172,6 +172,11 @@ body {
   [data-testid="fs-dice-result-badge"] { font-size: 11px !important; padding: 2px 6px !important; margin-top: 0 !important; }
 }
 
+/* footer share buttons: white pills keep dark ink (footer is dark) */
+.dark [data-testid="share-buttons"] button { color: #0F172A !important; background-color: #FFFFFF !important; }
+.dark [data-testid="share-buttons"] button:hover { background-color: #0F172A !important; color: #F4F1E8 !important; }
+.dark [data-testid="share-copy-button"].bg-emerald-400 { color: #0F172A !important; background-color: #34D399 !important; }
+
 /* fullscreen race-positions overlay: white card keeps dark ink in dark mode */
 .dark [data-testid="fs-positions-overlay"], .dark [data-testid="fs-positions-overlay"] * { color: #0F172A !important; }
 .dark [data-testid="fs-positions-overlay"] { background-color: rgba(255,255,255,0.95) !important; }

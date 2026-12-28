@@ -384,3 +384,7 @@ Context: seen on the Egypt board after Round 57 — the Egyptian Cobra and Horne
 ## Round 59 (user request, verbatim)
 "replace "a real kid" with a "real human beings""
 Context: e.g. the World Match card in Step 3 reads "Live match with a real kid somewhere on Earth" — replace "a real kid" with "real human beings" there and anywhere else it appears.
+
+## Round 60 (user request, verbatim)
+"add share buttons"
+Default (user gave no detail): buttons that let visitors share the website https://snakesandladders.world — WhatsApp, Facebook, X, email and copy link. The end-of-game Share/Download Picture buttons already exist.

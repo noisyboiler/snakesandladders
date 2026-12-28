@@ -367,6 +367,9 @@
 ## Implemented (2026-12-28, Round 59 — wording)
 - "a real kid" → "real human beings": the World Match card in Step 3 now reads "Live match with real human beings somewhere on Earth"; verified no "real kid" remains anywhere on the page or in the code
 
+## Implemented (2026-12-28, Round 60 — share buttons)
+- Share buttons in the footer let any visitor share https://snakesandladders.world: WhatsApp, Facebook, X, Email and Copy Link (with a textarea fallback when the clipboard API is blocked); the footer worlds line corrected to "Nine worlds"; verified Copy Link puts the site URL on the clipboard and all five buttons render with readable dark-on-white text on the dark footer
+
 ## Backlog (prioritized)
 - P0: none blocking
 - P1: Player profile page (trophy history, avatar pick, country flag pick so leaderboard shows real flags)
