@@ -524,6 +524,13 @@ function Setup({ user, onGoogle, onStart, onOnline, onlineState, onCancelSearch,
           </div>
         </div>
         )}
+        {/* Round 83: a small, calm note about why there's no Meta sign-in (our choice/opinion) */}
+        {!user && (
+          <p className="text-xs font-medium text-slate-500 -mt-8 mb-12 max-w-2xl" data-testid="no-meta-note">
+            <span className="font-bold text-slate-600">Why no Facebook or Instagram sign-in?</span>{" "}
+            We've chosen not to offer Meta sign-in because we disagree with how Meta's fees and taxes treat artists and creators.
+          </p>
+        )}
         {user && (
         <div className="toy-card rounded-2xl bg-emerald-100 p-5 flex items-center gap-4 mb-12" data-testid="signed-in-banner">
           <div className="w-12 h-12 rounded-xl border-[3px] border-slate-900 bg-emerald-300 flex items-center justify-center text-2xl shrink-0">🎉</div>

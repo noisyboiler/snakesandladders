@@ -517,3 +517,7 @@ Home-page dice is mainly for new visitors as a quick "just play" button. Add a s
 ## Round 82 (user request, verbatim)
 "remove facebook sign in"
 - Remove the Facebook/Meta sign-in button and flow completely. Keep Google, email magic link, and email & password (with forgot password). Existing accounts must keep working.
+
+## Round 83 (user request, verbatim)
+"add disclaier that meta sign in/join is not possible because of their riddiculous taxation links to artists and creators"
+- Show a small, calm note near the sign-in options. Keep it polite and child-friendly, stated as our choice/opinion. Suggested wording: "Why no Facebook or Instagram sign-in? We've chosen not to offer Meta sign-in because we disagree with how Meta's fees and taxes treat artists and creators."

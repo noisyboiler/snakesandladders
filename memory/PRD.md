@@ -483,6 +483,9 @@
   - Preview: https://snake-dice-fun--19ke2onf.preview.emergentagent.com/auth/facebook/callback
   - Live: https://snakesandladders.world/auth/facebook/callback
 
+## Implemented (2026-12-28, Round 83 — "no Meta sign-in" note)
+- A small, calm note near the sign-in options explains why there's no Facebook/Instagram sign-in, stated politely as our choice: "Why no Facebook or Instagram sign-in? We've chosen not to offer Meta sign-in because we disagree with how Meta's fees and taxes treat artists and creators." Shown only to signed-out visitors. Verified it renders under the sign-in cards
+
 ## Backlog (prioritized)
 - None outstanding for Facebook sign-in; user must add the two redirect URIs above in their Meta app settings
 - P0: none blocking
