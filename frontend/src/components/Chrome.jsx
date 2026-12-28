@@ -2,9 +2,9 @@ import { useState } from "react";
 import { LogoMark } from "./LogoMark";
 import { THEMES } from "../gameLogic";
 import { sfx } from "../sounds";
-import { Volume2, VolumeX, LogOut, Trophy, Moon, Sun, Globe, Home } from "lucide-react";
+import { Volume2, VolumeX, LogOut, Trophy, Moon, Sun, Globe, Home, Shield } from "lucide-react";
 
-export function Header({ user, muted, onToggleMute, onLogout, onProfile, dark, onToggleDark, nameSlot }) {
+export function Header({ user, muted, onToggleMute, onLogout, onProfile, dark, onToggleDark, nameSlot, isOwner, onAdmin }) {
   return (
     <header data-testid="app-header" className="sticky top-0 z-40 app-header-bg backdrop-blur-xl border-b-[3px] border-slate-900">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
@@ -51,6 +51,16 @@ export function Header({ user, muted, onToggleMute, onLogout, onProfile, dark, o
           >
             {muted ? <VolumeX size={18} /> : <Volume2 size={18} />}
           </button>
+          {isOwner && (
+            <button
+              data-testid="admin-nav-button"
+              onClick={() => { sfx.click(); onAdmin(); }}
+              className="toy-btn rounded-xl p-2.5 bg-slate-900 text-amber-300 hover:bg-amber-400 hover:text-slate-900"
+              aria-label="Owner admin"
+            >
+              <Shield size={18} />
+            </button>
+          )}
           <button
             data-testid="profile-nav-button"
             onClick={() => { sfx.click(); onProfile(); }}

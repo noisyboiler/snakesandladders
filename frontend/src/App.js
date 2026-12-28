@@ -15,6 +15,7 @@ import { WorldCup } from "./components/WorldCup";
 import { DailyChest } from "./components/DailyChest";
 import { LogoMark } from "./components/LogoMark";
 import { TrophyCase } from "./components/TrophyCase";
+import { AdminPage } from "./components/AdminPage";
 import { WorldPage } from "./components/WorldPage";
 import { HallOfFame } from "./components/HallOfFame";
 import { LegalPage } from "./components/LegalPage";
@@ -2198,18 +2199,20 @@ function Home() {
     setLbKey((k) => k + 1);
   };
 
+  const openAdmin = () => navigate("/admin");
+  const isOwner = !!user && ["noisyboiler@googlemail.com", "noisyboiler@gmail.com"].includes((user.email || "").trim().toLowerCase());
+
   return (
     <div className="min-h-screen bg-[#FFFDF7]">
-      <Header user={user} muted={muted} onToggleMute={() => { const m = !muted; setMutedState(m); setMuted(m); if (!m) sfx.click(); }} onLogout={logout} onProfile={openProfile} dark={dark} onToggleDark={toggleDark} nameSlot={<NameBar user={user} onNameSaved={updateName} />} />
+      <Header user={user} muted={muted} onToggleMute={() => { const m = !muted; setMutedState(m); setMuted(m); if (!m) sfx.click(); }} onLogout={logout} onProfile={openProfile} dark={dark} onToggleDark={toggleDark} nameSlot={<NameBar user={user} onNameSaved={updateName} />} isOwner={isOwner} onAdmin={openAdmin} />
       {game ? (
         <GameScreen config={game} user={user} badge={badge} crownKey={crownKey} decorations={decorations} onExit={exitGame} onWinRecorded={() => setLbKey((k) => k + 1)} />
       ) : view === "profile" ? (
         <TrophyCase onBack={closeProfile} />
       ) : (
         <>
-          <Hero onPlay={scrollToPlay} onQuickStart={() => quickStart()} onWorldStart={(themeKey) => quickStart(themeKey)} />
           {!user && checked && (
-            <section className="max-w-5xl mx-auto px-4 sm:px-6 py-10" data-testid="online-players-section">
+            <section className="max-w-5xl mx-auto px-4 sm:px-6 pt-6 pb-6" data-testid="online-players-section">
               <div className="border-[3px] border-slate-900 rounded-3xl bg-white p-6 shadow-[0_8px_0_0_rgba(15,23,42,0.9)] text-center">
                 <div className="flex items-center justify-center gap-3 mb-3">
                   <span className="relative flex h-3.5 w-3.5">
@@ -2238,7 +2241,7 @@ function Home() {
             </section>
           )}
           {user && (
-            <section className="max-w-5xl mx-auto px-4 sm:px-6 py-10" data-testid="online-players-section">
+            <section className="max-w-5xl mx-auto px-4 sm:px-6 pt-6 pb-6" data-testid="online-players-section">
               <div className="border-[3px] border-slate-900 rounded-3xl bg-white p-6 shadow-[0_8px_0_0_rgba(15,23,42,0.9)]">
                 <div className="flex items-center gap-3 mb-4">
                   <span className="relative flex h-3.5 w-3.5">
@@ -2365,6 +2368,7 @@ function Home() {
               </div>
             </section>
           )}
+          <Hero onPlay={scrollToPlay} onQuickStart={() => quickStart()} onWorldStart={(themeKey) => quickStart(themeKey)} />
           <Setup user={user} onGoogle={onGoogle} onStart={startLocal} onOnline={startOnline} onlineState={onlineState} onCancelSearch={cleanupWs} onMagicRequest={requestMagicLink} />
           {user && liveGames.length > 0 && (
             <section className="max-w-5xl mx-auto px-4 sm:px-6 pb-14" data-testid="live-games-section">
@@ -2609,6 +2613,7 @@ function AppRouter() {
       <Route path="/contact" element={<ContactPage />} />
       <Route path="/fair-play" element={<FairPlayPage />} />
       <Route path="/auth/magic" element={<MagicVerify />} />
+      <Route path="/admin" element={<AdminPage />} />
     </Routes>
   );
 }

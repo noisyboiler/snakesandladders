@@ -309,6 +309,44 @@ async def auth_me(request: Request):
     return user
 
 
+# ---------------- Owner admin ----------------
+OWNER_EMAILS = {"noisyboiler@googlemail.com", "noisyboiler@gmail.com"}
+
+
+def _norm_email(e: Optional[str]) -> str:
+    return (e or "").strip().lower()
+
+
+async def require_owner(request: Request) -> dict:
+    user = await current_user(request)
+    if not user or _norm_email(user.get("email")) not in OWNER_EMAILS:
+        raise HTTPException(status_code=403, detail="Owner only")
+    return user
+
+
+@api.get("/admin/who-is-online")
+async def admin_who_is_online(request: Request):
+    await require_owner(request)
+    now = datetime.now(timezone.utc)
+    signed = []
+    for k, u in online_users.items():
+        if not u.get("user_id"):
+            continue
+        doc = await db.users.find_one({"user_id": u["user_id"]}, {"_id": 0, "email": 1, "name": 1, "picture": 1, "country": 1})
+        signed.append({
+            "user_id": u["user_id"],
+            "name": u.get("name"),
+            "avatar": u.get("avatar"),
+            "country": u.get("country"),
+            "busy": u.get("busy", False),
+            "in_room": bool(u.get("room")),
+            "email": (doc or {}).get("email"),
+        })
+    anon = sum(1 for u in online_users.values() if not u.get("user_id"))
+    total_registered = await db.users.count_documents({})
+    return {"online_signed_in": signed, "online_anonymous": anon, "total_registered": total_registered, "at": now.isoformat()}
+
+
 # ---------------- Email magic link sign-in ----------------
 class MagicRequest(BaseModel):
     email: str

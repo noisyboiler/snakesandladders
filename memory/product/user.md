@@ -11,3 +11,4 @@
 - First testers: friends' / family's kids.
 - Likes educational touches: snake species + fun facts (chose yes).
 - Coins purpose: more coins = more avatar customisation (user idea).
+- Owner/admin email: noisyboiler@googlemail.com

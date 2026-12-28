@@ -398,6 +398,15 @@
 - The online counts in "Explorers Online Now" now tick up and down with a pop animation as players come and go (a new TickingNumber on the total, signed-in and anonymous counts, for both signed-in and signed-out viewers)
 - A row of flags now shows the countries signed-in players are online from right now; anonymous visitors have no flag and names stay private for signed-out viewers (backend sends only the flag list, no names, to guests). Verified a signed-in connection received countries: ['🇧🇷'] and the names list, while guests get counts only
 
+## Implemented (2026-12-28, Round 67 — online players moved to the very top)
+- "Explorers Online Now" is now the first thing on the home page — directly under the header, above the hero and its two buttons — visible without scrolling at 1920×800, 1366×768 and on a 390px phone, signed in and signed out. Everything in it works the same: signed-in viewers see names + challenge checkboxes + the grouped anonymous card, counts tick, and country flags show; signed-out visitors see counts + flags only (no names). Verified with screenshots at all three sizes (online section y≈71/108, hero y≈835/890)
+
+## Implemented (2026-12-28, Round 68 — owner-only admin page)
+- New owner-only "Who's signed in" admin page, opened from a shield button in the header that only the owner sees. It shows live counts (signed-in online, anonymous online, total registered) and a list of every signed-in player currently online with their avatar, name, flag, email and whether they're online or in a game. Locked to the owner's account only (noisyboiler@googlemail.com and the Gmail alias noisyboiler@gmail.com both treated as owner): the backend returns 403 to anyone else and the page shows "Owner only". Verified: owner session got the list, a non-owner session got 403 and saw no shield button, and a signed-out request got 403
+
+## Implemented (2026-12-28, Round 68 fix — /admin URL no longer blank)
+- The admin page now lives at a real URL: /admin. Visiting it signed out or signed in as a non-owner shows the normal header plus a friendly "This page is for the site owner only" message with a "Back home" button (no more blank white page). The owner sees the full "Who's signed in" page with header. The header shield button now navigates to /admin. Verified at /admin: signed out → header + owner-only message + back home; non-owner account → same message; owner account → the live admin page
+
 ## Backlog (prioritized)
 - P0: none blocking
 - P1: Player profile page (trophy history, avatar pick, country flag pick so leaderboard shows real flags)

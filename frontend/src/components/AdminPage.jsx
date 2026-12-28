@@ -1,0 +1,117 @@
+import { useEffect, useState, useCallback } from "react";
+import { Link } from "react-router-dom";
+import { Header } from "./Chrome";
+import { sfx, setMuted, isMuted } from "../sounds";
+import { useDarkMode } from "../useDarkMode";
+import { ArrowLeft, Lock } from "lucide-react";
+
+const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
+
+function AdminBody() {
+  const [data, setData] = useState(null);
+  const [error, setError] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  const load = useCallback(() => {
+    fetch(`${API}/admin/who-is-online`, { credentials: "include" })
+      .then(async (r) => {
+        if (r.status === 403) throw new Error("owner");
+        if (!r.ok) throw new Error("load");
+        return r.json();
+      })
+      .then((d) => { setData(d); setError(null); setLoading(false); })
+      .catch((e) => { setError(e.message); setLoading(false); });
+  }, []);
+
+  useEffect(() => {
+    load();
+    const t = setInterval(load, 5000);
+    return () => clearInterval(t);
+  }, [load]);
+
+  if (error === "owner") {
+    return (
+      <section className="max-w-3xl mx-auto px-4 sm:px-6 py-16 text-center" data-testid="admin-denied">
+        <div className="w-16 h-16 mx-auto mb-4 rounded-2xl border-[3px] border-slate-900 bg-amber-100 flex items-center justify-center">
+          <Lock size={30} className="text-slate-900" />
+        </div>
+        <h2 className="font-display font-extrabold text-2xl mb-2">This page is for the site owner only</h2>
+        <p className="font-semibold text-slate-600 mb-6">Signed-in players' details stay private. Head back home to keep playing!</p>
+        <Link to="/" data-testid="admin-home-button" className="toy-btn inline-block rounded-xl bg-amber-400 px-6 py-3 font-display font-bold hover:bg-slate-900 hover:text-white">Back home</Link>
+      </section>
+    );
+  }
+
+  return (
+    <section className="max-w-4xl mx-auto px-4 sm:px-6 py-10" data-testid="admin-page">
+      <div className="flex items-center justify-between mb-6">
+        <h2 className="font-display font-extrabold text-2xl sm:text-3xl" data-testid="admin-title">🛡️ Who's signed in</h2>
+        <Link to="/" data-testid="admin-back-button" className="toy-btn rounded-xl bg-white border-[3px] border-slate-900 px-4 py-2 font-display font-bold hover:bg-slate-900 hover:text-white flex items-center gap-1.5"><ArrowLeft size={16} /> Back</Link>
+      </div>
+
+      <div className="grid grid-cols-3 gap-3 mb-6">
+        <div className="border-[3px] border-slate-900 rounded-2xl bg-white p-4 text-center shadow-[0_4px_0_0_rgba(15,23,42,0.9)]" data-testid="admin-stat-signed">
+          <div className="font-display font-extrabold text-3xl">{data ? data.online_signed_in.length : "…"}</div>
+          <div className="text-xs font-bold uppercase tracking-widest text-slate-500">signed-in online</div>
+        </div>
+        <div className="border-[3px] border-slate-900 rounded-2xl bg-white p-4 text-center shadow-[0_4px_0_0_rgba(15,23,42,0.9)]" data-testid="admin-stat-anon">
+          <div className="font-display font-extrabold text-3xl">{data ? data.online_anonymous : "…"}</div>
+          <div className="text-xs font-bold uppercase tracking-widest text-slate-500">anonymous online</div>
+        </div>
+        <div className="border-[3px] border-slate-900 rounded-2xl bg-white p-4 text-center shadow-[0_4px_0_0_rgba(15,23,42,0.9)]" data-testid="admin-stat-registered">
+          <div className="font-display font-extrabold text-3xl">{data ? data.total_registered : "…"}</div>
+          <div className="text-xs font-bold uppercase tracking-widest text-slate-500">registered</div>
+        </div>
+      </div>
+
+      <div className="border-[3px] border-slate-900 rounded-3xl bg-white p-6 shadow-[0_8px_0_0_rgba(15,23,42,0.9)]">
+        <div className="font-display font-bold mb-4">Signed-in players online now</div>
+        {loading && !data ? (
+          <p className="font-semibold text-slate-500 text-sm">Loading…</p>
+        ) : data && data.online_signed_in.length === 0 ? (
+          <p className="font-semibold text-slate-500 text-sm" data-testid="admin-empty">No signed-in players online right now.</p>
+        ) : data ? (
+          <div className="space-y-2" data-testid="admin-online-list">
+            {data.online_signed_in.map((u) => (
+              <div key={u.user_id} className="flex items-center gap-3 border-2 border-slate-900/15 rounded-xl px-4 py-2.5 bg-slate-50" data-testid={`admin-user-${u.user_id}`}>
+                <span className="text-2xl">{u.avatar}</span>
+                <div className="flex-1 min-w-0">
+                  <div className="font-display font-bold on-bright truncate">{u.name} <span className="text-base">{u.country}</span></div>
+                  <div className="text-xs font-semibold text-slate-500 truncate">{u.email || "—"}</div>
+                </div>
+                <span className={`text-xs font-bold px-2 py-1 rounded-lg border-2 ${u.in_room ? "bg-amber-100 border-amber-400 text-amber-800" : "bg-emerald-100 border-emerald-400 text-emerald-800"}`} data-testid={`admin-status-${u.user_id}`}>
+                  {u.in_room ? "🎮 In a game" : "🟢 Online"}
+                </span>
+              </div>
+            ))}
+          </div>
+        ) : null}
+        <p className="mt-4 text-[11px] font-semibold text-slate-400" data-testid="admin-note">
+          Owner-only view. Refreshes every 5 seconds. Player details stay private.
+        </p>
+      </div>
+    </section>
+  );
+}
+
+export function AdminPage() {
+  const [muted, setMutedState] = useState(isMuted());
+  const [dark, setDark] = useDarkMode();
+  const [user, setUser] = useState(null);
+
+  useEffect(() => {
+    fetch(`${API}/auth/me`, { credentials: "include" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((u) => setUser(u))
+      .catch(() => {});
+  }, []);
+
+  const toggleMute = () => { const m = !muted; setMutedState(m); setMuted(m); if (!m) sfx.click(); };
+
+  return (
+    <div className="min-h-screen bg-[#FFFDF7]">
+      <Header user={user} muted={muted} onToggleMute={toggleMute} onLogout={() => {}} onProfile={() => {}} dark={dark} onToggleDark={setDark} nameSlot={null} isOwner={false} onAdmin={() => {}} />
+      <AdminBody />
+    </div>
+  );
+}

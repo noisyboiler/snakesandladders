@@ -417,3 +417,11 @@ Context: "Explorers Online Now" sits under the hero. Today signed-in viewers see
 - "Live Online Count: Make the online numbers tick up and down as players come and go"
 - "Countries Online: Show a row of flags for the countries players are online from right now"
 Context: short boards (30–90 squares, Round 48) currently squeeze the full set of snakes and ladders in, so they pile on top of each other and ladders lie flat across rows (seen on 30, 50 and 60-square boards). The online counts are in "Explorers Online Now" (Round 65). Countries come from the flag each signed-in player picked; anonymous visitors have no flag. Names stay private for signed-out viewers (Round 65 decision).
+
+## Round 67 (user request, verbatim — user is frustrated)
+"list online players at top of home page!!!!!"
+Context: "Explorers Online Now" currently sits BELOW the hero banner and the scrolling strip, so visitors must scroll to see it. It must be the first thing on the home page — directly under the header, above the hero and its two buttons — visible without scrolling on desktop and phone, for signed-in and signed-out visitors.
+
+## Round 68 (user request, verbatim)
+"add admin page that shows me who is signed in"
+Context: the page is for the site owner only — it must be locked so only the owner's account can open it (kids' site; player details stay private). Owner's sign-in email: noisyboiler@googlemail.com (Google may report the same account as noisyboiler@gmail.com — treat both as the owner).
