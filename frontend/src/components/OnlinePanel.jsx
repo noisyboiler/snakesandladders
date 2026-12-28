@@ -1,4 +1,4 @@
-import { TickingNumber, CountryFlags } from "./OnlineBits";
+import { TickingNumber, CountryFlags, flagOf } from "./OnlineBits";
 
 // Round 69: a small, discreet online-players panel that sits beside the hero instead of
 // a big box on top. Keeps privacy (names only for signed-in), the anonymous group, flags,
@@ -65,7 +65,7 @@ export function OnlinePanel({
                 <span className="text-lg shrink-0">{String(u.avatar || "🦊").startsWith("http") ? "🧭" : u.avatar}</span>
                 <div className="flex-1 min-w-0">
                   <div className="font-display font-bold text-xs truncate">{u.name}</div>
-                  <div className="text-[10px] font-semibold text-slate-500">{u.country}{u.busy ? " · 🎮 busy" : ""}</div>
+                  <div className="text-[10px] font-semibold text-slate-500">{flagOf(u.country)}{u.busy ? " · 🎮 busy" : ""}</div>
                 </div>
               </div>
             ))
@@ -114,7 +114,7 @@ export function OnlinePanel({
           {foundFriend && (
             <div className="mt-1.5 flex items-center gap-1.5 bg-emerald-100 border-2 border-slate-900 px-2.5 py-1.5" data-testid="friend-found-card">
               <span className="text-lg">{foundFriend.avatar}</span>
-              <span className="font-display font-bold text-xs on-bright flex-1 truncate">{foundFriend.name} {foundFriend.country}</span>
+              <span className="font-display font-bold text-xs on-bright flex-1 truncate">{foundFriend.name} {flagOf(foundFriend.country)}</span>
               <button data-testid="challenge-friend-button" onClick={() => openChallengePicker(foundFriend)} className="toy-btn bg-emerald-400 px-2 py-1 font-display font-bold text-[10px] hover:bg-slate-900 hover:text-white">⚔️ Play!</button>
             </div>
           )}
@@ -138,7 +138,7 @@ export function OnlinePanel({
                 <span className="text-lg shrink-0">{String(u.avatar || "🦊").startsWith("http") ? "🧭" : u.avatar}</span>
                 <div className="flex-1 min-w-0">
                   <div className="font-display font-bold text-xs truncate">{u.name}{isMe ? " (You)" : ""}</div>
-                  <div className="text-[10px] font-semibold text-slate-500" data-testid={`online-status-${i}`}>{u.country}{u.busy ? " · 🎮 busy" : ""}</div>
+                  <div className="text-[10px] font-semibold text-slate-500" data-testid={`online-status-${i}`}>{flagOf(u.country)}{u.busy ? " · 🎮 busy" : ""}</div>
                 </div>
                 {!isMe && !u.busy && (
                   <button data-testid={`challenge-button-${i}`} onClick={() => openChallengePicker(u)} disabled={challenging === u.key} className="toy-btn bg-emerald-400 px-2 py-1 font-display font-bold text-[10px] hover:bg-slate-900 hover:text-white shrink-0">

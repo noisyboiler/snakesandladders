@@ -434,6 +434,18 @@
 - Fix: the count is now derived from the same list that renders the rows (count = named rows + the guest count), so they always match. The viewer's own row is marked "You" by their user_id (not name, so duplicate "Snake" names don't break it). Guests show as one grouped line. Verified with 1, 2 and mixed browsers: signed-in PlayerOne saw count 2 = 2 rows (Daring Robot 88 + PlayerOne-You); signed-out saw the same; single signed-out guest saw count 1 = "1 guest watching"
 - Also: reduced the HTTPS presence TTL to 30s and restarted the backend, which cleared a stale ghost entry; presence now freshens faster
 
+## Implemented (2026-12-28, Round 72 — group select, name rule, World Match player picker)
+- Group select works in the right-side panel: signed-in players tick online players NOT in a game (busy players greyed, no checkbox, listed last) and start one game with all of them via "Challenge!". Verified with 3 signed-in browsers: Alpha ticked Bravo + Charlie, both got the invite, both accepted, and all three joined ONE game (game-screen on all three); busy players correctly showed "busy" with no checkbox
+- Name rule update (replaces Round 71 "Snake"): the online list shows the chosen player name; if none is set, only the FIRST NAME from their account (e.g. "Emily"), never surname or email; only "Snake" if no name at all. Verified: an unchosen "Emily Jones" showed as "Emily" to everyone via both HTTPS and WebSocket
+- World Match (Step 3) now shows online players with name + avatar and lets a signed-in player pick anyone online who isn't in a game (one or several) to start the match with, via the same invite/join flow as the panel. Random matchmaking ("Find a World Rival" / "New Friend Match") is kept as an option. Verified: the picker listed Bravo + Charlie with avatars, Alpha started a game with both, and both invites arrived
+
+## Implemented (2026-12-28, fix — Classic Family Board broken image)
+- The "Classic Family Board" world card showed only alt text because its image URL returned 404. Replaced it (via design_agent) with a working photo of a classic snakes and ladders board (numbered grid, snakes, ladders, dice) that returns HTTP 200. The theme image is used only on the world picker card — the /world/classic page uses the board SVG and the share card uses snake photos, so they were unaffected. Verified all 9 world images return 200 and load in the picker in light and dark mode; the Classic card now shows the board photo like the others
+
+## Implemented (2026-12-28, Round 73 — admin registered-players list + globe removed)
+- The owner-only admin page (/admin) now lists ALL registered players with their details: chosen name (or account name flagged), email, avatar, country flag and win count, sorted by wins. New endpoint /api/admin/registered-players (owner only — 403 otherwise). Verified: owner saw 2 players with details; non-owner got 403
+- Removed the lone globe 🌍 from the online panel: the flags row now hides the placeholder globe and only shows real country flags, and players with no flag set no longer show a globe under their name (in the panel, the friend finder and the World Match picker). Verified: the panel no longer contains the globe emoji and the countries row hides when only globes are present
+
 ## Backlog (prioritized)
 - P0: none blocking
 - P1: Player profile page (trophy history, avatar pick, country flag pick so leaderboard shows real flags)

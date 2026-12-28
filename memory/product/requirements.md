@@ -455,3 +455,23 @@ Expected: on every one of the player's own turns, in every mode (robot games, In
 ## Bug (user, verbatim)
 "online now list is empty when count is greater than zero"
 Expected: whenever the online count (header badge or panel) is above zero, the "Online now" list shows an entry for every counted visitor — each signed-in player by chosen name (or "Snake"), the viewer's own row (marked as them), and one grouped line for anonymous guests. Count and list must always match.
+
+## Round 72 (user request, verbatim)
+"select players from the online list that are not in games and let me start a game withn them"
+Context: group challenges existed in the old big online box (Round 28: tick players, "Challenge them all!", pick a world, busy players greyed out and listed last). Since Round 69 the online list is a small right-side panel. In that panel, signed-in players must be able to tick online players who are NOT in a game (players in a game can't be ticked) and start one game with all of them, clearly and easily.
+- (Round 72, user verbatim) "show the name of online players in the list"
+Default (user didn't pick between first name / full name / "Snake"): in the online list, show each signed-in player's chosen player name; if they haven't set one, show the FIRST NAME from their signed-in account (e.g. "Emily", never the surname or email); only if no name exists at all, show "Snake". Supersedes the earlier "Snake" fallback.
+- (Round 72, user verbatim) "allow world atch to select anyone online. and show their nae and avatar."
+Context: in Step 3, the "World Match" game mode should show the online players (name + avatar, same name rule as above) and let the signed-in player pick anyone online who isn't already in a game to play with — alongside the existing random matchmaking.
+
+## Round 73 (user request, verbatim)
+"list registered players details in admin"
+Context: the owner-only admin page (/admin, Round 68) shows live counts and players online now. This adds a list of ALL registered players and their details. Owner-only rules stay (noisyboiler@googlemail.com / @gmail.com).
+- (Round 73, user verbatim) "remove globe icon"
+Context (assumed): the 🌍 globe shown in the right-side "Online now" panel — the lone globe in the flags row and the globe under players who have no flag set. Keep real country flags. (The header "Leaderboard" link's globe icon stays unless the user says otherwise.)
+
+## Round 74 (user request, verbatim)
+"allow users to watch other players live games"
+Context: spectating was built in Round 14 ("Live Games Now" list with 👀 Watch, emoji cheers, watching counter) but the user can't find it now — the online area was redesigned into the small right-side panel (Round 69), where players in a game show as busy. Watching live games must be easy to find and work on desktop and phone, including on the live site.
+- (Round 74, user verbatim) "add "voyeur" mode to watch other players games"
+Context: a watch/spectator mode for other players' live games (same as above). Mode NAME pending user decision — "voyeur" has a sexual meaning and is unsuitable for a children's site; suggested alternatives offered.

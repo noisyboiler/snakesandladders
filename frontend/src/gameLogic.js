@@ -433,7 +433,7 @@ THEMES.classic = {
   ladder: "#92400E",
   badge: "The Original — Green Snakes & Wooden Ladders",
   mascot: "🎲",
-  image: "https://images.unsplash.com/photo-1611371805429-8b5c1b2c34f5?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDk1Nzh8MHwxfHNlYXJjaHwxfHxib2FyZCUyMGdhbWUlMjBkaWNlJTIwZmFtaWx5fGVufDB8fHx8MTc5ODMyMTAwMHww&ixlib=rb-4.1.0&q=85",
+  image: "https://images.unsplash.com/photo-1642056447310-b2163a0218b8?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjY2NzF8MHwxfHNlYXJjaHwxfHxzbmFrZXMlMjBsYWRkZXJzJTIwYm9hcmQlMjBnYW1lfGVufDB8fHx8MTc5ODQ3NDM2OHww&ixlib=rb-4.1.0&q=85",
 };
 
 THEMES.party = {

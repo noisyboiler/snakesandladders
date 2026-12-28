@@ -17,12 +17,19 @@ export function TickingNumber({ value, testid, className = "" }) {
   );
 }
 
+// Round 73: hide the lone globe placeholder — only real country flags are shown.
+export function flagOf(c) {
+  const s = String(c || "").trim();
+  return s && s !== "🌍" ? s : "";
+}
+
 // Round 66: a row of flags for the countries players are online from right now.
 export function CountryFlags({ countries, testid }) {
-  if (!countries || !countries.length) return null;
+  const flags = (countries || []).map(flagOf).filter(Boolean);
+  if (!flags.length) return null;
   return (
     <div className="flex items-center gap-1 flex-wrap" data-testid={testid}>
-      {countries.map((c, i) => (
+      {flags.map((c, i) => (
         <span key={i} className="text-lg" title="Online from here">{c}</span>
       ))}
     </div>

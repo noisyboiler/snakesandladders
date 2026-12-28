@@ -9,6 +9,7 @@ const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
 function AdminBody() {
   const [data, setData] = useState(null);
+  const [players, setPlayers] = useState(null);
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(true);
 
@@ -21,6 +22,11 @@ function AdminBody() {
       })
       .then((d) => { setData(d); setError(null); setLoading(false); })
       .catch((e) => { setError(e.message); setLoading(false); });
+    // Round 73: all registered players
+    fetch(`${API}/admin/registered-players`, { credentials: "include" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => d && setPlayers(d.players || []))
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -89,6 +95,35 @@ function AdminBody() {
         <p className="mt-4 text-[11px] font-semibold text-slate-400" data-testid="admin-note">
           Owner-only view. Refreshes every 5 seconds. Player details stay private.
         </p>
+      </div>
+
+      <div className="border-[3px] border-slate-900 rounded-3xl bg-white p-6 shadow-[0_8px_0_0_rgba(15,23,42,0.9)] mt-6">
+        <div className="flex items-center justify-between mb-4">
+          <div className="font-display font-bold">All registered players</div>
+          <span className="text-xs font-bold text-slate-500" data-testid="admin-registered-total">{players ? players.length : "…"} total</span>
+        </div>
+        {!players ? (
+          <p className="font-semibold text-slate-500 text-sm">Loading…</p>
+        ) : players.length === 0 ? (
+          <p className="font-semibold text-slate-500 text-sm" data-testid="admin-no-players">No registered players yet.</p>
+        ) : (
+          <div className="space-y-2 max-h-[420px] overflow-y-auto" data-testid="admin-registered-list">
+            {players.map((p) => (
+              <div key={p.user_id} className="flex items-center gap-3 border-2 border-slate-900/15 rounded-xl px-4 py-2.5 bg-slate-50" data-testid={`admin-player-${p.user_id}`}>
+                <span className="text-2xl">{String(p.avatar || "🦊").startsWith("/api/") ? "🧭" : p.avatar}</span>
+                <div className="flex-1 min-w-0">
+                  <div className="font-display font-bold on-bright truncate">
+                    {p.name}
+                    {!p.name_chosen && <span className="ml-1.5 text-[10px] font-bold text-slate-400 uppercase">(account name)</span>}
+                  </div>
+                  <div className="text-xs font-semibold text-slate-500 truncate">{p.email || "—"}</div>
+                </div>
+                <span className="text-base">{p.country}</span>
+                <span className="text-xs font-bold px-2 py-1 rounded-lg border-2 bg-amber-100 border-amber-400 text-amber-800" data-testid={`admin-wins-${p.user_id}`}>🏆 {p.wins}</span>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </section>
   );

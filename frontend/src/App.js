@@ -18,7 +18,7 @@ import { TrophyCase } from "./components/TrophyCase";
 import { AdminPage } from "./components/AdminPage";
 import { OnlinePanel } from "./components/OnlinePanel";
 import { MessagesPanel } from "./components/MessagesPanel";
-import { TickingNumber, CountryFlags } from "./components/OnlineBits";
+import { TickingNumber, CountryFlags, flagOf } from "./components/OnlineBits";
 import { WorldPage } from "./components/WorldPage";
 import { HallOfFame } from "./components/HallOfFame";
 import { LegalPage } from "./components/LegalPage";
@@ -357,12 +357,15 @@ function Hero({ onPlay, onQuickStart, onWorldStart }) {
 }
 
 // ---------------- Setup ----------------
-function Setup({ user, onGoogle, onStart, onOnline, onlineState, onCancelSearch, onMagicRequest }) {
+function Setup({ user, onGoogle, onStart, onOnline, onlineState, onCancelSearch, onMagicRequest, onlineUsers = [], onChallengePlayers }) {
   const [theme, setTheme] = useState("egypt");
   const [mode, setMode] = useState(null); // null until picked | bots | pass | online
   const [count, setCount] = useState(2);
   const [boardLen, setBoardLen] = useState(100);
   const [magicEmail, setMagicEmail] = useState("");
+  const [picked, setPicked] = useState([]); // Round 72: online players chosen for World Match
+  const togglePick = (key) => setPicked((p) => (p.includes(key) ? p.filter((k) => k !== key) : [...p, key]));
+  const freePlayers = onlineUsers.filter((u) => u.key !== user?.user_id && !u.busy);
   const [magicSending, setMagicSending] = useState(false);
   const [magicSent, setMagicSent] = useState(false);
 
@@ -533,6 +536,39 @@ function Setup({ user, onGoogle, onStart, onOnline, onlineState, onCancelSearch,
             <p className="text-xs font-semibold text-slate-500 mt-2" data-testid="board-length-hint">
               {boardLen === 100 ? "The classic full race to square 100!" : `A shorter race to square ${boardLen} — great for quick games!`}
             </p>
+          </div>
+        )}
+
+        {mode === "online" && user && onlineState !== "searching" && (
+          <div className="mb-6 border-[3px] border-slate-900 bg-white p-4" data-testid="online-player-picker">
+            <div className="text-xs font-bold uppercase tracking-[0.25em] text-slate-500 mb-2">Pick who to play with</div>
+            <p className="text-sm font-semibold text-slate-600 mb-3">Choose anyone online who isn't in a game — one or several — or use a random match below.</p>
+            {freePlayers.length === 0 ? (
+              <p className="font-semibold text-slate-500 text-sm" data-testid="no-free-players">No free explorers online right now — try a random match!</p>
+            ) : (
+              <div className="space-y-1.5 max-h-[220px] overflow-y-auto mb-3" data-testid="online-picker-list">
+                {onlineUsers.filter((u) => u.key !== user?.user_id).map((u, i) => {
+                  const isPicked = picked.includes(u.key);
+                  return (
+                    <div key={u.key || i} className={`flex items-center gap-2 border-2 px-2.5 py-1.5 ${u.busy ? "border-slate-900/15 bg-slate-100 opacity-60" : isPicked ? "border-slate-900 bg-emerald-100" : "border-slate-900/20 bg-slate-50"}`} data-testid={`picker-player-${i}`}>
+                      {!u.busy ? (
+                        <button data-testid={`picker-select-${i}`} onClick={() => togglePick(u.key)} aria-label={`Pick ${u.name}`} className={`w-5 h-5 shrink-0 border-2 border-slate-900 flex items-center justify-center font-bold text-xs ${isPicked ? "bg-emerald-400" : "bg-white hover:bg-emerald-100"}`}>{isPicked ? "✓" : ""}</button>
+                      ) : <span className="w-5 shrink-0" />}
+                      <span className="text-lg shrink-0">{String(u.avatar || "🦊").startsWith("http") ? "🧭" : u.avatar}</span>
+                      <div className="flex-1 min-w-0">
+                        <div className="font-display font-bold text-sm truncate">{u.name}</div>
+                        <div className="text-[10px] font-semibold text-slate-500">{flagOf(u.country)}{u.busy ? " · 🎮 in a game" : ""}</div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+            {picked.length > 0 && (
+              <button data-testid="start-with-picked-button" onClick={() => onChallengePlayers(theme, picked, boardLen)} className="toy-btn w-full bg-slate-900 text-amber-300 px-6 py-3 font-display font-bold hover:bg-emerald-500 hover:text-white">
+                ⚔️ Start game with {picked.length} explorer{picked.length === 1 ? "" : "s"}!
+              </button>
+            )}
           </div>
         )}
 
@@ -2034,6 +2070,21 @@ function Home() {
     }
   };
 
+  // Round 72: World Match — start a game with specific online players (one or several).
+  const challengeOnlinePlayers = (theme, keys, boardSize = 100) => {
+    const ws = connectWs();
+    if (!ws || ws.readyState !== WebSocket.OPEN) { toast.error("Still connecting... try again!"); return; }
+    const targets = onlineUsers.filter((u) => keys.includes(u.key)).map((u) => ({ key: u.key, name: u.name }));
+    if (!targets.length) { toast.error("Pick at least one free explorer!"); return; }
+    sfx.go();
+    setChallenging(targets.map((t) => t.key).join(","));
+    if (targets.length === 1) {
+      ws.send(JSON.stringify({ type: "challenge", target: targets[0].key, theme, board_size: boardSize }));
+    } else {
+      ws.send(JSON.stringify({ type: "challenge", targets: targets.map((t) => t.key), theme, board_size: boardSize }));
+    }
+  };
+
   const startSpectate = (roomId) => {
     const ws = connectWs();
     if (!ws || ws.readyState !== WebSocket.OPEN) { toast.error("Still connecting... try again!"); return; }
@@ -2288,7 +2339,7 @@ function Home() {
               />
             )}
           </div>
-          <Setup user={user} onGoogle={onGoogle} onStart={startLocal} onOnline={startOnline} onlineState={onlineState} onCancelSearch={cleanupWs} onMagicRequest={requestMagicLink} />
+          <Setup user={user} onGoogle={onGoogle} onStart={startLocal} onOnline={startOnline} onlineState={onlineState} onCancelSearch={cleanupWs} onMagicRequest={requestMagicLink} onlineUsers={onlineUsers} onChallengePlayers={challengeOnlinePlayers} />
           {user && liveGames.length > 0 && (
             <section className="max-w-5xl mx-auto px-4 sm:px-6 pb-14" data-testid="live-games-section">
               <div className="border-[3px] border-slate-900 rounded-3xl bg-white p-6 shadow-[0_8px_0_0_rgba(15,23,42,0.9)]">

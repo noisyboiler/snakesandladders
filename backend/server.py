@@ -347,6 +347,30 @@ async def admin_who_is_online(request: Request):
     return {"online_signed_in": signed, "online_anonymous": anon, "total_registered": total_registered, "at": now.isoformat()}
 
 
+@api.get("/admin/registered-players")
+async def admin_registered_players(request: Request):
+    # Round 73: list ALL registered players and their details (owner only).
+    await require_owner(request)
+    docs = await db.users.find({}, {"_id": 0, "user_id": 1, "email": 1, "name": 1, "name_chosen": 1, "avatar": 1, "country": 1, "picture": 1}).to_list(500)
+    # enrich with win counts (player_stats is keyed by name_key = lowercased chosen name)
+    name_keys = [(d.get("name") or "").strip().lower()[:30] for d in docs]
+    stats = await db.player_stats.find({"name_key": {"$in": name_keys}}, {"_id": 0, "name_key": 1, "wins": 1}).to_list(500)
+    wins_map = {s["name_key"]: s.get("wins", 0) for s in stats}
+    players = []
+    for d in docs:
+        players.append({
+            "user_id": d["user_id"],
+            "name": d.get("name", "Snake"),
+            "name_chosen": bool(d.get("name_chosen")),
+            "avatar": d.get("avatar", "🦊"),
+            "country": d.get("country", ""),
+            "email": d.get("email", ""),
+            "wins": wins_map.get((d.get("name") or "").strip().lower()[:30], 0),
+        })
+    players.sort(key=lambda p: (-p["wins"], (p["name"] or "").lower()))
+    return {"players": players, "total": len(players)}
+
+
 # ---------------- Email magic link sign-in ----------------
 class MagicRequest(BaseModel):
     email: str
@@ -1064,10 +1088,17 @@ def sanitize_display_name(raw: str) -> str:
 
 
 def public_name(user: dict) -> str:
-    # Round 71: only show a chosen player name to others. If the player hasn't picked one
-    # (name_chosen not set), show "Snake" — never their real Google or email name.
+    # Round 72: show the chosen player name. If none is set, show only the FIRST NAME from
+    # their signed-in account (e.g. "Emily") — never the surname or email. Only if no name
+    # exists at all, show "Snake".
     if user.get("name_chosen"):
         return str(user.get("name", "Snake"))[:30]
+    full = str(user.get("name", "")).strip()
+    if full:
+        first = full.split()[0]
+        first = "".join(ch for ch in first if ch.isalpha() or ch in "'-")[:20]
+        if first:
+            return first
     return "Snake"
 
 
