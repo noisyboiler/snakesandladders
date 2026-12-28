@@ -590,6 +590,7 @@ function buildPlayers(mode, count, userName) {
 function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinRecorded }) {
   const { theme, mode } = config;
   const boardLen = config.boardSize || 100;
+  const boardRows = Math.max(3, Math.ceil(boardLen / 10));
   const [darkTick, setDarkTick] = useState(0);
   useEffect(() => {
     const obs = new MutationObserver(() => setDarkTick((n) => n + 1));
@@ -657,6 +658,8 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
     }
   }, [user]);
 
+
+
   const spendSavedMove = async (move) => {
     if (!user || mode === "online" || mode === "spectate" || winner || rolling) return;
     const idx = mode === "pass" ? turn : 0;
@@ -723,6 +726,30 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
   const [showFsPositions, setShowFsPositions] = useState(true); // race positions always shown in full screen (closable, reopens with 🏁)
   const [isFullscreen, setIsFullscreen] = useState(false);
   const boardContainerRef = useRef(null);
+
+  // Round 62: total full screen — size the board to fill the height, column hugging its right edge
+  const boardContainerRef2 = useRef(null);
+  const [fsBoardPx, setFsBoardPx] = useState(null);
+  useEffect(() => {
+    if (!isFullscreen) { setFsBoardPx(null); return; }
+    const el = boardContainerRef2.current;
+    if (!el) return;
+    const compute = () => {
+      // side column ≈ 210px (desktop) / 80px (phone) + gaps; chips are hidden in full screen
+      const narrow = window.innerWidth <= 640;
+      const colW = narrow ? 80 : 210;
+      const gap = 16 + 24; // flex gap + container padding
+      const availW = el.clientWidth - colW - gap;
+      const availH = el.clientHeight - 24;
+      const hByHeight = availH * (10 / boardRows);
+      const base = Math.min(availW, hByHeight);
+      setFsBoardPx(Math.max(180, Math.round(base * (boardSize / 100))));
+    };
+    compute();
+    const ro = new ResizeObserver(compute);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [isFullscreen, boardSize, boardRows]);
 
   useEffect(() => {
     const onFsChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
@@ -1218,7 +1245,7 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
 
       <div className="grid lg:grid-cols-[1fr_360px] gap-8 items-start">
         <div
-          ref={boardContainerRef}
+          ref={(node) => { boardContainerRef.current = node; boardContainerRef2.current = node; }}
           className={`relative border-[3px] border-slate-900 rounded-3xl p-3 sm:p-5 shadow-[0_8px_0_0_rgba(15,23,42,0.9)] ${isFullscreen ? "flex flex-row items-stretch justify-center gap-4 overflow-auto" : ""}`}
           style={{ background: t.surface }}
           data-testid="game-board-container"
@@ -1297,7 +1324,8 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
             <SnakeFactCard species={snakeCard} onClose={() => setSnakeCard(null)} />
           )}
           {isFullscreen ? (
-            <div className="flex flex-col items-center justify-center relative" style={{ width: `calc(min(94vmin, 100%) * ${boardSize / 100})`, transition: "width 0.25s ease" }} data-testid="board-size-wrapper">
+            <div className="flex flex-col items-center justify-center relative shrink-0" data-testid="board-size-wrapper">
+                <div style={{ width: fsBoardPx ? `${fsBoardPx}px` : "min(100%, 94vmin)", transition: "width 0.25s ease", position: "relative" }} data-testid="fs-board-frame">
                 <BoardDecorations decorations={decorations} />
                 <BoardSvg
                   theme={theme}
@@ -1324,18 +1352,9 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
                   }}
                   size={boardLen}
                 />
-              <div className="flex flex-wrap gap-2 mt-4 justify-center">
-                {players.map((p, i) => (
-                  <div key={i} className={`flex items-center gap-2 rounded-xl border-[3px] px-3 py-1.5 text-sm font-bold ${i === turn && !winner ? "active-glow bg-amber-100" : "border-slate-900/20 bg-white/60"}`} data-testid={`player-chip-${i}`}>
-                    <span>{p.avatar}</span> {p.name} <span>{p.country}</span>
-                    {i === turn && !winner && <span className="text-[10px] font-extrabold uppercase tracking-widest bg-slate-900 text-amber-300 rounded-md px-1.5 py-0.5" data-testid={`rolling-tag-${i}`}>▶ Rolling</span>}
-                    {crownKey && p.name.replace(" (You)", "").trim().toLowerCase() === crownKey && <span title="World Cup leader" data-testid={`crown-chip-${i}`}>👑</span>}
-                    <span className="font-mono-micro text-xs text-slate-500">cell {p.pos}</span>
-                    {p.shield && <span title="Snake Shield">🛡️</span>}
-                    {p.frozen && <span title="Frozen">🧊</span>}
-                  </div>
-                ))}
-              </div>
+                </div>
+              {/* chips are hidden in full screen: the race positions list already shows every player,
+                  so removing them frees the full height for the board (Round 62) */}
               {turnOverlay && current && !winner && (
                 <div className="absolute inset-0 z-20 flex items-center justify-center pointer-events-none" data-testid="turn-overlay">
                   <div className="turn-overlay-pop bg-slate-900/90 border-[3px] border-amber-400 rounded-3xl px-8 py-5 flex items-center gap-4 shadow-2xl">

@@ -111,6 +111,30 @@ let webpackConfig = {
     },
     configure: (webpackConfig) => {
 
+      // Production: scrub React's internal devtools hook references from the emitted bundle
+      if (!isDevServer) {
+        class StripDevtoolsHookPlugin {
+          apply(compiler) {
+            compiler.hooks.emit.tap("StripDevtoolsHookPlugin", (compilation) => {
+              for (const [file, asset] of Object.entries(compilation.assets)) {
+                if (!file.endsWith(".js")) continue;
+                let code = asset.source().toString();
+                code = code.replace(
+                  /"undefined"!==typeof __REACT_DEVTOOLS_GLOBAL_HOOK__/g,
+                  "false"
+                );
+                code = code.replace(
+                  /(?<![.\w$])__REACT_DEVTOOLS_GLOBAL_HOOK__/g,
+                  "window.__REACT_DEVTOOLS_GLOBAL_HOOK__"
+                );
+                compilation.assets[file] = new compiler.webpack.sources.RawSource(code);
+              }
+            });
+          }
+        }
+        webpackConfig.plugins.push(new StripDevtoolsHookPlugin());
+      }
+
       // Add ignored patterns to reduce watched directories
         webpackConfig.watchOptions = {
           ...webpackConfig.watchOptions,

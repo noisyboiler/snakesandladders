@@ -393,3 +393,7 @@ Default (user gave no detail): buttons that let visitors share the website https
 "Friend Invite Reward: Give a few coins when a shared link brings a new player"
 Context: the footer share buttons (Round 60) and end-of-game Share Picture currently share the plain site address. Coins are only for signed-in players.
 Also (fix): the preview leaderboard, World Cup and Hall of Fame show leftover test players from builder testing (e.g. CoinA, TwistA, TwistB, GiftKid, SenderKid, HistKid; "Last week's champion: TwistB"). Remove these test players' entries; keep the seeded bot explorers.
+
+## Round 62 (user request, verbatim)
+"can the board go totsl full screen whilst leaving space for the dice and race positions?"
+Context: in full screen today the board sits centred at a fixed size with a column on its right (dice on top, race positions below — Round 53). The user wants the board to fill the whole screen (total full screen) as large as possible, while still leaving room for that dice + race positions column so nothing is covered. Board zoom (−/+) and the phone layout should still work.

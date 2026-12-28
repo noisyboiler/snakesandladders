@@ -374,6 +374,13 @@
 - Friend Invite Reward: signed-in players' footer share buttons and Copy Link now use a personal invite link (snakesandladders.world/?ref=USER_ID); a visitor arriving via ?ref= has it captured (URL tidied) and on their first sign-in POST /api/referral/claim pays the inviter 5-10 coins — once per new player, only for real existing inviters, never self-referrals; verified: first claim paid 5 coins, repeat claim blocked
 - Test-player cleanup: removed leftover builder test players (CoinA, TwistA, TwistB, GiftKid, SenderKid, HistKid) from player_stats, wins_log and game_history; leaderboard now shows only seeded bot explorers (Samba Bot, Ninja Bot, Pharaoh Bot, Toco Toucan, Ruby Fox, Ryu Dragon, Cleo Cobra) and Hall of Fame only bots; verified via /api/leaderboard and /api/hall-of-fame
 
+## Implemented (2026-12-28, Round 62 — total full screen)
+- Full-screen board now fills all space left of the dice + race positions column instead of a fixed small square: the flex row uses justify-between and the board sizes to min(available width, available height × 10/rows) via ResizeObserver, so the board gets as big as possible while the column stays flush on its right; verified 100-square game at 1920x800: board 690×690, column on the right, nothing covered, −/+ zoom still works (80% shrinks, >100% scrolls by design)
+- Phone: the side column shrinks (62px dice card with just the die, tiny icon-only standings) so board + column fit at 390px and the roll still works (verified 270×270 board + "Rolled 1")
+
+## Implemented (2026-12-28, Round 62 fix — board fills height, column hugs its right edge)
+- Regression fix: the side column had drifted to the far screen edge with a ~400px gap. Now the fullscreen row centres the board+column as a group, the board sizes to the FULL available height (chips row is hidden in full screen — the standings already list every player), and the column stays flush 16px from the board's right edge. Board size is computed from the container minus a fixed column allowance (no self-referential wrapper width). Verified: 1920x800 board 770×770 group-centred gap 16; 1366x768 board 738×738; 390px phone board 264×264 with the compact column fitting and a roll working
+
 ## Backlog (prioritized)
 - P0: none blocking
 - P1: Player profile page (trophy history, avatar pick, country flag pick so leaderboard shows real flags)
