@@ -388,3 +388,8 @@ Context: e.g. the World Match card in Step 3 reads "Live match with a real kid s
 ## Round 60 (user request, verbatim)
 "add share buttons"
 Default (user gave no detail): buttons that let visitors share the website https://snakesandladders.world — WhatsApp, Facebook, X, email and copy link. The end-of-game Share/Download Picture buttons already exist.
+
+## Round 61 (user request, verbatim)
+"Friend Invite Reward: Give a few coins when a shared link brings a new player"
+Context: the footer share buttons (Round 60) and end-of-game Share Picture currently share the plain site address. Coins are only for signed-in players.
+Also (fix): the preview leaderboard, World Cup and Hall of Fame show leftover test players from builder testing (e.g. CoinA, TwistA, TwistB, GiftKid, SenderKid, HistKid; "Last week's champion: TwistB"). Remove these test players' entries; keep the seeded bot explorers.

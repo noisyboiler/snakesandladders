@@ -370,6 +370,10 @@
 ## Implemented (2026-12-28, Round 60 — share buttons)
 - Share buttons in the footer let any visitor share https://snakesandladders.world: WhatsApp, Facebook, X, Email and Copy Link (with a textarea fallback when the clipboard API is blocked); the footer worlds line corrected to "Nine worlds"; verified Copy Link puts the site URL on the clipboard and all five buttons render with readable dark-on-white text on the dark footer
 
+## Implemented (2026-12-28, Round 61 — friend invite reward + test-player cleanup)
+- Friend Invite Reward: signed-in players' footer share buttons and Copy Link now use a personal invite link (snakesandladders.world/?ref=USER_ID); a visitor arriving via ?ref= has it captured (URL tidied) and on their first sign-in POST /api/referral/claim pays the inviter 5-10 coins — once per new player, only for real existing inviters, never self-referrals; verified: first claim paid 5 coins, repeat claim blocked
+- Test-player cleanup: removed leftover builder test players (CoinA, TwistA, TwistB, GiftKid, SenderKid, HistKid) from player_stats, wins_log and game_history; leaderboard now shows only seeded bot explorers (Samba Bot, Ninja Bot, Pharaoh Bot, Toco Toucan, Ruby Fox, Ryu Dragon, Cleo Cobra) and Hall of Fame only bots; verified via /api/leaderboard and /api/hall-of-fame
+
 ## Backlog (prioritized)
 - P0: none blocking
 - P1: Player profile page (trophy history, avatar pick, country flag pick so leaderboard shows real flags)

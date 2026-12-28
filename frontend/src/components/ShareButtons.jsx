@@ -3,30 +3,32 @@ import { Share2, Link2, Check } from "lucide-react";
 import { toast } from "sonner";
 import { sfx } from "../sounds";
 
-// Round 60: buttons that let visitors share the website itself
-const SITE_URL = "https://snakesandladders.world";
+// Round 60: buttons that let visitors share the website itself.
+// Round 61: signed-in sharers get a referral code so new players they bring earn them coins.
+const BASE_URL = "https://snakesandladders.world";
 const SHARE_TEXT = "Play free Snakes & Ladders online with the whole world — robots, friends and real players across 9 world boards! 🐍🎲🏆";
 
-export function ShareButtons({ compact = false }) {
+export function ShareButtons({ compact = false, user = null }) {
   const [copied, setCopied] = useState(false);
-  const url = encodeURIComponent(SITE_URL);
+  const shareUrl = user?.user_id ? `${BASE_URL}/?ref=${encodeURIComponent(user.user_id)}` : BASE_URL;
+  const url = encodeURIComponent(shareUrl);
   const text = encodeURIComponent(SHARE_TEXT);
 
   const copyLink = async () => {
     sfx.click();
     const done = () => {
       setCopied(true);
-      toast.success("Link copied! Paste it anywhere to invite friends.");
+      toast.success(user?.user_id ? "Your invite link is copied — earn coins when friends join!" : "Link copied! Paste it anywhere to invite friends.");
       setTimeout(() => setCopied(false), 2000);
     };
     try {
-      await navigator.clipboard.writeText(SITE_URL);
+      await navigator.clipboard.writeText(shareUrl);
       done();
     } catch {
       // fallback for browsers that block the async clipboard API
       try {
         const ta = document.createElement("textarea");
-        ta.value = SITE_URL;
+        ta.value = shareUrl;
         ta.style.position = "fixed";
         ta.style.opacity = "0";
         document.body.appendChild(ta);

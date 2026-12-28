@@ -997,6 +997,41 @@ async def snake_photo_index():
     return {"photos": out}
 
 
+class ReferralClaim(BaseModel):
+    ref: str
+
+
+@api.post("/referral/claim")
+async def referral_claim(body: ReferralClaim, request: Request):
+    """Friend Invite Reward (Round 61): when a brand-new player signs in after
+    arriving via an invite link, the inviter earns a few coins. One reward per
+    new player, only for real existing inviters, never self-referrals."""
+    user = await current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Sign in to claim the invite reward")
+    ref = body.ref.strip()[:40]
+    if not ref or ref == user["user_id"]:
+        return {"ok": False}
+    inviter = await db.users.find_one({"user_id": ref}, {"_id": 0})
+    if not inviter:
+        return {"ok": False}
+    # only the first claim per new player counts
+    already = await db.referrals.find_one({"new_user_id": user["user_id"]})
+    if already:
+        return {"ok": False, "already": True}
+    coins = random.randint(5, 10)
+    await db.referrals.insert_one({
+        "new_user_id": user["user_id"], "new_name": user.get("name", "Explorer"),
+        "inviter_user_id": ref, "coins": coins, "ts": datetime.now(timezone.utc),
+    })
+    await db.reward_stats.update_one(
+        {"user_id": ref},
+        {"$inc": {"coins": coins}, "$setOnInsert": {"user_id": ref}},
+        upsert=True,
+    )
+    return {"ok": True, "inviter": inviter.get("name", "a friend"), "coins": coins}
+
+
 class SnakeCollect(BaseModel):
     species: str
 

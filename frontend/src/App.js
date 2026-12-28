@@ -169,12 +169,39 @@ function useAuth() {
 
   const updateName = (name) => setUser((u) => (u ? { ...u, name } : u));
 
+  // Round 61: remember who invited this visitor so their first sign-in earns the inviter coins
+  useEffect(() => {
+    const ref = new URLSearchParams(window.location.search).get("ref");
+    if (ref) {
+      try { localStorage.setItem("slw-ref", ref); } catch (e) {}
+      // strip the ref from the address bar so it looks tidy
+      const url = new URL(window.location.href);
+      url.searchParams.delete("ref");
+      window.history.replaceState({}, "", url.pathname + url.search + url.hash);
+    }
+  }, []);
+
   useEffect(() => {
     if (location.state?.user) return;
     if (window.location.hash.includes("session_id=")) return;
     fetch(`${API}/auth/me`, { credentials: "include" })
       .then((r) => (r.ok ? r.json() : null))
-      .then((u) => setUser(u))
+      .then((u) => {
+        setUser(u);
+        // first sign-in after arriving via an invite link rewards the inviter
+        if (u && u.user_id) {
+          const ref = (() => { try { return localStorage.getItem("slw-ref"); } catch (e) { return null; } })();
+          if (ref && ref !== u.user_id) {
+            fetch(`${API}/referral/claim`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              credentials: "include",
+              body: JSON.stringify({ ref }),
+            }).catch(() => {});
+          }
+          try { localStorage.removeItem("slw-ref"); } catch (e) {}
+        }
+      })
       .catch(() => setUser(null))
       .finally(() => setChecked(true));
   }, [location.state]);
@@ -2329,7 +2356,7 @@ function Home() {
                 </div>
               </div>
               <div className="flex flex-col sm:items-end gap-3">
-                <ShareButtons />
+                <ShareButtons user={user} />
                 <div className="text-sm text-slate-400 font-semibold">🇪🇬 🇯🇵 🇧🇷 ❄️ 🚀 🦒 🌊 🎉 Nine worlds, one golden trophy</div>
                 <div className="flex gap-4 text-sm font-bold">
                   <Link to="/privacy" className="text-slate-400 hover:text-amber-300" data-testid="footer-privacy-link">Privacy</Link>
