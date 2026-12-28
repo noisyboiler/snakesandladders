@@ -59,7 +59,7 @@ export function OnlinePanel({
             <div key={g.room_id} className="flex items-center gap-2 border-2 border-slate-900/20 bg-rose-50 px-2 py-1.5" data-testid={`watch-live-${i}`}>
               <div className="flex-1 min-w-0">
                 <div className="font-display font-bold text-xs truncate">{g.players.map((p) => `${p.avatar} ${p.name}`).join(" vs ")}</div>
-                <div className="text-[10px] font-semibold text-slate-500">{g.spectators} watching</div>
+                <div className="text-[10px] font-semibold text-slate-500" data-testid={`watch-count-${i}`}>👥 <TickingNumber value={g.spectators} testid={`watch-count-num-${i}`} /> fan{g.spectators === 1 ? "" : "s"} watching</div>
               </div>
               <button data-testid={`watch-live-button-${i}`} onClick={() => onWatch(g.room_id)} className="toy-btn bg-rose-400 px-2 py-1 font-display font-bold text-[10px] hover:bg-slate-900 hover:text-white shrink-0">👀 Watch</button>
             </div>

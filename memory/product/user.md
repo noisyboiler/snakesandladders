@@ -17,3 +17,4 @@
 - Expects Facebook sign-in to be used mostly by older teens (13+) playing themselves (user chose b).
 - Asked to remove Facebook sign-in after deploying (Dec 2026). Do not re-pitch Meta/Facebook sign-in.
 - Watch Live: any signed-in user can watch any live game; no friends-only option (user chose b).
+- After a watched game ends, user wants watchers mainly to start their own game (chose b).

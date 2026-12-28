@@ -545,3 +545,14 @@ underneath "Join the World Expedition" write "To play others, we need just the m
 "show list of live games and allow signed in users to voyeur. non signed in players should be prompted to join and watch."
 - "Voyeur" = the existing Watch Live spectating (keep the name "Watch Live"; don't use the word voyeur on the site).
 - Show the list of live games clearly to everyone. Only signed-in users can actually watch. Signed-out visitors who tap Watch get a friendly prompt to sign in / join, and after joining they go on to watch that game.
+
+## Round 88 (user request, verbatim)
+"Watcher Count: Show how many fans are watching each live game, ticking up as they join"
+"Game Ended Note: Tell watchers kindly when a game finishes and suggest another live game to watch"
+
+## Round 89 (agreed with user)
+On the game-ended note for watchers, the biggest, most prominent button should be "start your own game / play now". The suggestion to watch another live game stays, but as a smaller secondary option.
+
+## Round 90 (user request, verbatim)
+underneath the play buttons add "start a game and then spacebar rolls the dice!"
+- The play buttons are the home page "Play the World & Friends" and "Instant Game vs Robots" buttons. Use the text exactly.

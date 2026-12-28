@@ -40,7 +40,7 @@ import { THEMES, TOKENS, BOT_NAMES, BOARD_SIZES, applyRoll, delay, themePalette,
 import { Link } from "react-router-dom";
 import { sfx, setMuted, isMuted } from "./sounds";
 import { useDarkMode } from "./useDarkMode";
-import { Globe, Users, Bot, Sparkles, Play, X, Mail, Maximize, Minimize, Minus, Plus, Lock, Fingerprint } from "lucide-react";
+import { Globe, Users, Bot, Sparkles, Play, X, Mail, Maximize, Minimize, Minus, Plus, Lock, Fingerprint, Keyboard } from "lucide-react";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
@@ -321,6 +321,9 @@ function Hero({ onPlay, onQuickStart, onWorldStart }) {
               <Bot size={20} /> Instant Game vs Robots
             </button>
           </motion.div>
+          <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.1 }} className="mt-3 text-sm font-bold text-slate-500 flex items-center gap-1.5" data-testid="spacebar-hint">
+            <Keyboard size={16} className="shrink-0" /> start a game and then spacebar rolls the dice!
+          </motion.p>
         </div>
         <motion.div
           initial={{ opacity: 0, scale: 0.85, rotate: 6 }}
@@ -927,7 +930,7 @@ function StandingsRow({ p, rank, boardLen, isTurn, isYou, delta, compact }) {
   );
 }
 
-function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinRecorded }) {
+function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinRecorded, liveGames = [], onWatch, onPlayNow }) {
   const { theme, mode } = config;
   const boardLen = config.boardSize || 100;
   const boardRows = Math.max(3, Math.ceil(boardLen / 10));
@@ -1543,6 +1546,21 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
   const isSpectator = mode === "spectate";
   const isMyTurn = isSpectator ? false : (mode === "online" ? turn === youIdx && !opponentLeft : current && !current.isBot);
   const canRoll = !rolling && !winner && isMyTurn && !isSpectator;
+  // Round 90: spacebar rolls the dice (keyboard shortcut for the player's own turn)
+  useEffect(() => {
+    if (!canRoll) return;
+    const onKey = (e) => {
+      if (e.code !== "Space" && e.key !== " ") return;
+      if (e.repeat) return;
+      const el = e.target;
+      if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable)) return;
+      e.preventDefault();
+      if (mode === "online") doOnlineRoll(); else doLocalRoll();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canRoll, mode, turn]);
   // Round 64/70: tell the player the ideal roll before they roll. Show it from the very
   // start of their turn (before they touch the dice), right next to the dice, and keep it
   // until they roll. Dice stay fair and random — this only advises.
@@ -1560,6 +1578,28 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
           Leave Game
         </button>
       </div>
+
+      {/* Round 88/89: a kind note for watchers when the game ends. Biggest button = play now; watch-another is the smaller secondary option */}
+      {isSpectator && winner && (
+        <div className="mb-6 rounded-2xl border-[3px] border-slate-900 bg-amber-100 px-5 py-4" data-testid="spectator-game-ended">
+          <div className="font-display font-extrabold text-lg mb-1">🎉 Game over! {winner.name} won!</div>
+          <p className="font-semibold text-slate-600 text-sm mb-4">Thanks for watching! Now it's your turn — start your own adventure!</p>
+          <div className="mb-3">
+            <button data-testid="spectator-play-now-button" onClick={onPlayNow} className="toy-btn rounded-2xl bg-rose-400 px-7 py-4 font-display font-extrabold text-lg sm:text-xl hover:bg-slate-900 hover:text-white">
+              🎲 Start Your Own Game — Play Now!
+            </button>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-bold text-slate-500 mr-1">Or keep watching:</span>
+            {(() => { const others = liveGames.filter((g) => g.room_id !== (config.room && config.room.id)); return others.length ? others.slice(0, 3).map((g, i) => (
+              <button key={g.room_id} data-testid={`watch-next-${i}`} onClick={() => onWatch(g.room_id)} className="toy-btn rounded-xl bg-white border-[3px] border-slate-900 px-3 py-1.5 font-display font-bold text-xs hover:bg-slate-900 hover:text-white">
+                👀 {g.players.map((p) => p.name).join(" vs ")}
+              </button>
+            )) : <span className="text-xs font-semibold text-slate-400" data-testid="watch-next-none">No other live games right now.</span>; })()}
+            <button data-testid="spectator-home-button" onClick={onExit} className="rounded-xl px-3 py-1.5 font-display font-bold text-xs text-slate-500 underline hover:text-slate-900">Back home</button>
+          </div>
+        </div>
+      )}
 
       {current && !winner && (!canRoll || myRolls < 2) && (
         <div
@@ -2591,7 +2631,7 @@ function Home() {
     <div className="min-h-screen bg-[#FFFDF7]">
       <Header user={user} muted={muted} onToggleMute={() => { const m = !muted; setMutedState(m); setMuted(m); if (!m) sfx.click(); }} onLogout={logout} onProfile={openProfile} dark={dark} onToggleDark={toggleDark} nameSlot={<NameBar user={user} onNameSaved={updateName} />} isOwner={isOwner} onAdmin={openAdmin} onlineCount={onlineUsers.length + anonCount} unreadMessages={unreadMessages} onMessages={() => setShowMessages(true)} />
       {game ? (
-        <GameScreen config={game} user={user} badge={badge} crownKey={crownKey} decorations={decorations} onExit={exitGame} onWinRecorded={() => setLbKey((k) => k + 1)} />
+        <GameScreen config={game} user={user} badge={badge} crownKey={crownKey} decorations={decorations} onExit={exitGame} onWinRecorded={() => setLbKey((k) => k + 1)} liveGames={liveGames} onWatch={startSpectate} onPlayNow={() => { cleanupWs(); setGame(null); quickStart(); }} />
       ) : view === "profile" ? (
         <TrophyCase onBack={closeProfile} />
       ) : (

@@ -501,6 +501,20 @@
 ## Implemented (2026-12-28, Round 87 — Watch Live list for everyone, sign-in prompt to watch)
 - The "Watch Live" list (the user-facing name; "voyeur" is NOT used on the site) now shows to EVERYONE, signed in or out, in the online panel. Only signed-in users can actually watch. Signed-out visitors who tap 👀 Watch get a friendly prompt ("Sign in to watch this game live — it only takes a moment! 👀") plus the usual grown-up check, and after joining they go on to watch that game (a pending-watch is remembered through sign-in). Verified: signed-out saw the live game "WatcherOne vs WatcherTwo" with a Watch button; tapping Watch prompted sign-in without opening the game; the list also shows for signed-in users (direct watch, as Round 74)
 
+## Implemented (2026-12-28, Round 88 — live watcher count + game-ended note)
+- Watcher Count: each live game in the Watch Live list now shows "👥 N fans watching" with a TickingNumber that pops as the count ticks up, fed by the backend's live_games broadcast (which updates spectators on every join/leave)
+- Game Ended Note: when a game a watcher is viewing finishes, a kind banner appears — "🎉 Game over! {winner} won! Thanks for watching!" — and suggests other live games to watch (with 👀 Watch buttons) or "Back home" / start your own if none. Shown to spectators only
+
+## Implemented (2026-12-28, Round 89 — Play Now as the hero of the game-ended note)
+- On the watcher game-ended banner, the biggest, most prominent button is now "🎲 Start Your Own Game — Play Now!" — one tap starts a fresh Instant Game vs Robots for the watcher (random world, robots and board, same as the home dice)
+- The "watch another live game" suggestion stays but as smaller secondary buttons under "Or keep watching:", with a quiet "Back home" text link; when no other live games exist, a small "No other live games right now." line shows instead
+- Verified: banner layout at 1366 desktop and 390 phone — Play Now clearly dominant on both; build passes
+
+## Implemented (2026-12-28, Round 90 — spacebar rolls the dice hint + shortcut)
+- Under the home "Play the World & Friends" / "Instant Game vs Robots" buttons: the exact line "start a game and then spacebar rolls the dice!" with a little keyboard icon
+- The shortcut is real: pressing Spacebar on your turn (when you're allowed to roll) rolls the dice in local robot games and online World Match games — not for bots' turns, not while spectating, not while typing in an input
+- Verified: hint shows on desktop + phone home page; in an Instant Game pressing Space rolled the dice (player advanced to cell 5, turn passed to the bot, no error)
+
 ## Backlog (prioritized)
 - OAuth sign-ins: awaiting each provider's free developer-app secrets (Microsoft/Discord/GitHub/Twitch/X) — code is ready, buttons appear when keys are set
 - Passkeys: full create/get flow needs a real device authenticator to test end-to-end (not testable headless); begin/complete endpoints verified
