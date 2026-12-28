@@ -628,6 +628,39 @@
 - The footer was still changing on hover: my lighter-slate hover made it rgb(35,46,71)/rgb(244,241,232). The user wants ZERO change. Fixed two ways: (1) excluded the footer from the global dark hover rule via `:not(footer):not([data-testid=app-footer])`, and (2) pinned the footer's hover/focus/focus-within to the EXACT resting Tailwind values with very high specificity (html body ... footer[data-testid=app-footer]) — bg #0F172A (rgb(15,23,42)) and color #FFFFFF (rgb(255,255,255)) always
 - Verified on the public preview URL, exact steps: DARK mode before hover bg rgb(15,23,42) color rgb(255,255,255) → after hovering empty footer area bg rgb(15,23,42) color rgb(255,255,255) — EXACT MATCH True. LIGHT mode identical True. Footer child items remain stable too
 
+## Bug fix (2026-12-28, CRITICAL live-site invite "that invite has gone")
+- Live report: invites arrived but tapping "Let's play" immediately said "that invite has gone"
+- Root causes found and fixed: (1) invites lived only in process memory — multi-worker / restart lost them; (2) double-accept raced and the second consumed the invite as "gone"; (3) invite matching had no stable ID so identity mismatches across WS and HTTP guest keys
+- Fix: invites now persisted in MongoDB with a unique invite_id and TTL expiry; send/answer pass invite_id end-to-end (WS and HTTP); accept is idempotent — first accept creates the room, second returns {ok:true, already:true} instead of "gone"; WS and HTTP accept both resolve the invite from the DB
+- Frontend invite modal made resilient: module-level invite store + subscription so the modal renders regardless of React StrictMode remounts (was bound to a dead Home instance and never re-rendered even when the inbox had the invite)
+- Fixed asyncio.create_task receiving a Motor future (500 on accept)
+- Verified: curl guest→guest accept MATCHED, double-accept already:true, decline ok; browser signed-in→guest with WebSockets BLOCKED → big invite overlay rendered, accept toasted "Matched! Playing over the steady connection", guest landed in the live game, no "gone" error
+
+## Invite verification (2026-12-28, all combos + group fix)
+- Verified over HTTPS with WebSockets BLOCKED: guest→signed-in MATCHED, signed-in→signed-in MATCHED (double-accept already:true), guest→guest MATCHED, decline ok
+- Found and fixed a real group-invite bug over HTTP: the challenger fanned out individual invites but only tracked one in-memory pending_invite, so only the LAST target's inbox showed the invite. Fixed the inbox to validate against the persisted DB invite (source of truth) instead of the single in-memory pending_invite
+- Added group-join to the HTTP answer: first accepter creates the room, later accepters JOIN the same room (new seat, player_joined broadcast). Verified 3-player group over HTTP: target1 accept → 2 players, target2 accept → 3 players, both in the same room
+
+## Implemented (2026-12-28, Round 124)
+- Removed the "Welcome back" signed-in banner box entirely
+- New "Online right now" strip as the VERY LAST element on the page (below the footer): every player online listed individually — signed-in and guests each with name, avatar, flag, and a 🐍 in-game marker for busy players. Guests are NEVER collapsed into a "+N more" count. Updates live (WS online_list / HTTP online/summary fallback), works on phones
+- Backend online/summary now returns every HTTP guest as an individual row (previously collapsed into anon count)
+
+## Implemented (2026-12-28, Round 125)
+- "Hello, <name>! 👋" one-time greeting: fires once per device (localStorage sl_greeted) the first time a new player arrives — signed-in public name or guest random name. A gentle self-fading toast that never blocks play or covers invites; never shows again after reload. The removed "Welcome back" box stays removed
+- Verified: fresh browser greeted "Hello, Noble Unicorn 59! 👋", flag set, no re-greet after reload
+
+## Implemented (2026-12-28, Round 126)
+- New /api/league endpoint: every REGISTERED player ranked by wins (position, public name/first-name/"Snake" fallback, avatar, flag, wins). Real players only — joins the users collection to player_stats by name key so no seeded sample/bot entries appear; guests excluded (their wins aren't ranked). Only robot + World Match wins count (pass-and-play never reaches player_stats)
+- Footer league table (position medals 🥇🥈🥉, player, flag, wins) in a scrollable table, light/dark readable, phone-friendly, no hover colour change (footer rule). Auto-refreshes every 30s
+- Fixed a real avatar bug: /profile/update truncated uploaded avatar URLs to "/api/ava" (8-char cap) — URL avatars are no longer truncated; one broken DB record reset to an emoji. League/online avatars render uploaded images with an emoji fallback on load error
+
+## Bug fixes (2026-12-28, league table + name privacy + count consistency)
+- Privacy: "simon harrison" (full name + surname) was showing. Added _strip_surname() — any display name that looks like a real "First Last" (two alphabetic words, no digits) is reduced to the capitalized first name. Applied in public_name() (used by league, online lists) and the /leaderboard endpoint, so no surname ever shows publicly. Playful names with digits ("Sunny Tiger 77") are untouched
+- Test accounts: added is_test_account() (flags is_test, @example.com emails, and known QA markers). The /league endpoint now skips them — Friend/SignedInUser/UniqueTester/UserA/UserB no longer appear. watchtest1@example.com stays usable for sign-in/testing but is hidden from public rankings
+- Medals: league table now only ranks players with ≥1 win; players with 0 wins are excluded and a friendly "No wins yet — be the first! 🏆" shows when nobody has won
+- Count consistency: header pill, Online now panel and the bottom "Online right now" strip all showed different numbers. Root cause: WS online_list replaced the list with WS-only users and the summary double-counted one browser (WS connection + HTTP check-in). Fixed: WS guest entries now store their browser token; /online/summary de-dupes guests by token (one browser = one row); the frontend WS handler MERGES live WS users with HTTP-only guests instead of replacing; header, panel and strip all read onlineUsers.length (single source). Removed the "+N more guests browsing" collapsed count (guests are all listed individually now). Verified: header == panel == strip == item count (all 5)
+
 ## Backlog (prioritized)
 - OAuth sign-ins: awaiting each provider's free developer-app secrets (Microsoft/Discord/GitHub/Twitch/X) — code is ready, buttons appear when keys are set
 - Passkeys: full create/get flow needs a real device authenticator to test end-to-end (not testable headless); begin/complete endpoints verified

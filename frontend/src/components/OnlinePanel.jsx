@@ -88,7 +88,7 @@ export function OnlinePanel({
         <div className="flex items-center gap-2 mb-2">
           {onlineDot}
           <span className="font-display font-bold text-sm">Online now</span>
-          <span className="text-xs font-bold text-slate-500 ml-auto"><TickingNumber value={sorted.length + anonCount} testid="online-count" /></span>
+          <span className="text-xs font-bold text-slate-500 ml-auto"><TickingNumber value={sorted.length} testid="online-count" /></span>
         </div>
         {liveNote}
         <div className="mb-2"><CountryFlags countries={onlineCountries} testid="guest-online-countries" /></div>
@@ -129,12 +129,6 @@ export function OnlinePanel({
             <button data-testid="group-clear-button" onClick={() => setSelectedExplorers([])} className="font-bold text-xs underline on-bright-soft hover:opacity-70">clear</button>
           </div>
         )}
-        {anonCount > 0 && (
-          <div className="mt-2 flex items-center gap-2 border-2 border-dashed border-slate-900/30 px-2.5 py-1.5 bg-slate-50" data-testid="anon-explorers-card">
-            <span className="text-lg">🕵️</span>
-            <div className="font-display font-bold text-xs on-bright">+ <TickingNumber value={anonCount} testid="anon-explorers-count" /> more guest{anonCount === 1 ? "" : "s"} browsing</div>
-          </div>
-        )}
         {WatchLiveBlock}
         {/* Round 96: tell the guest who they're playing as, with a friendly nudge to join */}
         <div className="mt-3 border-[3px] border-slate-900 bg-amber-100 px-3 py-2.5" data-testid="guest-identity-card">
@@ -155,7 +149,7 @@ export function OnlinePanel({
       <div className="flex items-center gap-2 mb-2">
         {onlineDot}
         <span className="font-display font-bold text-sm">Online now</span>
-        <span className="text-xs font-bold text-slate-500 ml-auto"><TickingNumber value={sorted.length + anonCount} testid="online-count" /></span>
+        <span className="text-xs font-bold text-slate-500 ml-auto"><TickingNumber value={sorted.length} testid="online-count" /></span>
       </div>
       {liveNote}
       <div className="mb-2"><CountryFlags countries={onlineCountries} testid="online-countries" /></div>
@@ -228,12 +222,6 @@ export function OnlinePanel({
         </div>
       )}
 
-      {anonCount > 0 && (
-        <div className="mt-2 flex items-center gap-2 border-2 border-dashed border-slate-900/30 px-2.5 py-1.5 bg-slate-50" data-testid="anon-explorers-card">
-          <span className="text-lg">🕵️</span>
-          <div className="font-display font-bold text-xs on-bright">+ <TickingNumber value={anonCount} testid="anon-explorers-count" /> more guest{anonCount === 1 ? "" : "s"} browsing</div>
-        </div>
-      )}
       {WatchLiveBlock}
     </aside>
   );

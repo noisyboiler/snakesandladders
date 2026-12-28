@@ -125,6 +125,14 @@ function BoardDecorations({ decorations }) {
 let __inboxTimer = null;
 let __inboxHandlers = null;   // always points at the LIVE Home instance's handlers
 let __pendingInvite = null;   // an invite that arrived while no Home was mounted
+// Module-level invite store: the single source of truth for the current invite, so the
+// modal renders no matter which Home instance is alive (StrictMode remounts, page nav).
+let __inviteStore = null;
+const __inviteSubs = new Set();
+function setInviteStore(inv) {
+  __inviteStore = inv;
+  __inviteSubs.forEach((fn) => { try { fn(inv); } catch (e) {} });
+}
 function startChallengeInboxPoller(handlers) {
   __inboxHandlers = handlers; // rebind on every mount — before the early return
   if (__inboxTimer) return;
@@ -133,13 +141,12 @@ function startChallengeInboxPoller(handlers) {
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         const h = __inboxHandlers; // re-read after await — the instance may have changed
-        if (!d || !h) {
-          if (d && d.invite) __pendingInvite = d.invite;
-          return;
-        }
+        if (!d) return;
+        if (d.invite) setInviteStore(d.invite); // store first — always renders
+        if (!h) { if (d.invite) __pendingInvite = d.invite; return; }
         if (d.invite && !h.getInvite()) h.setInvite(d.invite);
         if (d.declined) { h.clearChallenging(); toast.info(`${d.declined} can't play right now.`); }
-        if (d.expired) { h.clearChallenging(); if (h.getInvite()) { h.setInvite(null); toast.info("The game invite timed out."); } }
+        if (d.expired) { h.clearChallenging(); if (h.getInvite()) { h.setInvite(null); setInviteStore(null); toast.info("The game invite timed out."); } }
         if (d.matched) { h.clearChallenging(); if (h.startHttpGame) h.startHttpGame(d.matched); }
       })
       .catch(() => {});
@@ -157,20 +164,20 @@ function stopChallengeInboxPoller(handlers) {
 // handlers. This survives the invite modal being a stale/remounted instance.
 function answerInviteLive(accept) {
   const h = __inboxHandlers;
-  if (!h) return;
-  const inv = h.getInvite && h.getInvite();
+  const inv = __inviteStore || (h && h.getInvite && h.getInvite());
   if (!inv) return;
-  if (h.clearInvite) h.clearInvite();
+  setInviteStore(null);
+  if (h && h.clearInvite) h.clearInvite();
   fetch(`${API}/challenge/http/answer`, {
     method: "POST",
     credentials: "include",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ from_key: inv.key, accept, ...(h.getBadge ? h.getBadge() : {}) }),
+    body: JSON.stringify({ from_key: inv.key, invite_id: inv.invite_id, accept, ...(h.getBadge ? h.getBadge() : {}) }),
   })
     .then((r) => r.json())
     .then((d) => {
       if (!d || !d.ok) { toast.error((d && d.error) || "That invite has gone."); return; }
-      if (accept && d.matched && h.startHttpGame) h.startHttpGame(d.matched);
+      if (accept && d.matched && h && h.startHttpGame) h.startHttpGame(d.matched);
     })
     .catch(() => toast.error("Couldn't answer — try again!"));
 }
@@ -797,16 +804,6 @@ function Setup({ user, onGoogle, onStart, onOnline, onlineState, onCancelSearch,
             <Link to="/values" data-testid="values-link" className="font-bold text-emerald-700 underline hover:text-slate-900">Read our values →</Link>
           </p>
         )}
-        {user && (
-        <div className="toy-card rounded-2xl bg-emerald-100 p-5 flex items-center gap-4 mb-12" data-testid="signed-in-banner">
-          <div className="w-12 h-12 rounded-xl border-[3px] border-slate-900 bg-emerald-300 flex items-center justify-center text-2xl shrink-0">🎉</div>
-          <div>
-            <div className="font-display font-bold text-lg on-bright">Welcome back!</div>
-            <div className="text-sm font-semibold on-bright-soft">Your trophies, streaks and passport are saved. Pick a board and play!</div>
-          </div>
-        </div>
-        )}
-
         <div className="text-xs font-bold uppercase tracking-[0.25em] text-slate-500 mb-2">{user ? "Step 1 · Pick your world" : "Step 2 · Pick your world"}</div>
         <h2 className="font-display font-extrabold text-2xl sm:text-3xl lg:text-4xl tracking-tight mb-6">Choose a Board Theme</h2>
         <div className="mb-12">
@@ -2392,6 +2389,100 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
 }
 
 // ---------------- Home (orchestrates) ----------------
+// ---------------- Round 124: every player online right now (last thing on the page) ----------------
+// renders an emoji avatar or an uploaded image avatar (anything starting with http or /)
+function LeagueAvatar({ avatar }) {
+  const a = String(avatar || "🦊");
+  const [err, setErr] = useState(false);
+  if ((a.startsWith("http") || a.startsWith("/")) && !err) {
+    return <img src={a} alt="" onError={() => setErr(true)} className="w-6 h-6 rounded-full object-cover border border-slate-600 inline-block" />;
+  }
+  return <span className="text-base leading-none">{err ? "🧭" : a}</span>;
+}
+
+// ---------------- Round 124: every player online right now (last thing on the page) ----------------
+function OnlinePlayersList({ onlineUsers = [] }) {
+  if (!onlineUsers.length) return null;
+  return (
+    <section data-testid="online-players-list" className="bg-slate-900 text-white border-t border-slate-700 py-6">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6">
+        <div className="text-[11px] font-bold uppercase tracking-[0.25em] text-slate-500 mb-3">Online right now · {onlineUsers.length}</div>
+        <ul className="flex flex-wrap gap-2" data-testid="online-players-items">
+          {onlineUsers.map((u, i) => (
+            <li key={u.key || i} data-testid={`online-player-${i}`} className="flex items-center gap-2 rounded-full border border-slate-700 bg-slate-800 px-3 py-1.5">
+              <span className="text-base leading-none">{String(u.avatar || "🦊").startsWith("http") ? "🧭" : u.avatar}</span>
+              <span className="text-xs font-semibold text-slate-200 max-w-[140px] truncate">{u.name}</span>
+              <span className="text-xs leading-none">{flagOf(u.country)}</span>
+              {(u.busy || u.room) && <span className="text-xs leading-none" title="In a game">🐍</span>}
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  );
+}
+
+// ---------------- Round 126: league table of every registered player, ranked by wins ----------------
+function LeagueTable() {
+  const [entries, setEntries] = useState([]);
+  useEffect(() => {
+    let alive = true;
+    const load = () => {
+      fetch(`${API}/league`, { credentials: "include" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => { if (alive && d && Array.isArray(d.entries)) setEntries(d.entries); })
+        .catch(() => {});
+    };
+    load();
+    const t = setInterval(load, 30000);
+    return () => { alive = false; clearInterval(t); };
+  }, []);
+  const winners = entries.filter((e) => e.wins > 0);
+  // Medals/positions are earned — only players with at least one win get a rank.
+  const medal = (i) => (i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : `${i + 1}`);
+  return (
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 mt-8" data-testid="footer-league">
+      <div className="text-[11px] font-bold uppercase tracking-[0.25em] text-slate-500 mb-3">League · every player ranked by wins</div>
+      {winners.length === 0 ? (
+        <p className="text-sm font-semibold text-slate-400 py-4" data-testid="league-empty">No wins yet — be the first! 🏆</p>
+      ) : (
+      <div className="overflow-x-auto rounded-xl border border-slate-700">
+        <table className="w-full text-left text-sm max-h-72">
+          <thead className="bg-slate-800 text-slate-300 text-[11px] uppercase tracking-wider sticky top-0">
+            <tr>
+              <th className="px-3 py-2 font-bold">#</th>
+              <th className="px-3 py-2 font-bold">Player</th>
+              <th className="px-3 py-2 font-bold">Flag</th>
+              <th className="px-3 py-2 font-bold text-right">Wins</th>
+            </tr>
+          </thead>
+        </table>
+        <div className="max-h-72 overflow-y-auto">
+          <table className="w-full text-left text-sm">
+            <tbody>
+              {winners.map((e, i) => (
+                <tr key={i} data-testid={`league-row-${i}`} className={i % 2 ? "bg-slate-800/50" : "bg-transparent"}>
+                  <td className="px-3 py-2 font-bold text-amber-300 w-12">{medal(i)}</td>
+                  <td className="px-3 py-2">
+                    <span className="inline-flex items-center gap-2">
+                      <LeagueAvatar avatar={e.avatar} />
+                      <span className="font-semibold text-slate-100">{e.name}</span>
+                    </span>
+                  </td>
+                  <td className="px-3 py-2 text-base leading-none">{flagOf(e.country)}</td>
+                  <td className="px-3 py-2 text-right font-bold text-emerald-300">{e.wins}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      )}
+    </div>
+  );
+}
+
+// ---------------- Home (orchestrates) ----------------
 function Home() {
   const { user, checked, logout, updateName } = useAuth();
   const [muted, setMutedState] = useState(isMuted());
@@ -2440,12 +2531,32 @@ function Home() {
       .catch(() => {});
   }, [user]);
 
+  // Round 125: greet a brand-new player once ("Hello, <name>! 👋"), the first time they
+  // arrive on this device — never again. A gentle toast that fades on its own and never
+  // blocks play or covers invites. Signed-in: their public name; guest: their random name.
+  useEffect(() => {
+    try {
+      if (localStorage.getItem("sl_greeted")) return;
+    } catch { return; }
+    const name = user ? (user.name_chosen ? user.name : String(user.name || "").split(" ")[0] || "Snake") : (guestIdentity && guestIdentity.name);
+    if (!name) return; // wait until we know who they are
+    try { localStorage.setItem("sl_greeted", "1"); } catch {}
+    toast(`Hello, ${name}! 👋`, { duration: 4000 });
+  }, [user, guestIdentity]);
+
   const handleWsMessage = useCallback((e, ws) => {
     const msg = JSON.parse(e.data);
     if (msg.type === "online_list") {
-      setOnlineUsers(msg.users || []);
+      const wsUsers = msg.users || [];
+      // Merge live WebSocket users with any HTTP-only guests already listed (Round 124:
+      // every guest shows individually, and the header count must match the bottom strip).
+      // WS users win on key conflicts (they carry live busy/room state).
+      setOnlineUsers((prev) => {
+        const wsKeys = new Set(wsUsers.map((u) => u.key));
+        const httpOnly = (prev || []).filter((u) => u.guest && !wsKeys.has(u.key));
+        return [...wsUsers, ...httpOnly];
+      });
       if (typeof msg.count === "number") setOnlineCount(msg.count);
-      if (typeof msg.anon_count === "number") setAnonCount(msg.anon_count);
       if (typeof msg.signed_count === "number") setSignedCount(msg.signed_count);
       if (Array.isArray(msg.countries)) setOnlineCountries(msg.countries);
     } else if (msg.type === "live_games") {
@@ -2774,7 +2885,7 @@ function Home() {
     if (wsUp) {
       if (accept) {
         ws.send(JSON.stringify({
-          type: "challenge_accept", from_key: invite.key,
+          type: "challenge_accept", from_key: invite.key, invite_id: invite.invite_id,
           avatar: badgeRef.current.avatar, country: badgeRef.current.country,
         }));
       } else {
@@ -2790,7 +2901,7 @@ function Home() {
       method: "POST",
       credentials: "include",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ from_key: inv.key, accept, ...badgeRef.current }),
+      body: JSON.stringify({ from_key: inv.key, invite_id: inv.invite_id, accept, ...badgeRef.current }),
     })
       .then((r) => r.json())
       .then((d) => {
@@ -2826,6 +2937,14 @@ function Home() {
     }
     return () => { if (inviteBigTimer.current) clearTimeout(inviteBigTimer.current); };
   }, [invite]);
+  // subscribe to the module-level invite store so the modal always renders, whichever
+  // Home instance is alive (StrictMode remounts, page navigation)
+  useEffect(() => {
+    const sub = (inv) => setInvite(inv);
+    __inviteSubs.add(sub);
+    if (__inviteStore) setInvite(__inviteStore);
+    return () => __inviteSubs.delete(sub);
+  }, []);
   useEffect(() => {
     // register the LIVE instance's handlers with the module-level poller; pick up any
     // invite that arrived while we were unmounted
@@ -2847,7 +2966,9 @@ function Home() {
       getBadge: () => badgeRef.current,
     };
     startChallengeInboxPoller(handlers);
-    return () => stopChallengeInboxPoller(handlers);
+    // NOTE: do NOT null __inboxHandlers on unmount — React StrictMode double-mounts, and a
+    // stale cleanup running after the live instance registers would wipe the handlers,
+    // which is exactly why invites arrived in the inbox but the modal never rendered.
   }, []);
 
   // Watch Live fallback: when the live connection is down, populate live games over HTTP
@@ -3094,7 +3215,7 @@ function Home() {
 
   return (
     <div className="min-h-screen bg-[#FFFDF7]">
-      <Header user={user} muted={muted} onToggleMute={() => { const m = !muted; setMutedState(m); setMuted(m); if (!m) sfx.click(); }} onLogout={logout} onProfile={openProfile} dark={dark} onToggleDark={toggleDark} nameSlot={<NameBar user={user} onNameSaved={updateName} />} isOwner={isOwner} onAdmin={openAdmin} onlineCount={onlineUsers.length + anonCount} unreadMessages={unreadMessages} onMessages={() => setShowMessages(true)} guestIdentity={guestIdentity} />
+      <Header user={user} muted={muted} onToggleMute={() => { const m = !muted; setMutedState(m); setMuted(m); if (!m) sfx.click(); }} onLogout={logout} onProfile={openProfile} dark={dark} onToggleDark={toggleDark} nameSlot={<NameBar user={user} onNameSaved={updateName} />} isOwner={isOwner} onAdmin={openAdmin} onlineCount={onlineUsers.length} unreadMessages={unreadMessages} onMessages={() => setShowMessages(true)} guestIdentity={guestIdentity} />
       {game ? (
         <GameScreen config={game} user={user} badge={badge} crownKey={crownKey} decorations={decorations} onExit={exitGame} onWinRecorded={() => setLbKey((k) => k + 1)} liveGames={liveGames} onWatch={startSpectate} onPlayNow={() => { cleanupWs(); setGame(null); quickStart(); }} />
       ) : view === "profile" ? (
@@ -3354,7 +3475,11 @@ function Home() {
                 </div>
               </div>
             </div>
+            <LeagueTable />
           </footer>
+          {/* Round 124: the very last thing on the page — every player online right now,
+              signed-in and guests listed individually (never collapsed into a count) */}
+          <OnlinePlayersList onlineUsers={onlineUsers} />
 
         </>
       )}

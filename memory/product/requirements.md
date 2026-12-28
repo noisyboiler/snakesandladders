@@ -704,3 +704,20 @@ Grumple the Goblin should pop up rarely, as a surprise every few visits (not onc
 "remove the rollever on footer!!!!!"
 "dark mode footer rollover needs to go"
 - Orchestrator checked preview: hovering a footer share button changes it from white background/dark text to transparent background/white text. Remove ALL hover/focus colour, background, opacity, shadow, underline and brightness changes on EVERY footer element (share buttons row, Copy Link, bottom text links, logo) in light AND dark mode. Keep only the quick wiggle. Verify by comparing computed styles before/after hover on every footer item in both modes.
+
+## Round 124 (user request, verbatim)
+"remove the "welcome back" box"
+"at the very bottom list all online players"
+- Remove the "Welcome back" box wherever it shows.
+- At the very bottom of the page (below the footer content, last thing on the page), show a simple list of ALL players online right now: signed-in players and guests, with name, avatar, flag (if known) and the in-game snake marker for busy players. Same privacy rules as the Online now panel (chosen name / first name / "Snake" fallback / guest random name; never email or surname). Updates live; works with the HTTPS fallback; fits on phones.
+- Round 124 addition (user, verbatim): "including anon players" — list every guest individually by their random name and animal; do NOT collapse them into a "+N more guests" count.
+
+## Round 125 (user request, verbatim)
+"say "hello" to all new players"
+- The first time a new player arrives (first visit on that device, guest or new account), greet them once with a friendly, brief "Hello, <their name>! 👋" message (e.g. a small toast or banner that fades away on its own). It must not block play or cover invites, and it never shows again for that player. This is separate from the removed "Welcome back" box, which stays removed.
+
+## Round 126 (user request, verbatim)
+"list every user in the footer as a league table with wins"
+- In the footer, show a league table of every registered player ranked by wins (position, chosen name / first-name / "Snake" fallback, avatar, flag, wins). Same fair-play rules as the leaderboard: only robot and World Match wins count; same-device friend games don't.
+- Real players only (no seeded sample/bot entries). Guests aren't included, since their wins aren't saved to rankings.
+- Never show email or surname. Keep it tidy when the list gets long (e.g. a scrollable table), readable in light and dark mode, fits on phones, and no hover colour changes (footer rule).
