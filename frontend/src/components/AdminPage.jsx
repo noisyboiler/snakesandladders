@@ -22,6 +22,8 @@ function AdminBody() {
   const [data, setData] = useState(null);
   const [players, setPlayers] = useState(null);
   const [playerQuery, setPlayerQuery] = useState("");
+  const [guests, setGuests] = useState(null);
+  const [guestQuery, setGuestQuery] = useState("");
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(true);
 
@@ -38,6 +40,11 @@ function AdminBody() {
     fetch(`${API}/admin/registered-players`, { credentials: "include" })
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => d && setPlayers(d.players || []))
+      .catch(() => {});
+    // Round 121: anonymous guests
+    fetch(`${API}/admin/guests`, { credentials: "include" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => d && setGuests(d.guests || []))
       .catch(() => {});
   }, []);
 
@@ -146,6 +153,52 @@ function AdminBody() {
                 </div>
                 <span className="text-base">{p.country}</span>
                 <span className="text-xs font-bold px-2 py-1 rounded-lg border-2 bg-amber-100 border-amber-400 text-amber-800" data-testid={`admin-wins-${p.user_id}`}>🏆 {p.wins}</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Round 121: anonymous guests */}
+      <div className="border-[3px] border-slate-900 rounded-3xl bg-white p-6 shadow-[0_8px_0_0_rgba(15,23,42,0.9)] mt-6">
+        <div className="flex items-center justify-between mb-3 gap-3">
+          <div className="font-display font-bold">Guests (anonymous players)</div>
+          <span className="text-xs font-bold text-slate-500" data-testid="admin-guests-total">{guests ? guests.length : "…"} total</span>
+        </div>
+        <input
+          data-testid="admin-guest-search"
+          value={guestQuery}
+          onChange={(e) => setGuestQuery(e.target.value)}
+          placeholder="Search guests by name…"
+          className="w-full mb-3 border-2 border-slate-900 rounded-xl px-3 py-2 font-semibold text-sm bg-white text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-300"
+        />
+        {!guests ? (
+          <p className="font-semibold text-slate-500 text-sm">Loading…</p>
+        ) : guests.length === 0 ? (
+          <p className="font-semibold text-slate-500 text-sm" data-testid="admin-no-guests">No guests yet.</p>
+        ) : (
+          <div className="space-y-2 max-h-[420px] overflow-y-auto" data-testid="admin-guests-list">
+            {guests
+              .filter((g) => {
+                const q = guestQuery.trim().toLowerCase();
+                if (!q) return true;
+                return (g.name || "").toLowerCase().includes(q) || (g.signed_up_as || "").toLowerCase().includes(q);
+              })
+              .map((g, i) => (
+              <div key={i} className="flex items-center gap-3 border-2 border-slate-900/15 rounded-xl px-4 py-2.5 bg-slate-50" data-testid={`admin-guest-${i}`}>
+                <span className="text-2xl">{g.animal || "🦊"}</span>
+                <div className="flex-1 min-w-0">
+                  <div className="font-display font-bold on-bright truncate">{g.name}</div>
+                  <div className="text-[10px] font-semibold text-slate-400">First seen: {timeAgo(g.first_seen)} · Last seen: {timeAgo(g.last_seen)}</div>
+                  {g.signed_up && (
+                    <div className="text-[10px] font-bold text-emerald-600" data-testid={`admin-guest-signedup-${i}`}>→ signed up as {g.signed_up_as || "a player"}</div>
+                  )}
+                </div>
+                <div className="flex flex-col items-end gap-1 shrink-0">
+                  <span className="text-xs font-bold px-2 py-0.5 rounded-lg border-2 bg-slate-100 border-slate-300 text-slate-700" data-testid={`admin-guest-games-${i}`}>🎲 {g.games_played}</span>
+                  <span className="text-xs font-bold px-2 py-0.5 rounded-lg border-2 bg-amber-100 border-amber-400 text-amber-800" data-testid={`admin-guest-wins-${i}`}>🏆 {g.wins}</span>
+                  <span className="text-xs font-bold px-2 py-0.5 rounded-lg border-2 bg-emerald-100 border-emerald-400 text-emerald-800" data-testid={`admin-guest-coins-${i}`}>🪙 {g.coins}</span>
+                </div>
               </div>
             ))}
           </div>

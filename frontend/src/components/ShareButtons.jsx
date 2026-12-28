@@ -56,8 +56,10 @@ export function ShareButtons({ compact = false, user = null }) {
     { key: "email", label: "Email", color: "#F59E0B", onClick: () => { sfx.click(); window.location.href = `mailto:?subject=${encodeURIComponent("Come play Snakes & Ladders with me!")}&body=${text}%0A%0A${url}`; } },
   ];
 
+  // Round 116: in the footer (non-compact), share buttons get the same footer treatment
+  // as the links — a quick wiggle on hover, no lighting/highlight effects.
   return (
-    <div className={compact ? "flex flex-wrap gap-2" : "flex flex-wrap items-center gap-2"} data-testid="share-buttons">
+    <div className={compact ? "flex flex-wrap gap-2" : "footer-share flex flex-wrap items-center gap-2"} data-testid="share-buttons">
       {!compact && (
         <span className="inline-flex items-center gap-1.5 text-sm font-bold text-slate-400 mr-1">
           <Share2 size={15} /> Share the fun:
@@ -68,7 +70,7 @@ export function ShareButtons({ compact = false, user = null }) {
           key={b.key}
           data-testid={`share-${b.key}-button`}
           onClick={b.onClick}
-          className={`${btn} bg-white hover:bg-slate-900 hover:text-white`}
+          className={`${btn} ${compact ? "bg-white hover:bg-slate-900 hover:text-white" : "footer-share-btn bg-white"}`}
           style={{ borderLeftWidth: 6, borderLeftColor: b.color }}
         >
           {b.label}
@@ -77,7 +79,7 @@ export function ShareButtons({ compact = false, user = null }) {
       <button
         data-testid="share-copy-button"
         onClick={copyLink}
-        className={`${btn} ${copied ? "bg-emerald-400" : "bg-white hover:bg-slate-900 hover:text-white"}`}
+        className={`${btn} ${copied ? "bg-emerald-400" : compact ? "bg-white hover:bg-slate-900 hover:text-white" : "footer-share-btn bg-white"}`}
         style={{ borderLeftWidth: 6, borderLeftColor: "#0F172A" }}
       >
         {copied ? <><Check size={15} /> Copied!</> : <><Link2 size={15} /> Copy Link</>}

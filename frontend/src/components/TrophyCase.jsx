@@ -224,6 +224,11 @@ export function TrophyCase({ onBack }) {
               🪙 {data.reward?.coins || 0} coins
             </span>
             <span className="text-[11px] font-semibold text-slate-500">Win games to earn coins, then spend them here!</span>
+            {(data.reward?.goblins_slain || 0) > 0 && (
+              <span className="inline-flex items-center gap-1 bg-emerald-300 border-2 border-slate-900 rounded-full px-2.5 py-0.5 text-xs font-extrabold on-bright" data-testid="goblins-slain-badge">
+                👺 Goblins slain: {data.reward.goblins_slain}
+              </span>
+            )}
           </div>
           <div className="flex flex-wrap gap-2 items-center">
             {AVATAR_SHOP.map((item) => {

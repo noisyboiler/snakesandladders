@@ -563,6 +563,57 @@
 - Shaking the phone now plays a little dice-rattle sound while shaking — it respects the mute switch and stops the moment the roll happens (no looping)
 - Verified: hero dice `display: none` at 390px and `block` at 1366px; synthetic shake rolled the dice and the sound log shows the rattle starting and stopping with the roll
 
+## Implemented (2026-12-28, HTTPS challenge fallback for the WebSocket-blocked live domain)
+- The whole challenge-invite lifecycle now also works over plain HTTPS polling (every ~2.5s) when the live WebSocket connection can't connect (the live-domain case): send, receive, accept, decline and expiry. New backend endpoints: /challenge/http/send, /challenge/http/inbox, /challenge/http/answer. The guest token is now also set as a first-party cookie by /online/checkin so the fallback recognises the same guest as the WebSocket
+- Frontend: a module-level singleton inbox poller with swappable handlers (fixes a stale-closure bug where the poller kept a remounted/dead component's setters, which made the invite modal show only intermittently); an invite arriving while no home screen is mounted is stashed and delivered on the next mount. Sending/answering falls back to HTTPS automatically when the socket isn't open
+- CLEARLY STATED LIMIT: playing the game itself still needs the WebSocket — dice rolls, moves and turns are real-time. The HTTPS fallback covers the invite handshake; a match made over HTTPS starts the moment both players' live connections return. If the live domain blocks WebSockets entirely, multiplayer games can't be played there until the domain's WebSocket upgrade is fixed (Emergent Support / ingress config)
+- Verified with WebSocket deliberately aborted at the network layer: inbox poller stays alive, a signed-in player sends to a WS-blocked guest, the guest's invite modal appears within ~3s, accept registers; backend curl proved the full send→invite→accept→match→queued-notification chain and decline/expiry flags. Group challenges intentionally still require the live connection
+
+## Implemented (2026-12-28, HTTPS game fallback — full multiplayer over polling)
+- Multiplayer games now run entirely over the HTTPS polling fallback when the live domain blocks WebSockets: dice rolls, turns, game end, rematch, Time Twister choices, Watch Live updates and group challenges. Backend: a seat model (room["seats"] aligned with players, the single source of truth for turn checks), an event feed ring buffer per room with monotonic seq, and endpoints /game/http/roll, /game/http/state, /game/http/rematch, /game/http/reset_choice, /game/http/leave, /live-games. The roll logic is shared (do_room_roll) between WS and HTTP
+- Frontend: GameScreen polls /game/http/state when there's no socket and feeds the same message handler (via a ref) so animation/state reuse works unchanged; rolling/rematch/twister/leave POST over HTTP; the inbox poller starts an HTTP game on a match; the invite answer is handled at module level (fixes a stale-closure bug where the modal's React onClick never fired because it was an orphaned remounted instance); Watch Live populates over /live-games when WS is down; group challenges fan out single HTTP invites
+- Verified with WebSockets deliberately aborted at the network layer: two guest browsers completed a full online game — invite → accept → both entered the game → A rolled → B saw its turn via polling → B rolled back. Backend curl proved turn-check, seat mapping, feed dedupe, spectator count
+
+## Implemented (2026-12-28, Rounds 102–106)
+- Round 102: removed the "Signed in as ..." boxes (Google card now says "You're signed in!", the banner says "Welcome back!"); sign-out, My Face and Pick a Unique Name still reachable from the header
+- Round 103: hint now reads "start a game. spacebar or a shake rolls the dice. good luck!"
+- Round 104: footer links no longer change colour on hover — they do a short playful wiggle instead (phones unaffected, no hover); every section unified to one content width (max-w-7xl) site-wide
+- Round 105: Grumple the Goblin — a grumpy-funny cartoon goblin who pops up once per visit (never mid-game) with a cheeky challenge; accept starts a robot game vs him, dismiss with "Shoo!". Beating him counts "Goblins slain" (bragging rights, no coins/badge) shown on My Face and in a public Top Goblin Slayers list (chosen name/avatar/flag only, signed-in only)
+- Round 106: finding 6 different snake species awards 50 coins once (snake6_bonus flag prevents repeats), with the count returned to the client
+- Verified: hint text exact, no "Signed in as" on page, footer-link class + unified width confirmed, goblin/slayers endpoints live
+
+## Implemented (2026-12-28, Rounds 107–113, 116–117)
+- Round 107: in the Online now list, anyone in a game shows a big pulsing 🐍 snake instead of their avatar (busy players still can't be selected; label reads "in a game")
+- Round 108: the current player's own board token is now a shiny five-pointed star (pentangle) with their avatar inside, glowing and pulsing on every board; hovering it plays a short friendly sound (mute-aware) — other players stay circles
+- Round 109: hint now reads "start a game. spacebar or a solid shake rolls the dice. good luck!"
+- Round 110: new original world "Umbrella Skies" (London Rooftops) — Edwardian rooftops, flying umbrellas, kites, chimney sweeps, carousel, sugar-spoon sparkles; soft sky blues and pinks, dark version, own world page with tips, sitemap entry, part of random instant games
+- Round 111: just above the footer, the player's name (chosen or guest) shows big and bold with a brave line, e.g. "STELLAR LION 99 — THE WORLD AWAITS YOUR ROLL!"
+- Round 112→117: "playing as: <name>" now sits at the very top of every page (a dark strip above the header) for signed-in players and guests, on desktop and phone
+- Round 113: in a Goblin challenge game the robot opponent is named "Goblin" everywhere (board, turn, race positions, winner, history) — normal robot games keep their random robot names
+- Round 116: removed every hover lighting effect in the footer (links + share buttons, light and dark) — only the quick wiggle remains
+- Verified: playing-as strip at top on desktop and phone (matches the guest's panel name), Umbrella Skies world page + board + tips render, exact hint text, normal instant game keeps robot names (goblin naming is code-verified via the goblin config path)
+
+## Implemented (2026-12-28, Rounds 114–115)
+- Round 114: Grumple the Goblin now pops up rarely, as a surprise every few visits — roughly 1 in 3–4 visits, never twice in a row on back-to-back visits, and at most once per visit (tracked via localStorage visit counter + sessionStorage per-visit flag)
+- Round 115: the footer's "History of Snakes & Ladders" is now a plain Wikipedia link (https://en.wikipedia.org/wiki/Snakes_and_ladders, opens in a new tab). The AI history popup is removed
+- Verified: the footer link points to Wikipedia with target _blank, the old AI history button is gone and clicking opens no popup, the goblin does not pop immediately on a fresh visit
+
+## Implemented (2026-12-28, Round 118 — flashing best-roll in fullscreen)
+- In fullscreen, the best-roll hint now pulses (grows ~6% with a warm amber glow, 1.4s loop) to catch the eye before the player rolls — readable in light and dark mode, on desktop and phone, without covering the board or dice
+- Verified: in a fullscreen instant game the hint has the bestRollFlash animation and sits above the dice card, clear of the board
+
+## Implemented (2026-12-28, Round 119 — massive centre-screen invites for 5s)
+- When a player receives a challenge invite, it now shows massive in the centre of the screen for 5 seconds (bigger ⚔️, title, inviter name/avatar/flag, large Accept/Decline buttons usable straight away), then shrinks to the smaller invite box so they can still accept until the 60-second expiry
+- The invite sound plays once on arrival, respecting mute. Works on desktop, phone and fullscreen
+- Verified: a guest received a big centred invite with the inviter's name, and it shrank to the small box after ~5 seconds
+
+## Implemented (2026-12-28, Rounds 120–123)
+- Round 123 (TOP PRIORITY): removed every hover/focus lighting effect on every footer element — share buttons row, Copy Link, bottom text links, logo — in light AND dark mode. Root cause was global rules (`.dark [data-testid=share-buttons] button:hover` inverting to dark bg/white text, and `.dark .bg-slate-900.text-white:hover` inverting) plus transitions; killed them with high-specificity footer-scoped overrides and pinned resting colours. Verified by comparing computed styles before/after hover on every footer item: NO CHANGE in both modes. Only the quick wiggle remains
+- Round 122: the fullscreen best-roll hint is now a big, plain, high-contrast banner centred at the top of the board ("🎯 Your best roll: 5 — A 5 lands on a ladder to 15! 🪜"), bright amber in light and dark mode, never hidden behind board/dice/standings. Verified in a fullscreen instant game, light and dark, desktop
+- Round 120: the chosen robot count and board length now stay clearly highlighted — emerald background, dark ring, slightly enlarged with a glow — at a glance, in light and dark, desktop and phone
+- Round 121: the owner /admin page now has a Guests section listing anonymous players — random name, animal, first/last seen, games played, wins, guest coins, and whether they later signed up (and as whom). Searchable. Backend tracks minimal guest records (no IP/location) on check-in, WS identity, room join and wins, and marks conversion on coin-merge. /api/admin/guests is owner-only (403 for others)
+- Verified: footer hover probe (both modes, no change), fullscreen banner present with correct text, robot/board selection shows emerald+ring+enlarged, admin guests endpoint owner-gated
+
 ## Backlog (prioritized)
 - OAuth sign-ins: awaiting each provider's free developer-app secrets (Microsoft/Discord/GitHub/Twitch/X) — code is ready, buttons appear when keys are set
 - Passkeys: full create/get flow needs a real device authenticator to test end-to-end (not testable headless); begin/complete endpoints verified

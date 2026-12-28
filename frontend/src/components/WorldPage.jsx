@@ -49,6 +49,10 @@ const WORLD_COPY = {
     intro: "Play snakes and ladders under the party lights! The Party Lights Disco Night board glows in neon purples and pinks — climb the glow-stick ladders toward the disco-ball trophy, but watch out for the disco slides that sweep you off the dance floor. The Green Tree Pythons have coiled into party loops, and a Rattlesnake is shaking its tail like a maraca!",
     tips: ["The glow ladder on square 28 stretches all the way to 76 — the DJ's shortcut!", "Square 80 climbs to 98: one roll from the Golden Trophy!", "Disco slides guard squares 93 and 97 — the last row is a real dance-off!"],
   },
+  umbrella: {
+    intro: "Play snakes and ladders high above the Edwardian London rooftops! The Umbrella Skies board drifts over chimneys and church spires — catch a flying umbrella or a kite-string ladder to soar past the soot, but mind the gusts that tumble you back down to the slates. Soft sky blues and pinks, a carousel turning far below, and a sugar-spoon sparkle in the air. Climb square by square to the Golden Trophy among the clouds!",
+    tips: ["The umbrella ladder on square 4 floats you all the way to 23 — a lovely head start!", "Square 27 catches a kite-string ladder up to 75: nearly home!", "Watch the gusts on squares 87, 95 and 98 — the rooftops get slippery near the top!"],
+  },
 };
 
 function setMeta(name, content, attr = "name") {

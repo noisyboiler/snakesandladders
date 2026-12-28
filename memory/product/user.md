@@ -21,3 +21,7 @@
 - Dec 2026: user chose to show anonymous players with random names and let anyone challenge them (replaces 'anonymous grouped').
 - Anonymous players' wins: user switched to b — guests earn coins they keep if they sign up afterwards.
 - Guests get random animal avatars (user chose a).
+- Goblin reward: bragging rights only, with a 'goblins slain' count.
+- Wants a public 'Top Goblin Slayers' list (chose a).
+- New world named 'Umbrella Skies' (Mary Poppins-inspired, original).
+- Goblin frequency: rare surprise every few visits (user chose c).

@@ -4,9 +4,18 @@ import { THEMES } from "../gameLogic";
 import { sfx } from "../sounds";
 import { Volume2, VolumeX, LogOut, Trophy, Moon, Sun, Globe, Home, Shield, MessageCircle } from "lucide-react";
 
-export function Header({ user, muted, onToggleMute, onLogout, onProfile, dark, onToggleDark, nameSlot, isOwner, onAdmin, onlineCount, unreadMessages, onMessages }) {
+export function Header({ user, muted, onToggleMute, onLogout, onProfile, dark, onToggleDark, nameSlot, isOwner, onAdmin, onlineCount, unreadMessages, onMessages, guestIdentity }) {
+  // Round 117: "playing as: <name>" at the very top of every page, for signed-in and guests
+  const playingName = user
+    ? (() => { try { return localStorage.getItem("slw-player-name") || user.name; } catch (e) { return user.name; } })()
+    : guestIdentity?.name;
   return (
     <header data-testid="app-header" className="sticky top-0 z-40 app-header-bg backdrop-blur-xl border-b-[3px] border-slate-900">
+      {playingName && (
+        <div className="bg-slate-900 text-amber-300 text-center py-1 px-3" data-testid="playing-as-strip">
+          <span className="font-display font-bold text-xs sm:text-sm">playing as: <span className="text-white">{playingName}</span></span>
+        </div>
+      )}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
         <a href="/" className="flex items-center gap-2.5" data-testid="brand-link">
           <LogoMark size={40} />

@@ -92,6 +92,13 @@ body {
 .dark .bg-amber-50 { background-color: #231A08 !important; }
 .dark .bg-amber-100 { background-color: #2E2209 !important; }
 .dark .bg-amber-200 { background-color: #2E2209 !important; }
+/* Round 122: the fullscreen best-roll banner stays bright amber and high-contrast in dark mode */
+.dark [data-testid="fs-best-roll-banner"] .bg-amber-300,
+.dark [data-testid="fs-ideal-roll-hint"].bg-amber-300 { background-color: #FCD34D !important; }
+.dark [data-testid="fs-best-roll-banner"] .text-slate-900,
+.dark [data-testid="fs-ideal-roll-hint"] .text-slate-900 { color: #0F172A !important; }
+.dark [data-testid="fs-best-roll-banner"] .text-slate-800,
+.dark [data-testid="fs-ideal-roll-hint"] .text-slate-800 { color: #1E293B !important; }
 .dark .bg-emerald-100 { background-color: #06281F !important; }
 .dark .bg-emerald-50 { background-color: #06281F !important; }
 .dark .bg-sky-100 { background-color: #0A2033 !important; }
@@ -180,10 +187,12 @@ body {
   [data-testid="fs-positions-overlay"] [data-testid^="fs-position-row-"] .truncate { display: none !important; }
 }
 
-/* footer share buttons: white pills keep dark ink (footer is dark) */
-.dark [data-testid="share-buttons"] button { color: #0F172A !important; background-color: #FFFFFF !important; }
-.dark [data-testid="share-buttons"] button:hover { background-color: #0F172A !important; color: #F4F1E8 !important; }
-.dark [data-testid="share-copy-button"].bg-emerald-400 { color: #0F172A !important; background-color: #34D399 !important; }
+/* footer share buttons: white pills keep dark ink (footer is dark), NO hover lighting (Round 123) */
+.dark [data-testid="app-footer"] [data-testid="share-buttons"] button,
+.dark [data-testid="app-footer"] [data-testid="share-buttons"] button:hover,
+.dark [data-testid="app-footer"] [data-testid="share-buttons"] button:focus { color: #0F172A !important; background-color: #FFFFFF !important; }
+.dark [data-testid="app-footer"] [data-testid="share-copy-button"].bg-emerald-400,
+.dark [data-testid="app-footer"] [data-testid="share-copy-button"].bg-emerald-400:hover { color: #0F172A !important; background-color: #34D399 !important; }
 
 /* fullscreen race-positions overlay: white card keeps dark ink in dark mode */
 .dark [data-testid="fs-positions-overlay"], .dark [data-testid="fs-positions-overlay"] * { color: #0F172A !important; }
@@ -202,8 +211,10 @@ body {
 /* dice result badge stays light-on-slate */
 .dark [data-testid="dice-result-badge"] { background-color: #232E47 !important; color: #FBBF24 !important; }
 
-/* keep the dark slate buttons readable in dark mode */
+/* keep the dark slate buttons readable in dark mode (NOT in the footer — Round 123) */
 .dark .bg-slate-900.text-white:hover { background-color: var(--app-ink) !important; color: #0F172A !important; }
+.dark [data-testid="app-footer"] .bg-slate-900.text-white:hover,
+.dark [data-testid="app-footer"] .bg-slate-900.text-white:focus { background-color: #0F172A !important; color: #FFFFFF !important; }
 .dark .bg-slate-900:not(.text-white) { background-color: #232E47 !important; }
 
 /* Visibility helpers for elements on light/bright containers in dark mode */
@@ -342,6 +353,87 @@ body {
   100% { transform: translateY(0) rotate(0deg) scale(1); }
 }
 .dice-roll-land { animation: diceRollLand 0.55s cubic-bezier(0.34, 1.56, 0.64, 1); }
+
+/* Round 118: the fullscreen best-roll hint pulses to catch the eye before the player rolls */
+@keyframes bestRollFlash {
+  0%, 100% { transform: scale(1); box-shadow: 0 5px 0 0 rgba(15, 23, 42, 0.9); }
+  50% { transform: scale(1.06); box-shadow: 0 5px 0 0 rgba(15, 23, 42, 0.9), 0 0 22px 4px rgba(251, 191, 36, 0.85); }
+}
+.best-roll-flash { animation: bestRollFlash 1.4s ease-in-out infinite; }
+
+/* Round 104: footer links shake playfully on hover instead of changing colour */
+@keyframes footerWiggle {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(-3deg); }
+  75% { transform: rotate(3deg); }
+}
+/* Round 123 (supersedes 104/116): kill EVERY hover/focus lighting effect on every footer
+   element — share buttons, Copy Link, bottom text links, logo — in light AND dark mode.
+   High-specificity, !important, beats toy-btn and any global button hover. Keep only the
+   quick wiggle on interactive items. */
+[data-testid="app-footer"] a,
+[data-testid="app-footer"] button,
+[data-testid="app-footer"] .footer-link,
+[data-testid="app-footer"] .footer-share-btn {
+  transition: none !important;
+}
+[data-testid="app-footer"] a:hover,
+[data-testid="app-footer"] a:focus,
+[data-testid="app-footer"] a:active,
+[data-testid="app-footer"] a:focus-visible,
+[data-testid="app-footer"] button:hover,
+[data-testid="app-footer"] button:focus,
+[data-testid="app-footer"] button:active,
+[data-testid="app-footer"] button:focus-visible,
+[data-testid="app-footer"] .footer-link:hover,
+[data-testid="app-footer"] .footer-link:focus,
+[data-testid="app-footer"] .footer-share-btn:hover,
+[data-testid="app-footer"] .footer-share-btn:focus,
+.dark [data-testid="app-footer"] a:hover,
+.dark [data-testid="app-footer"] a:focus,
+.dark [data-testid="app-footer"] button:hover,
+.dark [data-testid="app-footer"] button:focus,
+.dark [data-testid="app-footer"] .footer-share-btn:hover,
+.dark [data-testid="app-footer"] .footer-share-btn:focus {
+  color: inherit !important;
+  background-color: inherit !important;
+  background: inherit !important;
+  opacity: 1 !important;
+  filter: none !important;
+  text-decoration: none !important;
+  outline: none !important;
+}
+/* share buttons keep their resting shadow + accent border; only the lighting is removed.
+   text links on the dark footer have no button shadow. */
+[data-testid="app-footer"] a.footer-link:hover,
+[data-testid="app-footer"] a.footer-link:focus,
+[data-testid="app-footer"] button.footer-link:hover,
+[data-testid="app-footer"] button.footer-link:focus,
+.dark [data-testid="app-footer"] a.footer-link:hover,
+.dark [data-testid="app-footer"] button.footer-link:hover {
+  box-shadow: none !important;
+}
+@media (hover: hover) {
+  [data-testid="app-footer"] .footer-link:hover { animation: footerWiggle 0.3s ease-in-out 2; }
+  [data-testid="app-footer"] .footer-share-btn:hover { animation: footerWiggle 0.3s ease-in-out 2; }
+}
+/* Round 123: footer text links keep their resting colour on hover — light AND dark */
+[data-testid="app-footer"] .footer-link,
+[data-testid="app-footer"] .footer-link:hover,
+[data-testid="app-footer"] .footer-link:focus,
+[data-testid="app-footer"] .footer-link:active,
+.dark [data-testid="app-footer"] .footer-link,
+.dark [data-testid="app-footer"] .footer-link:hover,
+.dark [data-testid="app-footer"] .footer-link:focus,
+.dark [data-testid="app-footer"] .footer-link:active { color: #94A3B8 !important; }
+/* footer share buttons: white pills keep dark ink on hover in BOTH modes */
+[data-testid="app-footer"] [data-testid="share-buttons"] button,
+[data-testid="app-footer"] [data-testid="share-buttons"] button:hover,
+[data-testid="app-footer"] [data-testid="share-buttons"] button:focus,
+[data-testid="app-footer"] [data-testid="share-buttons"] button:active { color: #0F172A !important; background-color: #FFFFFF !important; }
+[data-testid="app-footer"] [data-testid="share-copy-button"].bg-emerald-400,
+[data-testid="app-footer"] [data-testid="share-copy-button"].bg-emerald-400:hover,
+.dark [data-testid="app-footer"] [data-testid="share-copy-button"].bg-emerald-400:hover { color: #0F172A !important; background-color: #34D399 !important; }
 
 @keyframes resultBounce {
   0% { transform: scale(0); }

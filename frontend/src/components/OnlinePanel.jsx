@@ -1,3 +1,4 @@
+import { motion } from "framer-motion";
 import { TickingNumber, CountryFlags, flagOf } from "./OnlineBits";
 
 // Round 69: a small, discreet online-players panel that sits beside the hero instead of
@@ -98,14 +99,18 @@ export function OnlinePanel({
             others.map((u, i) => {
               const selected = selectedExplorers.includes(u.key);
               return (
-                <div key={u.key || i} className={`flex items-center gap-2 border-2 px-2 py-1.5 ${u.busy ? "border-slate-900/15 bg-slate-100 opacity-60" : selected ? "border-slate-900 bg-emerald-100" : "border-slate-900/20 bg-slate-50"}`} data-testid={`online-player-${i}`}>
+                <div key={u.key || i} className={`flex items-center gap-2 border-2 px-2 py-1.5 ${u.busy ? "border-slate-900/15 bg-rose-50" : selected ? "border-slate-900 bg-emerald-100" : "border-slate-900/20 bg-slate-50"}`} data-testid={`online-player-${i}`}>
                   {!u.busy ? (
                     <button data-testid={`select-explorer-${i}`} onClick={() => toggleExplorer(u)} aria-label={`Pick ${u.name}`} className={`w-5 h-5 shrink-0 border-2 border-slate-900 flex items-center justify-center font-bold text-xs ${selected ? "bg-emerald-400" : "bg-white hover:bg-emerald-100"}`}>{selected ? "✓" : ""}</button>
                   ) : <span className="w-5 shrink-0" />}
-                  <span className="text-lg shrink-0">{String(u.avatar || "🦊").startsWith("http") ? "🧭" : u.avatar}</span>
+                  {u.busy ? (
+                    <motion.span animate={{ scale: [1, 1.2, 1] }} transition={{ repeat: Infinity, duration: 1.6 }} className="text-2xl shrink-0 leading-none" data-testid={`busy-snake-${i}`} title="In a game!">🐍</motion.span>
+                  ) : (
+                    <span className="text-lg shrink-0">{String(u.avatar || "🦊").startsWith("http") ? "🧭" : u.avatar}</span>
+                  )}
                   <div className="flex-1 min-w-0">
                     <div className="font-display font-bold text-xs truncate">{u.name}</div>
-                    <div className="text-[10px] font-semibold text-slate-500">{flagOf(u.country)}{u.guest ? "guest" : ""}{u.busy ? " · 🎮 busy" : ""}</div>
+                    <div className="text-[10px] font-semibold text-slate-500">{flagOf(u.country)}{u.guest ? "guest" : ""}{u.busy ? " · in a game" : ""}</div>
                   </div>
                   {!u.busy && (
                     <button data-testid={`challenge-button-${i}`} onClick={() => openChallengePicker(u)} disabled={challenging === u.key} className="toy-btn bg-emerald-400 px-2 py-1 font-display font-bold text-[10px] hover:bg-slate-900 hover:text-white shrink-0">
@@ -195,10 +200,14 @@ export function OnlinePanel({
                 {!isMe && !u.busy ? (
                   <button data-testid={`select-explorer-${i}`} onClick={() => toggleExplorer(u)} aria-label={`Pick ${u.name}`} className={`w-5 h-5 shrink-0 border-2 border-slate-900 flex items-center justify-center font-bold text-xs ${selected ? "bg-emerald-400" : "bg-white hover:bg-emerald-100"}`}>{selected ? "✓" : ""}</button>
                 ) : <span className="w-5 shrink-0" />}
-                <span className="text-lg shrink-0">{String(u.avatar || "🦊").startsWith("http") ? "🧭" : u.avatar}</span>
+                {u.busy ? (
+                  <motion.span animate={{ scale: [1, 1.2, 1] }} transition={{ repeat: Infinity, duration: 1.6 }} className="text-2xl shrink-0 leading-none" data-testid={`busy-snake-${i}`} title="In a game!">🐍</motion.span>
+                ) : (
+                  <span className="text-lg shrink-0">{String(u.avatar || "🦊").startsWith("http") ? "🧭" : u.avatar}</span>
+                )}
                 <div className="flex-1 min-w-0">
                   <div className="font-display font-bold text-xs truncate">{u.name}{isMe ? " (You)" : ""}</div>
-                  <div className="text-[10px] font-semibold text-slate-500" data-testid={`online-status-${i}`}>{flagOf(u.country)}{u.guest ? "guest" : ""}{u.busy ? " · 🎮 busy" : ""}</div>
+                  <div className="text-[10px] font-semibold text-slate-500" data-testid={`online-status-${i}`}>{flagOf(u.country)}{u.guest ? "guest" : ""}{u.busy ? " · in a game" : ""}</div>
                 </div>
                 {!isMe && !u.busy && (
                   <button data-testid={`challenge-button-${i}`} onClick={() => openChallengePicker(u)} disabled={challenging === u.key} className="toy-btn bg-emerald-400 px-2 py-1 font-display font-bold text-[10px] hover:bg-slate-900 hover:text-white shrink-0">

@@ -26,6 +26,11 @@ export const THEME_RULES = {
     snakes: { 99: 77, 91: 52, 85: 31, 63: 19, 45: 27, 33: 7 },
     ladders: { 6: 25, 12: 35, 21: 42, 29: 74, 50: 66, 69: 89, 77: 96 },
   },
+  // Round 110: Umbrella Skies — Edwardian London rooftops, flying umbrellas and kites
+  umbrella: {
+    snakes: { 98: 64, 95: 56, 87: 33, 62: 18, 48: 26, 34: 8 },
+    ladders: { 4: 23, 9: 31, 18: 43, 27: 75, 51: 67, 70: 91, 80: 99 },
+  },
 };
 
 // Real snake species per board — hover a snake to learn its name!
@@ -68,6 +73,10 @@ export const SNAKE_SPECIES = {
   party: [
     { name: "Green Tree Python", fact: "Coils into neat party loops on branches!", body: "#34C759", pattern: "plain", belly: "#D8F0C0" },
     { name: "Rattlesnake", fact: "Shakes its tail like a maraca at the party!", body: "#A08A5A", pattern: "diamonds", belly: "#EBDCB0", diamondColor: "#4A3A1A", rattle: true },
+  ],
+  umbrella: [
+    { name: "Common European Adder", fact: "Slips between the London chimneys on foggy days!", body: "#5A5F66", pattern: "diamonds", belly: "#C8CDD4" },
+    { name: "Smooth Snake", fact: "Britain's rarest snake — gentle and shy.", body: "#8A7A6A", pattern: "plain", belly: "#E4DCC8" },
   ],
 };
 
@@ -242,6 +251,7 @@ const DARK_THEME_OVERRIDES = {
   underwater: { surface: "#02201C", cellA: "#093F38", cellB: "#0E5047", snake: "#2DD4BF", ladder: "#FBBF24" },
   classic: { surface: "#3F2D12", cellA: "#5C451C", cellB: "#6B5224", snake: "#4ADE80", ladder: "#FBBF24" },
   party: { surface: "#12021F", cellA: "#2A0A45", cellB: "#371058", snake: "#E879F9", ladder: "#FACC15" },
+  umbrella: { surface: "#14102A", cellA: "#2B2450", cellB: "#382F63", snake: "#F472B6", ladder: "#FBBF24" },
 };
 
 export function isDarkMode() {
@@ -452,6 +462,26 @@ THEMES.party = {
   mascot: "🪩",
   darkSurface: true, // dark only in the app's own dark mode
   image: "https://images.unsplash.com/photo-1533174072545-7a4b6ad7a6c3?crop=entropy&cs=srgb&fm=jpg&q=85&w=940",
+};
+
+// Round 110: Umbrella Skies — an original world inspired by Edwardian London rooftops:
+// flying umbrellas, kites, chimney sweeps' brushes, a carousel and sugar-spoon sparkles.
+// Soft sky blues and pinks. Ladders feel like flying umbrellas and kite strings.
+THEMES.umbrella = {
+  key: "umbrella",
+  name: "Umbrella Skies",
+  place: "London Rooftops",
+  flag: "☂️",
+  accent: "#60A5FA",
+  secondary: "#F472B6",
+  surface: "#EFF6FF",
+  cellA: "#DBEAFE",
+  cellB: "#FCE7F3",
+  snake: "#BE185D",
+  ladder: "#2563EB",
+  badge: "Flying Umbrellas & Kite-String Ladders",
+  mascot: "☂️",
+  image: "https://images.unsplash.com/photo-1513635269975-59663e0ac1ad?crop=entropy&cs=srgb&fm=jpg&q=85&w=940",
 };
 
 export const COUNTRIES = ["🌍", "🇪🇬", "🇯🇵", "🇧🇷", "🇺🇸", "🇬🇧", "🇮🇳", "🇦🇺", "🇨🇦", "🇫🇷", "🇩🇪", "🇪🇸", "🇲🇽", "🇰🇷", "🇿🇦", "🇳🇴"];

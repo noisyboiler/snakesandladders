@@ -605,3 +605,102 @@ Give each guest (anonymous player) a random animal avatar instead of always the 
 "Shake Rattle Sound: Play a little dice-rattle sound while players shake their phone"
 - Decided (user let us choose): on phones only, hide the decorative dice in the big hero board picture at the top of the home page (Round 97 "remove the dice image on mobile"). Keep the "Tap to play!" box and the in-game dice/tap-to-roll.
 - Rattle sound plays while shaking, respects mute, stops when the roll happens (no looping).
+
+## Round 102 (user request, verbatim)
+"remove the "signed in as" box"
+- Remove the "Signed in as ..." box wherever it appears. Sign-out, "My Face" and "Pick a Unique Name" must still be reachable (e.g. from the header).
+
+## Round 103 (user request, verbatim)
+replace "spacebar rolls the dice" with "spacebar or a shake rolls the dice"
+- The hint under the play buttons becomes: "start a game. spacebar or a shake rolls the dice. good luck!" Same text on desktop and phone.
+
+## Round 104 (user request, verbatim)
+"remove the rollover colour from the footer"
+"keep the entire site the same width"
+- Footer: remove the colour change when hovering over footer links/buttons.
+- Every section and page should use one consistent content width (e.g. the hero currently looks narrower than the sign-in section and header). Pick one width and apply it site-wide, on all pages, while staying responsive on phones.
+
+## Round 105 (user request, verbatim)
+"create an angry goblin character that pops up and challenges people to a game"
+- Keep him child-friendly: a cartoon, grumpy-funny goblin, not scary. He pops up now and then with a cheeky challenge line; players can accept (starts a game against the Goblin as a robot opponent) or dismiss him. He shouldn't pop up mid-game or too often.
+
+## Round 106 (user request, verbatim)
+"when a player finds 6 different snakes give them 50 coins"
+- Uses the existing snake collection (snakes found/clicked during games). When a player's collection reaches 6 different snake species, award 50 coins once, with a happy celebration. Guests get it too under the guest-coins rule (kept when they sign in on the same device).
+- Round 105 addition (user): "bragging rights. count goblins slain." No coins or badge for beating the Goblin; instead keep a "Goblins slain" count for each player and show it (e.g. on My Face / profile, and in the win message).
+- Round 105 addition (agreed with user): add a small public "Top Goblin Slayers" list showing the players with the most goblins slain (chosen name, avatar and flag only, never email or surname). Signed-in players only, like the other rankings.
+- Round 104 update (user, verbatim): "remove the rollover effect on the footer. shake the footer when rollover instead."
+  - Replace all current footer hover effects (colour etc.) with a short, playful shake. Default: the footer link/button being hovered gives a quick wiggle (not continuous, not dizzying). Phones have no hover, so nothing changes there.
+
+## Round 107 (user request, verbatim)
+"if a user is in a game, show a giant snake by their nae" (name)
+- In the Online now list (and anywhere players are listed with a busy/in-game status), show a big, eye-catching snake icon next to the name of anyone currently in a game. It replaces or sits alongside the existing busy marker; busy players still can't be selected.
+
+## Round 108 (user request, verbatim)
+"make the signed in users icon really shiny as it gets lost on the board"
+- On the game board, the current player's own token (the person on this device) should be really shiny and easy to spot on every world theme, in light and dark mode, including fullscreen and phones. This builds on the existing bigger, glowing player icon, which isn't standing out enough. Other players' tokens stay as they are.
+- Round 108 update (user, verbatim): "make users icon a pentangle and make a noise when the user moves the mouse over it. make it glow and expand. it's hard to see it on the board."
+  - The player's own token on the board becomes a five-pointed star shape (their avatar can sit inside it), really shiny, glowing and expanding (pulsing) so it stands out on every board.
+  - Hovering the mouse over it plays a short, friendly sound (respects mute, plays once per hover, never loops) and makes it glow and grow a bit more. Phones have no hover, so no sound there.
+
+## Round 109 (user request, verbatim — supersedes Round 103 wording)
+replace "spacebar" with "spacebar or a solid shake"
+- The hint under the play buttons becomes exactly: "start a game. spacebar or a solid shake rolls the dice. good luck!" Same on desktop and phone.
+
+## Round 110 (user request, verbatim)
+"create a Mary Poppins board theme"
+- Mary Poppins is a protected Disney/P.L. Travers character and name, so build an inspired original theme instead, without the name, character likeness, songs or quotes: working name "London Rooftops" — Edwardian London rooftops and chimneys, flying umbrellas, kites, chimney sweeps' brushes, a carousel, sugar-spoon sparkles, soft sky blues and pinks. Ladders = flying umbrellas/kite strings feel; snakes stay real snakes like other worlds. Light and dark versions, its own world page, sitemap entry, and part of random instant games like the others. (Final name pending user's pick.)
+- Round 110 decision (user): name the new world "Umbrella Skies".
+
+## Round 111 (user request, verbatim)
+"put the players name above the footer in bold and brave copy"
+- Just above the footer on every page, show the current player's name (chosen name if signed in, random guest name if not) big and bold, with a short brave line around it, e.g. "STELLAR LION 99 — THE WORLD AWAITS YOUR ROLL!". Child-friendly, fits the site style, and works on phones.
+
+## Round 112 (user request, verbatim)
+"prefix player name in header with "playing as: ""
+- Wherever the player's name shows in the header, show it as "playing as: <name>" (works for signed-in names and guest names; fits on phones).
+
+## Round 113 (user request, verbatim)
+"when playing Goblin make sure that the robot is called Goblin"
+- In a game started from the Goblin's challenge, the robot opponent's name must show as "Goblin" everywhere (board, turn overlay, race positions, winner screen, history), not a random robot name.
+
+## Round 114 (agreed with user)
+Grumple the Goblin should pop up rarely, as a surprise every few visits (not once every visit). Pick a sensible rhythm, e.g. roughly 1 in 3–4 visits, never twice in a row on back-to-back visits.
+
+## Round 115 (user request, verbatim)
+""history of snakes and ladders" should just link to wiki"
+- Replace the AI-powered history popup in the footer with a plain link to https://en.wikipedia.org/wiki/Snakes_and_ladders (opens in a new tab). Remove the AI popup.
+
+## Round 116 (user request, verbatim — leftover from Round 104)
+"the light rollover effect on footer needs to go"
+- There is still a light/highlight effect when hovering footer items (background, brightness, underline, opacity or similar). Remove every hover lighting effect in the footer, including the footer share buttons and the dark theme. Keep only the quick wiggle.
+
+## Round 117 (user request, verbatim — refines Round 112)
+"player nae should be at the very rop of the page" (player name should be at the very top of the page)
+- Show "playing as: <name>" at the very top of every page, above everything else (above or as the first line of the header), clearly visible on desktop and phones, for signed-in players and guests.
+
+## Round 118 (user request, verbatim)
+"flash best roll when in full screen"
+- In full screen, the existing best-roll hint (the ideal roll needed) should flash / pulse to catch the eye before the player rolls, so it isn't missed. Readable in light and dark mode, on desktop and phone, without covering the board or dice.
+
+## Round 119 (user request, verbatim)
+"the game invites need to be massive and in the centre of the screen for 5 seconds"
+- When a player receives a game challenge/invite, show it massive in the centre of the screen for 5 seconds (with Accept / Decline usable straight away, plus the inviter's name, avatar and flag). After 5 seconds it shrinks to the current smaller invite box so they can still accept until the existing 60-second expiry. Works on desktop, phone and in full screen; plays the usual invite sound once, respecting mute.
+
+## Round 120 (user request, verbatim)
+"when select number of robots, keep that selection highlighted"
+"same with squares selection"
+- In game setup, the chosen robot count (1–9) and the chosen board length (number of squares, 30–100) must stay clearly highlighted after being picked, so the player can see their choice at a glance. Works in light and dark mode, desktop and phone.
+
+## Round 121 (user request, verbatim)
+"keep a record of anon players in the admin"
+- In the owner-only /admin page, add a Guests section listing anonymous players: random guest name, animal, first seen, last seen, games played, wins, guest coins, and whether they later signed up (and as whom). Searchable like the registered players list. Keep it minimal: no IP addresses or location tracking beyond what the game already has. Owner-only, as the rest of /admin.
+
+## Round 122 (user report, verbatim — fix to Round 118)
+"full screen mode does not clealy tell the player what the best roll is"
+- In full screen the best-roll hint is still not clear. Make it big, plain and unmissable before each of the player's rolls, in words a child understands, e.g. "Your best roll: 4 🎯" plus why ("climbs the ladder to 38!" / "dodges the snake!"). High contrast on every world and in dark mode, desktop and phone, never hidden behind the board, dice or standings.
+
+## Round 123 (user, verbatim — TOP PRIORITY, repeated complaint)
+"remove the rollever on footer!!!!!"
+"dark mode footer rollover needs to go"
+- Orchestrator checked preview: hovering a footer share button changes it from white background/dark text to transparent background/white text. Remove ALL hover/focus colour, background, opacity, shadow, underline and brightness changes on EVERY footer element (share buttons row, Copy Link, bottom text links, logo) in light AND dark mode. Keep only the quick wiggle. Verify by comparing computed styles before/after hover on every footer item in both modes.

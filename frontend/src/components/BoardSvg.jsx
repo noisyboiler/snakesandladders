@@ -1,6 +1,23 @@
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
 import { mysteryMap, themeRules, themePalette, isDarkMode, snakeSpecies } from "../gameLogic";
 import { useDarkTick } from "../useDarkMode";
+import { sfx } from "../sounds";
+
+// Round 108: the current player's own token is a five-pointed star (pentangle) — shiny,
+// glowing and pulsing so it stands out on every board. Hover plays a short friendly
+// sound (once per hover) and grows the glow a bit more. Other players stay circles.
+function starPoints(cx, cy, spikes, outerR, innerR) {
+  let path = "";
+  let rot = -Math.PI / 2;
+  const step = Math.PI / spikes;
+  for (let i = 0; i < spikes; i++) {
+    path += `${i === 0 ? "M" : "L"}${cx + Math.cos(rot) * outerR},${cy + Math.sin(rot) * outerR} `;
+    rot += step;
+    path += `L${cx + Math.cos(rot) * innerR},${cy + Math.sin(rot) * innerR} `;
+    rot += step;
+  }
+  return path + "Z";
+}
 
 const MYSTERY_ICONS = { lucky: "🎁", freeze: "🧊", swap: "🌀", shield: "🛡️", double: "🎲", teleport: "🌟" };
 
@@ -12,6 +29,7 @@ function cellPos(n, rows) {
 }
 
 export function BoardSvg({ theme, players, turn, meIdx = null, onSnakeClick, size = 100 }) {
+  const hoverPlayedRef = useRef(false);
   useDarkTick();
   const t = themePalette(theme);
   const { snakes: SNAKES, ladders: LADDERS } = themeRules(theme, size);
@@ -227,20 +245,49 @@ export function BoardSvg({ theme, players, turn, meIdx = null, onSnakeClick, siz
         const isTurn = turn === i;
         const isMe = meIdx === i;
         const r = isMe ? (isTurn ? 2.9 : 2.5) : isTurn ? 2.2 : 1.7;
+        const tx = cx + offX;
+        const ty = cy + offY;
+        if (isMe) {
+          // shiny five-pointed star for the current player — glows and pulses on every board
+          const outer = r + 1.1;
+          const inner = (r + 1.1) * 0.48;
+          const pts = starPoints(tx, ty, 5, outer, inner);
+          return (
+            <g
+              key={`p${i}`}
+              data-testid={`board-token-${i}`}
+              data-mine="true"
+              style={{ cursor: "pointer" }}
+              onMouseEnter={() => { sfx.press(); }}
+            >
+              <circle cx={tx} cy={ty} r={outer + 1.6} fill="#FDE68A" opacity="0.45">
+                <animate attributeName="r" values={`${outer + 1.0};${outer + 2.2};${outer + 1.0}`} dur="1.6s" repeatCount="indefinite" />
+                <animate attributeName="opacity" values="0.55;0.15;0.55" dur="1.6s" repeatCount="indefinite" />
+              </circle>
+              <circle cx={tx} cy={ty} r={outer + 0.7} fill="none" stroke="#FBBF24" strokeWidth="0.7" opacity="0.95">
+                <animate attributeName="r" values={`${outer + 0.4};${outer + 1.2};${outer + 0.4}`} dur="1.6s" repeatCount="indefinite" />
+              </circle>
+              <path d={pts} fill="#FBBF24" stroke="#B45309" strokeWidth="0.5" opacity="0.98" />
+              <path d={starPoints(tx, ty, 5, outer * 0.72, inner * 0.72)} fill={p.color} stroke="#0F172A" strokeWidth="0.3" opacity="0.9" />
+              <text x={tx} y={ty + 1.2} fontSize={isTurn ? 3.4 : 3.1} textAnchor="middle">{p.avatar}</text>
+              {p.shield && <circle cx={tx} cy={ty} r={outer + 0.6} fill="none" stroke="#38BDF8" strokeWidth="0.55" strokeDasharray="1.1 0.8" />}
+            </g>
+          );
+        }
         return (
           <g key={`p${i}`} data-testid={`board-token-${i}`}>
             {isTurn && (
               <>
-                <circle cx={cx + offX} cy={cy + offY} r={r + 0.9} fill="none" stroke="#FBBF24" strokeWidth="0.55" opacity="0.9">
+                <circle cx={tx} cy={ty} r={r + 0.9} fill="none" stroke="#FBBF24" strokeWidth="0.55" opacity="0.9">
                   <animate attributeName="r" values={`${r + 0.6};${r + 1.4};${r + 0.6}`} dur="1.2s" repeatCount="indefinite" />
                   <animate attributeName="opacity" values="0.9;0.25;0.9" dur="1.2s" repeatCount="indefinite" />
                 </circle>
-                <circle cx={cx + offX} cy={cy + offY} r={r + 0.4} fill="#FBBF24" opacity="0.35" />
+                <circle cx={tx} cy={ty} r={r + 0.4} fill="#FBBF24" opacity="0.35" />
               </>
             )}
-            <circle cx={cx + offX} cy={cy + offY} r={r} fill={p.color} stroke={isTurn ? "#B45309" : "#0F172A"} strokeWidth={isTurn ? 0.6 : 0.45} />
-            <text x={cx + offX} y={cy + offY + 1.1} fontSize={isMe ? (isTurn ? 3.4 : 3.1) : isTurn ? 2.7 : 2.2} textAnchor="middle">{p.avatar}</text>
-            {p.shield && <circle cx={cx + offX} cy={cy + offY} r={r + 0.6} fill="none" stroke="#38BDF8" strokeWidth="0.55" strokeDasharray="1.1 0.8" />}
+            <circle cx={tx} cy={ty} r={r} fill={p.color} stroke={isTurn ? "#B45309" : "#0F172A"} strokeWidth={isTurn ? 0.6 : 0.45} />
+            <text x={tx} y={ty + 1.1} fontSize={isTurn ? 2.7 : 2.2} textAnchor="middle">{p.avatar}</text>
+            {p.shield && <circle cx={tx} cy={ty} r={r + 0.6} fill="none" stroke="#38BDF8" strokeWidth="0.55" strokeDasharray="1.1 0.8" />}
           </g>
         );
       })}
