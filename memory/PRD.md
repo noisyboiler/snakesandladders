@@ -558,6 +558,11 @@
 - Round 100 — quick button "Instant Game vs Robots" → "Instant Game!"
 - Verified: all three renames show on the home page (desktop), shake rolled in a robot game
 
+## Implemented (2026-12-28, Round 101 — hide hero dice on phones + shake rattle sound)
+- On phones only, the decorative dice in the home hero board picture is hidden so the screen feels cleaner (kept on desktop; the "Tap to play!" box and in-game dice are untouched)
+- Shaking the phone now plays a little dice-rattle sound while shaking — it respects the mute switch and stops the moment the roll happens (no looping)
+- Verified: hero dice `display: none` at 390px and `block` at 1366px; synthetic shake rolled the dice and the sound log shows the rattle starting and stopping with the roll
+
 ## Backlog (prioritized)
 - OAuth sign-ins: awaiting each provider's free developer-app secrets (Microsoft/Discord/GitHub/Twitch/X) — code is ready, buttons appear when keys are set
 - Passkeys: full create/get flow needs a real device authenticator to test end-to-end (not testable headless); begin/complete endpoints verified

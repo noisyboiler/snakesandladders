@@ -599,3 +599,9 @@ Give each guest (anonymous player) a random animal avatar instead of always the 
 ## Round 100 (user request, verbatim)
 "replace "instant game vs robots" with "Instant Game!""
 - Rename the "Instant Game vs Robots" button to "Instant Game!" everywhere it appears.
+
+## Round 101 (user request, verbatim)
+"Hide Phone Dice: Hide the dice picture you choose on phones so the screen feels cleaner"
+"Shake Rattle Sound: Play a little dice-rattle sound while players shake their phone"
+- Decided (user let us choose): on phones only, hide the decorative dice in the big hero board picture at the top of the home page (Round 97 "remove the dice image on mobile"). Keep the "Tap to play!" box and the in-game dice/tap-to-roll.
+- Rattle sound plays while shaking, respects mute, stops when the roll happens (no looping).

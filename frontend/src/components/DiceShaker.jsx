@@ -121,6 +121,7 @@ export function DiceShaker({ canRoll, label, onRelease, externalFace, tumbling, 
       if (now - lastShake.current < 1500) return; // one roll per shake, never a flurry
       lastShake.current = now;
       if (!isVisible()) return;
+      sfx.rattleStop(); // the roll ends the rattle — never loops
       sfx.shakeTick();
       rollOnce();
     };
@@ -128,7 +129,10 @@ export function DiceShaker({ canRoll, label, onRelease, externalFace, tumbling, 
       const a = e.accelerationIncludingGravity || e.acceleration;
       if (!a) return;
       const mag = Math.sqrt((a.x || 0) ** 2 + (a.y || 0) ** 2 + (a.z || 0) ** 2);
-      if (lastMag.current !== null && Math.abs(mag - lastMag.current) > 9) fireShakeRoll();
+      if (lastMag.current !== null && Math.abs(mag - lastMag.current) > 9) {
+        if (canRoll) sfx.rattleStart(); // Round 101: rattle while shaking, stops on the roll
+        fireShakeRoll();
+      }
       lastMag.current = mag;
     };
     const enable = () => {
@@ -162,7 +166,7 @@ export function DiceShaker({ canRoll, label, onRelease, externalFace, tumbling, 
     } else {
       enable(); // Android, already-granted iPhones, desktops with sensors
     }
-    return () => { if (listener) window.removeEventListener("devicemotion", listener); };
+    return () => { if (listener) window.removeEventListener("devicemotion", listener); sfx.rattleStop(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [canRoll, holding]);
 

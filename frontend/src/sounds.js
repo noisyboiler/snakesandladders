@@ -98,6 +98,18 @@ export const sfx = {
   _log(name) { if (typeof window !== "undefined" && window.__sfxLog) window.__sfxLog.push([name, Math.round(performance.now())]); },
   click() { sfx._log("click"); tone(660, 0.08, "triangle", 0.12); },
   shakeTick() { sfx._log("tick"); noise(0.05, 0.1); tone(300 + Math.random() * 300, 0.05, "square", 0.05); },
+  // Round 101: a little dice-rattle while the phone is being shaken. Starts on the
+  // shake, stops the moment the roll happens (or the shake settles) — never loops.
+  rattleStart() {
+    if (sfx._rattleTimer) return; // already rattling
+    sfx._log("rattle");
+    const burst = () => { noise(0.04, 0.12); tone(400 + Math.random() * 500, 0.04, "square", 0.06); };
+    burst();
+    sfx._rattleTimer = setInterval(burst, 110);
+  },
+  rattleStop() {
+    if (sfx._rattleTimer) { clearInterval(sfx._rattleTimer); sfx._rattleTimer = null; }
+  },
   roll() { sfx._log("roll"); pick(ROLL_SOUNDS)(); },
   step() { sfx._log("step"); tone(520 + Math.random() * 80, 0.09, "triangle", 0.12); },
   ladder() { sfx._log("ladder"); pick(HAPPY_SOUNDS)(); },

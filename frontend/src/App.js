@@ -354,7 +354,8 @@ function Hero({ onPlay, onQuickStart, onWorldStart }) {
               </div>
               <MiniBoard />
             </div>
-            <div className="absolute -bottom-8 -left-10 bg-white border-[3px] border-slate-900 rounded-2xl p-3 shadow-[0_5px_0_0_rgba(15,23,42,0.9)] dice-perspective -rotate-6">
+            {/* Round 101: hidden on phones so the screen feels cleaner */}
+            <div className="hidden sm:block absolute -bottom-8 -left-10 bg-white border-[3px] border-slate-900 rounded-2xl p-3 shadow-[0_5px_0_0_rgba(15,23,42,0.9)] dice-perspective -rotate-6" data-testid="hero-dice-decoration">
               <DiceFace value={5} size={72} />
             </div>
           </div>
