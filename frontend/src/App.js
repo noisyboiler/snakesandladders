@@ -653,6 +653,35 @@ function StandingsRow({ p, rank, boardLen, isTurn, isYou, delta, compact }) {
   );
 }
 
+// Round 66: a number that pops briefly whenever it changes, so counts feel live.
+function TickingNumber({ value, testid, className = "" }) {
+  const [bump, setBump] = useState(false);
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) { first.current = false; return; }
+    setBump(true);
+    const t = setTimeout(() => setBump(false), 500);
+    return () => clearTimeout(t);
+  }, [value]);
+  return (
+    <span data-testid={testid} className={`inline-block transition-transform duration-300 ${bump ? "scale-125" : "scale-100"} ${className}`}>
+      {value}
+    </span>
+  );
+}
+
+// Round 66: a row of flags for the countries players are online from right now.
+function CountryFlags({ countries, testid }) {
+  if (!countries || !countries.length) return null;
+  return (
+    <div className="flex items-center justify-center gap-1.5 flex-wrap" data-testid={testid}>
+      {countries.map((c, i) => (
+        <span key={i} className="text-xl" title="Online from here">{c}</span>
+      ))}
+    </div>
+  );
+}
+
 function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinRecorded }) {
   const { theme, mode } = config;
   const boardLen = config.boardSize || 100;
@@ -1814,6 +1843,7 @@ function Home() {
   const [onlineCount, setOnlineCount] = useState(null);
   const [anonCount, setAnonCount] = useState(0);
   const [signedCount, setSignedCount] = useState(0);
+  const [onlineCountries, setOnlineCountries] = useState([]);
   const [invite, setInvite] = useState(null); // {key,name,avatar,country,theme}
   const [challenging, setChallenging] = useState(null);
   const [selectedExplorers, setSelectedExplorers] = useState([]);
@@ -1844,6 +1874,7 @@ function Home() {
       if (typeof msg.count === "number") setOnlineCount(msg.count);
       if (typeof msg.anon_count === "number") setAnonCount(msg.anon_count);
       if (typeof msg.signed_count === "number") setSignedCount(msg.signed_count);
+      if (Array.isArray(msg.countries)) setOnlineCountries(msg.countries);
     } else if (msg.type === "live_games") {
       setLiveGames(msg.games || []);
     } else if (msg.type === "friend_found") {
@@ -2191,14 +2222,15 @@ function Home() {
                   <span data-testid="guest-online-count" className="font-display font-extrabold text-emerald-600">{onlineCount !== null ? `${onlineCount} explorer${onlineCount === 1 ? "" : "s"} online right now! ` : ""}</span>
                   Sign in to see who's online and challenge them to a game — or pick a few explorers for a group match!
                 </p>
-                <div className="flex items-center justify-center gap-3 mb-4 flex-wrap" data-testid="guest-online-breakdown">
-                  <span className="inline-flex items-center gap-1.5 bg-sky-100 border-2 border-slate-900 rounded-xl px-3 py-1.5 text-sm font-bold on-bright" data-testid="guest-signed-count">
-                    🧑‍🚀 {signedCount} signed-in explorer{signedCount === 1 ? "" : "s"}
+                <div className="flex items-center justify-center gap-3 mb-3 flex-wrap" data-testid="guest-online-breakdown">
+                  <span className="inline-flex items-center gap-1.5 bg-sky-100 border-2 border-slate-900 rounded-xl px-3 py-1.5 text-sm font-bold on-bright">
+                    🧑‍🚀 <TickingNumber value={signedCount} testid="guest-signed-count" /> signed-in explorer{signedCount === 1 ? "" : "s"}
                   </span>
-                  <span className="inline-flex items-center gap-1.5 bg-slate-100 border-2 border-slate-900 rounded-xl px-3 py-1.5 text-sm font-bold on-bright" data-testid="guest-anon-count">
-                    🕵️ {anonCount} anonymous explorer{anonCount === 1 ? "" : "s"}
+                  <span className="inline-flex items-center gap-1.5 bg-slate-100 border-2 border-slate-900 rounded-xl px-3 py-1.5 text-sm font-bold on-bright">
+                    🕵️ <TickingNumber value={anonCount} testid="guest-anon-count" /> anonymous explorer{anonCount === 1 ? "" : "s"}
                   </span>
                 </div>
+                <div className="mb-4"><CountryFlags countries={onlineCountries} testid="guest-online-countries" /></div>
                 <button data-testid="online-signin-button" onClick={onGoogle} className="toy-btn rounded-xl bg-emerald-400 px-6 py-3 font-display font-bold hover:bg-slate-900 hover:text-white">
                   Sign in to play together
                 </button>
@@ -2214,8 +2246,9 @@ function Home() {
                     <span className="relative inline-flex rounded-full h-3.5 w-3.5 bg-emerald-500"></span>
                   </span>
                   <h3 className="font-display font-bold text-xl">Explorers Online Now</h3>
-                  <span className="text-sm font-bold text-slate-500" data-testid="online-count">{onlineUsers.length + anonCount} online</span>
+                  <span className="text-sm font-bold text-slate-500"><TickingNumber value={onlineUsers.length + anonCount} testid="online-count" /> online</span>
                 </div>
+                <div className="mb-3"><CountryFlags countries={onlineCountries} testid="online-countries" /></div>
                 {friendCode && (
                   <div className="mb-4 flex flex-col sm:flex-row sm:items-center gap-3" data-testid="friend-code-section">
                     <div className="flex items-center gap-2 bg-amber-100 border-[3px] border-slate-900 rounded-xl px-4 py-2">
@@ -2321,7 +2354,7 @@ function Home() {
                         <div className="mt-4 flex items-center gap-3 border-[3px] border-dashed border-slate-900/40 rounded-2xl px-4 py-3 bg-slate-50" data-testid="anon-explorers-card">
                           <span className="text-2xl">🕵️</span>
                           <div>
-                            <div className="font-display font-bold on-bright" data-testid="anon-explorers-count">{anonCount} anonymous explorer{anonCount === 1 ? "" : "s"}</div>
+                            <div className="font-display font-bold on-bright"><TickingNumber value={anonCount} testid="anon-explorers-count" /> anonymous explorer{anonCount === 1 ? "" : "s"}</div>
                             <div className="text-xs font-semibold text-slate-500">Visiting without signing in — they can watch but can't be challenged.</div>
                           </div>
                         </div>

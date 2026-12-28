@@ -127,10 +127,14 @@ function scaleMap(map, size) {
   const f = size / 100;
   const out = {};
   const used = new Set();
+  // Round 66: keep roughly 100-square density so short boards stay easy to read.
+  // 100 uses ~7 of each; scale the count down with board size (min 2).
+  const target = Math.max(2, Math.round(Object.keys(map).length * f));
   Object.entries(map)
     .map(([a, b]) => [Number(a), Number(b)])
     .sort((x, y) => x[0] - y[0])
     .forEach(([a, b]) => {
+      if (Object.keys(out).length >= target) return;
       const from = Math.max(2, Math.round(a * f));
       const to = Math.max(1, Math.round(b * f));
       if (from >= size || to >= size || from === to || used.has(from) || used.has(to)) return;

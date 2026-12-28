@@ -411,3 +411,9 @@ Note: Round 63 (bigger, more exciting Race Positions) was interrupted before fin
 "show all Online players in the top section of the home page. group anonymous players into one field."
 Context: "Explorers Online Now" sits under the hero. Today signed-in viewers see the list of signed-in players (with challenge checkboxes); signed-out viewers see only a count and a sign-in prompt, with no names. "Anonymous players" = visitors who are online but not signed in — shown together as one entry (e.g. a count), not individually.
 - (Round 65 decision, user chose) Names of signed-in online players are shown only to signed-in viewers; signed-out visitors see counts only (no names).
+
+## Round 66 (user request, verbatim)
+- "Clearer Short Boards: Use fewer snakes and ladders on short boards so they stay easy to read"
+- "Live Online Count: Make the online numbers tick up and down as players come and go"
+- "Countries Online: Show a row of flags for the countries players are online from right now"
+Context: short boards (30–90 squares, Round 48) currently squeeze the full set of snakes and ladders in, so they pile on top of each other and ladders lie flat across rows (seen on 30, 50 and 60-square boards). The online counts are in "Explorers Online Now" (Round 65). Countries come from the flag each signed-in player picked; anonymous visitors have no flag. Names stay private for signed-out viewers (Round 65 decision).

@@ -393,6 +393,11 @@
 ## Implemented (2026-12-28, Round 65 — all online players shown, anonymous grouped)
 - "Explorers Online Now" now shows everyone online. Signed-in viewers see signed-in players individually (with challenge checkboxes) plus a single grouped "N anonymous explorers" card. Signed-out visitors now also connect, so they see live counts — a "N signed-in explorers" chip and an "N anonymous explorers" chip — but no names (per the privacy decision). The backend online_list now sends signed_count and anon_count, and only sends the players' names list to signed-in viewers. Anonymous visitors can't be challenged. Verified: guest view showed "2 explorers online right now! 🧑‍🚀 0 signed-in 🕵️ 2 anonymous", and a guest WS received counts only (no users field) while signed-in receive the names list
 
+## Implemented (2026-12-28, Round 66 — clearer short boards, live counts, country flags)
+- Short boards now use far fewer snakes and ladders (scaled to board size, keeping ~100-square density) so they stay easy to read and no longer pile up or lie flat: 30-square now uses 3 snakes + 3 ladders (was 7 + 6), 50/60-square use 5 + 5. Verified on a 30-square board
+- The online counts in "Explorers Online Now" now tick up and down with a pop animation as players come and go (a new TickingNumber on the total, signed-in and anonymous counts, for both signed-in and signed-out viewers)
+- A row of flags now shows the countries signed-in players are online from right now; anonymous visitors have no flag and names stay private for signed-out viewers (backend sends only the flag list, no names, to guests). Verified a signed-in connection received countries: ['🇧🇷'] and the names list, while guests get counts only
+
 ## Backlog (prioritized)
 - P0: none blocking
 - P1: Player profile page (trophy history, avatar pick, country flag pick so leaderboard shows real flags)

@@ -1403,11 +1403,18 @@ async def push_online_list():
               for k, u in online_users.items() if u.get("user_id")]
     anon = sum(1 for u in online_users.values() if not u.get("user_id"))
     total = len(online_users)
+    # Round 66: flags of the countries signed-in players are online from (no names — safe to share).
+    countries = []
+    for u in online_users.values():
+        if u.get("user_id"):
+            c = (u.get("country") or "").strip()
+            if c and c not in countries:
+                countries.append(c)
     for u in list(online_users.values()):
         try:
             # Signed-in viewers get names of signed-in players; everyone gets counts.
             # Guests (not signed in) receive no names — counts only.
-            payload = {"type": "online_list", "count": total, "signed_count": len(signed), "anon_count": anon}
+            payload = {"type": "online_list", "count": total, "signed_count": len(signed), "anon_count": anon, "countries": countries}
             if u.get("user_id"):
                 payload["users"] = signed
             await u["ws"].send_json(payload)
