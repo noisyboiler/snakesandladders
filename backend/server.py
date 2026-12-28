@@ -372,6 +372,7 @@ async def admin_guests(request: Request):
             if isinstance(d.get(k), datetime):
                 d[k] = d[k].isoformat()
         guests.append({
+            "token": d.get("token"),
             "name": d.get("name", "Explorer"),
             "animal": d.get("animal", "🦊"),
             "first_seen": d.get("first_seen"),
@@ -2054,6 +2055,84 @@ async def get_league():
         })
     entries.sort(key=lambda e: (-e["wins"], e["name"].lower()))
     return {"entries": entries}
+
+
+@api.get("/no-wins")
+async def get_no_wins():
+    # Round 127: every signed-up player who has never won a game. Same privacy rules as the
+    # league (chosen name / first name / "Snake"; never surname or email) and test accounts
+    # hidden. Public, child-friendly list.
+    users = await db.users.find({}, {"_id": 0, "user_id": 1, "name": 1, "name_chosen": 1, "avatar": 1, "country": 1, "email": 1, "is_test": 1}).to_list(2000)
+    entries = []
+    for u in users:
+        if is_test_account(u):
+            continue
+        display = public_name(u)
+        keys = {display.strip().lower()[:30]}
+        raw = str(u.get("name", "")).strip().lower()[:30]
+        if raw:
+            keys.add(raw)
+        stats = await db.player_stats.find({"name_key": {"$in": list(keys)}}, {"_id": 0, "wins": 1}).to_list(10)
+        wins = sum(s.get("wins", 0) for s in stats)
+        if wins > 0:
+            continue
+        avatar = str(u.get("avatar", "🦊"))
+        entries.append({
+            "name": display,
+            "avatar": avatar if avatar.startswith(("http", "/")) else avatar[:8],
+            "country": str(u.get("country", "🌍"))[:8],
+        })
+    entries.sort(key=lambda e: e["name"].lower())
+    return {"entries": entries}
+
+
+@api.delete("/admin/players/{user_id}")
+async def admin_delete_player(user_id: str, request: Request):
+    # Round 127: owner-only permanent delete of a registered player and all their data.
+    owner = await require_owner(request)
+    if user_id == owner["user_id"]:
+        raise HTTPException(status_code=400, detail="The owner account cannot be deleted")
+    target = await db.users.find_one({"user_id": user_id}, {"_id": 0, "user_id": 1, "name": 1, "name_chosen": 1})
+    if not target:
+        raise HTTPException(status_code=404, detail="Player not found")
+    # remove the player's data everywhere
+    keys = {str(target.get("name", "")).strip().lower()[:30]}
+    keys.add(public_name(target).strip().lower()[:30])
+    keys.discard("")
+    await db.users.delete_one({"user_id": user_id})
+    await db.user_sessions.delete_many({"user_id": user_id})  # signs them out
+    await db.reward_stats.delete_many({"user_id": user_id})
+    await db.game_history.delete_many({"user_id": user_id})
+    await db.snake_gifts.delete_many({"user_id": user_id})
+    await db.passkey_challenges.delete_many({"user_id": user_id})
+    await db.class_memberships.delete_many({"user_id": user_id})
+    if keys:
+        await db.player_stats.delete_many({"name_key": {"$in": list(keys)}})
+        await db.wins_log.delete_many({"name_key": {"$in": list(keys)}})
+    # remove from any friend lists
+    await db.friends.delete_many({"$or": [{"user_id": user_id}, {"friend_id": user_id}]})
+    # drop any live presence
+    for k in [k for k, u in online_users.items() if u.get("user_id") == user_id]:
+        online_users.pop(k, None)
+    http_presence.pop(user_id, None)
+    await push_online_list()
+    return {"ok": True}
+
+
+@api.delete("/admin/guests/{token}")
+async def admin_delete_guest(token: str, request: Request):
+    # Round 127: owner-only delete of an anonymous guest record and their coins/presence.
+    await require_owner(request)
+    token = token.strip()[:40]
+    await db.guests.delete_one({"token": token})
+    await db.reward_stats.delete_many({"user_id": f"guest-{token}"})
+    http_presence.pop(f"guest-{token}", None)
+    gkey = guest_key(token)
+    for k in [k for k, u in online_users.items() if not u.get("user_id") and (u.get("_raw_token") == token or u.get("_key") == gkey)]:
+        online_users.pop(k, None)
+    await push_online_list()
+    return {"ok": True}
+
 
 
 NAME_ADJECTIVES = ["Brave", "Swift", "Clever", "Mighty", "Jolly", "Lucky", "Cosmic", "Royal", "Wild", "Silent", "Golden", "Turbo", "Cheery", "Daring", "Magic", "Speedy", "Noble", "Sunny", "Frosty", "Merry", "Sneaky", "Grand", "Zesty", "Stellar"]

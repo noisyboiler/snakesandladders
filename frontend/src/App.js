@@ -2482,6 +2482,41 @@ function LeagueTable() {
   );
 }
 
+// ---------------- Round 127: signed-up players still chasing their first win ----------------
+function LoserList() {
+  const [entries, setEntries] = useState([]);
+  useEffect(() => {
+    let alive = true;
+    const load = () => {
+      fetch(`${API}/no-wins`, { credentials: "include" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => { if (alive && d && Array.isArray(d.entries)) setEntries(d.entries); })
+        .catch(() => {});
+    };
+    load();
+    const t = setInterval(load, 30000);
+    return () => { alive = false; clearInterval(t); };
+  }, []);
+  if (!entries.length) return null;
+  return (
+    <section data-testid="loser-list" className="bg-slate-900 text-white border-t border-slate-700 py-6">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6">
+        <div className="text-[11px] font-bold uppercase tracking-[0.25em] text-slate-500 mb-3">Loser List · {entries.length}</div>
+        <ul className="flex flex-wrap gap-2 max-h-40 overflow-y-auto" data-testid="loser-list-items">
+          {entries.map((e, i) => (
+            <li key={i} data-testid={`loser-${i}`} className="flex items-center gap-2 rounded-full border border-slate-700 bg-slate-800 px-3 py-1.5">
+              <LeagueAvatar avatar={e.avatar} />
+              <span className="text-xs font-semibold text-slate-200 max-w-[140px] truncate">{e.name}</span>
+              <span className="text-xs leading-none">{flagOf(e.country)}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  );
+}
+
+// ---------------- Home (orchestrates) ----------------
 // ---------------- Home (orchestrates) ----------------
 function Home() {
   const { user, checked, logout, updateName } = useAuth();
@@ -3477,6 +3512,8 @@ function Home() {
             </div>
             <LeagueTable />
           </footer>
+          {/* Round 127: signed-up players still chasing their first win */}
+          <LoserList />
           {/* Round 124: the very last thing on the page — every player online right now,
               signed-in and guests listed individually (never collapsed into a count) */}
           <OnlinePlayersList onlineUsers={onlineUsers} />

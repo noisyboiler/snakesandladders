@@ -54,6 +54,29 @@ function AdminBody() {
     return () => clearInterval(t);
   }, [load]);
 
+  // Round 127: owner-only delete of a player or guest, with an "Are you sure?" confirm.
+  const [deleting, setDeleting] = useState(null);
+  const deletePlayer = async (p) => {
+    if (!window.confirm(`Are you sure you want to delete ${p.name}? This removes their account and all their data.`)) return;
+    setDeleting(p.user_id);
+    try {
+      const r = await fetch(`${API}/admin/players/${encodeURIComponent(p.user_id)}`, { method: "DELETE", credentials: "include" });
+      if (r.ok) setPlayers((ps) => (ps || []).filter((x) => x.user_id !== p.user_id));
+      else alert("Couldn't delete that player.");
+    } catch { alert("Couldn't delete that player."); }
+    setDeleting(null);
+  };
+  const deleteGuest = async (g) => {
+    if (!window.confirm(`Are you sure you want to delete guest ${g.name}?`)) return;
+    setDeleting(g.token);
+    try {
+      const r = await fetch(`${API}/admin/guests/${encodeURIComponent(g.token)}`, { method: "DELETE", credentials: "include" });
+      if (r.ok) setGuests((gs) => (gs || []).filter((x) => x.token !== g.token));
+      else alert("Couldn't delete that guest.");
+    } catch { alert("Couldn't delete that guest."); }
+    setDeleting(null);
+  };
+
   if (error === "owner") {
     return (
       <section className="max-w-3xl mx-auto px-4 sm:px-6 py-16 text-center" data-testid="admin-denied">
@@ -153,6 +176,12 @@ function AdminBody() {
                 </div>
                 <span className="text-base">{p.country}</span>
                 <span className="text-xs font-bold px-2 py-1 rounded-lg border-2 bg-amber-100 border-amber-400 text-amber-800" data-testid={`admin-wins-${p.user_id}`}>🏆 {p.wins}</span>
+                <button
+                  data-testid={`admin-delete-player-${p.user_id}`}
+                  onClick={() => deletePlayer(p)}
+                  disabled={deleting === p.user_id}
+                  className="toy-btn shrink-0 bg-rose-500 text-white px-3 py-1.5 font-display font-bold text-xs border-2 border-slate-900 hover:bg-rose-600 disabled:opacity-50"
+                >{deleting === p.user_id ? "…" : "Delete"}</button>
               </div>
             ))}
           </div>
@@ -199,6 +228,12 @@ function AdminBody() {
                   <span className="text-xs font-bold px-2 py-0.5 rounded-lg border-2 bg-amber-100 border-amber-400 text-amber-800" data-testid={`admin-guest-wins-${i}`}>🏆 {g.wins}</span>
                   <span className="text-xs font-bold px-2 py-0.5 rounded-lg border-2 bg-emerald-100 border-emerald-400 text-emerald-800" data-testid={`admin-guest-coins-${i}`}>🪙 {g.coins}</span>
                 </div>
+                <button
+                  data-testid={`admin-delete-guest-${i}`}
+                  onClick={() => deleteGuest(g)}
+                  disabled={deleting === g.token}
+                  className="toy-btn shrink-0 bg-rose-500 text-white px-3 py-1.5 font-display font-bold text-xs border-2 border-slate-900 hover:bg-rose-600 disabled:opacity-50"
+                >{deleting === g.token ? "…" : "Delete"}</button>
               </div>
             ))}
           </div>

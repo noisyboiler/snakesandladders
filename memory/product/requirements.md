@@ -721,3 +721,9 @@ Grumple the Goblin should pop up rarely, as a surprise every few visits (not onc
 - In the footer, show a league table of every registered player ranked by wins (position, chosen name / first-name / "Snake" fallback, avatar, flag, wins). Same fair-play rules as the leaderboard: only robot and World Match wins count; same-device friend games don't.
 - Real players only (no seeded sample/bot entries). Guests aren't included, since their wins aren't saved to rankings.
 - Never show email or surname. Keep it tidy when the list gets long (e.g. a scrollable table), readable in light and dark mode, fits on phones, and no hover colour changes (footer rule).
+
+## Round 127 (user request, verbatim)
+"create a list of all the players that have never won a game at the bottom of the home page. let me delete them from the admin."
+- Home page bottom: a list of all signed-up players with zero wins, with a kind, child-friendly title such as "Still chasing their first win 🎯" (encouraging, not shaming). Same privacy rules (chosen name / first name / "Snake"; never surname or email); test accounts hidden; readable in light and dark mode; scrollable if long; fits on phones; no hover colour changes.
+- Admin (/admin, owner-only): add a Delete button for players (registered players, and guests in the Guests list). Ask "Are you sure?" before deleting. Deleting removes the player's account and their data (profile, coins, history, friends, gifts) and signs them out; they disappear from all public lists. Only the owner can do this (server-side check, 403 for anyone else). Owner account cannot be deleted.
+- Round 127 update (user, verbatim): call it the "Loser List". Use exactly "Loser List" as the title of the no-wins list.

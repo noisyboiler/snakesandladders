@@ -25,3 +25,6 @@
 - Wants a public 'Top Goblin Slayers' list (chose a).
 - New world named 'Umbrella Skies' (Mary Poppins-inspired, original).
 - Goblin frequency: rare surprise every few visits (user chose c).
+- Named the no-wins list "Loser List" (user decision; flagged once that kids may find it unkind).
+- Wants admin delete for both test/junk accounts and rule-breakers (chose c).
+- Declined an admin Block option; delete is enough for now (chose b).

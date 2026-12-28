@@ -4,3 +4,4 @@
 - For 11-13 class pilot: class leaderboard, class vs class world cup, teacher view
 - REJECTED: Meta/Facebook sign-in (user removed it). Never re-suggest.
 - REJECTED: friends-only watching option for Watch Live.
+- REJECTED: admin Block option (user said deleting is enough for now).
