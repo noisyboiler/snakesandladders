@@ -375,3 +375,8 @@ Context: applies to the "Play with Friends on This Device" mode. "Gifts" = snake
 - "Fair Rankings: Count only robot and World Match wins toward the leaderboard, World Cup and badges"
 - "make snakes more realistic and like the actual snake"
 Context: "winning photos" = the end-of-game Share/Download Picture (Round 43/47); it should include the realistic photos (Round 52) of each snake species on that game's board. "Make snakes more realistic" = the snakes drawn on the game boards (Round 40 species patterns) should look much more like the real species, matching their real photos. Fair Rankings: "Play with Friends on This Device" wins should not count.
+
+## Round 58 (user request, verbatim)
+- "Slithering Snakes: Add a gentle slithering movement to the snakes so the board feels alive"
+- "True Snake Colours: Give every species its real colours and markings so each snake is easy to tell apart"
+Context: seen on the Egypt board after Round 57 — the Egyptian Cobra and Horned Viper look almost identical (same orange-brown body, same round head) and blend into the yellow squares. Each species should match its real colours and markings (and its realistic photo from Round 52), on all 9 boards, in light and dark mode.

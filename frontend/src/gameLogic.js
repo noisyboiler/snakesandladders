@@ -32,41 +32,42 @@ export const THEME_RULES = {
 // body/pattern/belly drive the markings; pattern: "bands" | "diamonds" | "spots" | "stripes" | "plain"
 export const SNAKE_SPECIES = {
   egypt: [
-    { name: "Egyptian Cobra", fact: "The cobra on the pharaohs' crown!", body: "#B45309", pattern: "plain", belly: "#FDE68A" },
-    { name: "Horned Viper", fact: "Hides under the desert sand.", body: "#D97706", pattern: "spots", belly: "#FEF3C7" },
+    // Round 58: true colours so cobra (dark, hooded) and viper (sandy, spotted) never blur together
+    { name: "Egyptian Cobra", fact: "The cobra on the pharaohs' crown!", body: "#4A3418", pattern: "plain", belly: "#D8C48F", hood: true },
+    { name: "Horned Viper", fact: "Hides under the desert sand.", body: "#E3C489", pattern: "spots", belly: "#F8EDD0", horns: true },
   ],
   japan: [
-    { name: "Japanese Rat Snake", fact: "A gentle climber, often near temples.", body: "#16A34A", pattern: "plain", belly: "#D1FAE5" },
-    { name: "Tiger Keelback", fact: "Pretty flowers, but keep your distance!", body: "#EA580C", pattern: "bands", belly: "#FFEDD5" },
+    { name: "Japanese Rat Snake", fact: "A gentle climber, often near temples.", body: "#5B8C3E", pattern: "plain", belly: "#DCE8C4" },
+    { name: "Tiger Keelback", fact: "Pretty flowers, but keep your distance!", body: "#C97B2D", pattern: "bands", belly: "#F2D7A8", bandColor: "#3B2A18" },
   ],
   brazil: [
-    { name: "Green Anaconda", fact: "The heaviest snake in the world!", body: "#15803D", pattern: "spots", belly: "#BBF7D0" },
-    { name: "Rainbow Boa", fact: "Its scales shimmer like a rainbow.", body: "#A21CAF", pattern: "diamonds", belly: "#F5D0FE" },
+    { name: "Green Anaconda", fact: "The heaviest snake in the world!", body: "#2F5E33", pattern: "spots", belly: "#A8C89A", spotColor: "#14291A", thick: true },
+    { name: "Rainbow Boa", fact: "Its scales shimmer like a rainbow.", body: "#8E4BA0", pattern: "diamonds", belly: "#E8C9F0", shimmer: true },
   ],
   arctic: [
-    { name: "Common European Adder", fact: "The only snake tough enough for the far north!", body: "#334155", pattern: "diamonds", belly: "#CBD5E1" },
-    { name: "Grass Snake", fact: "A swimmer that loves cool ponds.", body: "#4D7C0F", pattern: "bands", belly: "#ECFCCB" },
+    { name: "Common European Adder", fact: "The only snake tough enough for the far north!", body: "#5A5F66", pattern: "diamonds", belly: "#C8CDD4" },
+    { name: "Grass Snake", fact: "A swimmer that loves cool ponds.", body: "#5E7A3A", pattern: "plain", belly: "#E4EDD0", collar: "#F5D90A" },
   ],
   space: [
-    { name: "California Kingsnake", fact: "Wears space-suit stripes and eats other snakes!", body: "#1F2937", pattern: "bands", belly: "#F9FAFB" },
-    { name: "Corn Snake", fact: "Rocket-orange and very friendly.", body: "#EA580C", pattern: "diamonds", belly: "#FED7AA" },
+    { name: "California Kingsnake", fact: "Wears space-suit stripes and eats other snakes!", body: "#1A1A1E", pattern: "bands", belly: "#F5F5F0", bandColor: "#F5F5F0" },
+    { name: "Corn Snake", fact: "Rocket-orange and very friendly.", body: "#E8792E", pattern: "diamonds", belly: "#FBD9AE", diamondColor: "#B3401A" },
   ],
   safari: [
-    { name: "African Rock Python", fact: "Africa's biggest snake — over 6 metres!", body: "#713F12", pattern: "diamonds", belly: "#FDE68A" },
-    { name: "Black Mamba", fact: "The fastest snake on Earth.", body: "#27272A", pattern: "plain", belly: "#D4D4D8" },
-    { name: "Boomslang", fact: "A bright green tree snake.", body: "#16A34A", pattern: "plain", belly: "#BBF7D0" },
+    { name: "African Rock Python", fact: "Africa's biggest snake — over 6 metres!", body: "#7A5A30", pattern: "diamonds", belly: "#E2CFA0", diamondColor: "#3D2A12", thick: true },
+    { name: "Black Mamba", fact: "The fastest snake on Earth.", body: "#3A3F45", pattern: "plain", belly: "#9AA0A8" },
+    { name: "Boomslang", fact: "A bright green tree snake.", body: "#4CAF50", pattern: "plain", belly: "#D5E8B8", bigEyes: true },
   ],
   underwater: [
-    { name: "Yellow-bellied Sea Snake", fact: "Lives its whole life in the ocean!", body: "#EAB308", pattern: "plain", belly: "#FEF9C3" },
-    { name: "Banded Sea Krait", fact: "Striped like a lighthouse and a great diver.", body: "#1E3A8A", pattern: "bands", belly: "#DBEAFE" },
+    { name: "Yellow-bellied Sea Snake", fact: "Lives its whole life in the ocean!", body: "#1F2937", pattern: "plain", belly: "#F5E050", halfBody: true },
+    { name: "Banded Sea Krait", fact: "Striped like a lighthouse and a great diver.", body: "#3B4A6B", pattern: "bands", belly: "#E4E9F2", bandColor: "#151F33" },
   ],
   classic: [
-    { name: "Common Garter Snake", fact: "The friendly garden snake from the original game!", body: "#16A34A", pattern: "stripes", belly: "#D1FAE5" },
-    { name: "Common European Viper", fact: "Wears a zigzag down its back.", body: "#365314", pattern: "diamonds", belly: "#ECFCCB" },
+    { name: "Common Garter Snake", fact: "The friendly garden snake from the original game!", body: "#4A4A40", pattern: "stripes", belly: "#D8D4A8", stripeColor: "#E8D44D" },
+    { name: "Common European Viper", fact: "Wears a zigzag down its back.", body: "#6B6B58", pattern: "diamonds", belly: "#D4D4BC", diamondColor: "#2E2E22" },
   ],
   party: [
-    { name: "Green Tree Python", fact: "Coils into neat party loops on branches!", body: "#22C55E", pattern: "plain", belly: "#DCFCE7" },
-    { name: "Rattlesnake", fact: "Shakes its tail like a maraca at the party!", body: "#A16207", pattern: "diamonds", belly: "#FEF3C7" },
+    { name: "Green Tree Python", fact: "Coils into neat party loops on branches!", body: "#34C759", pattern: "plain", belly: "#D8F0C0" },
+    { name: "Rattlesnake", fact: "Shakes its tail like a maraca at the party!", body: "#A08A5A", pattern: "diamonds", belly: "#EBDCB0", diamondColor: "#4A3A1A", rattle: true },
   ],
 };
 

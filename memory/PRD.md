@@ -360,6 +360,10 @@
 - Fair Rankings: "Play with Friends on This Device" wins no longer count toward the leaderboard, World Cup or badges (record_win skips wins_log/player_stats/reward when mode is "pass"); history is still saved; verified: pass win → no player_stats/wins_log, robot win → ranked normally
 - More realistic board snakes: longer thicker two-frequency slither bodies, broad real snake heads with proper eyes and forked tongues, tapered tails, a glossy sheen, and thicker closer-to-real markings (bands/stripes/spots/diamonds) matching each species' real photo
 
+## Implemented (2026-12-28, Round 58 — slithering snakes + true snake colours)
+- Slithering snakes: every board snake now gently sways side to side (a smooth spline whole-snake SMIL translate, staggered per snake) so the board feels alive; verified live: the snake's position measurably moves
+- True Snake Colours: each species re-tuned to its real colours/markings so species never blur together — Egyptian Cobra now dark brown with a hood vs the sandy spotted Horned Viper with horns (they looked identical before); Kingsnake black with white bands, Grass Snake olive with a yellow collar, Boomslang bright green with big eyes, Rattlesnake tan diamonds with a rattle, Anaconda/Python extra thick, etc.; markings use dedicated true colours (bandColor/spotColor/diamondColor/stripeColor); verified cobra=#4A3418 vs viper=#E3C489 and both read clearly in light and dark mode
+
 ## Backlog (prioritized)
 - P0: none blocking
 - P1: Player profile page (trophy history, avatar pick, country flag pick so leaderboard shows real flags)
