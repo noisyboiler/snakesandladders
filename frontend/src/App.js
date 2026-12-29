@@ -5,7 +5,8 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Toaster, toast } from "sonner";
 import "@/App.css";
 
-import { Header, Marquee, ThemePicker } from "./components/Chrome";
+import { Header, ThemePicker } from "./components/Chrome";
+import { WorldMapPicker } from "./components/WorldMapPicker";
 import { BoardSvg } from "./components/BoardSvg";
 import { DiceShaker } from "./components/DiceShaker";
 import { DiceFace } from "./components/DiceFace";
@@ -28,6 +29,7 @@ import { ContactPage } from "./components/ContactPage";
 import { FairPlayPage } from "./components/FairPlayPage";
 import { NameBar } from "./components/NameBar";
 import PrintBoard from "./components/PrintBoard";
+import ShopPage from "./components/ShopPage";
 import PrintIndex from "./components/PrintIndex";
 import HistoryPage from "./components/HistoryPage";
 import SnakeGuide from "./components/SnakeGuide";
@@ -37,7 +39,7 @@ import { HistoryPopup } from "./components/HistoryPopup";
 import { HomeHistory } from "./components/HomeHistory";
 import { ShareButtons } from "./components/ShareButtons";
 import { markSnakeMet } from "./gameLogic";
-import { THEMES, TOKENS, BOT_NAMES, BOARD_SIZES, applyRoll, delay, themePalette, isDarkMode, idealRoll, rankChanges } from "./gameLogic";
+import { THEMES, TOKENS, BOT_NAMES, BOARD_SIZES, COUNTRIES, applyRoll, delay, themePalette, isDarkMode, idealRoll, rankChanges } from "./gameLogic";
 import { Link } from "react-router-dom";
 import { sfx, setMuted, isMuted } from "./sounds";
 import { useDarkMode } from "./useDarkMode";
@@ -148,6 +150,13 @@ function startChallengeInboxPoller(handlers) {
         if (d.declined) { h.clearChallenging(); toast.info(`${d.declined} can't play right now.`); }
         if (d.expired) { h.clearChallenging(); if (h.getInvite()) { h.setInvite(null); setInviteStore(null); toast.info("The game invite timed out."); } }
         if (d.matched) { h.clearChallenging(); if (h.startHttpGame) h.startHttpGame(d.matched); }
+        if (d.asked_while_busy) {
+          const a = d.asked_while_busy;
+          toast(`${a.by || "An explorer"} asked you to play while you were busy! 🎲`, {
+            icon: "💌", duration: 6000,
+            action: a.by_key && h.challengeBack ? { label: "Challenge back", onClick: () => h.challengeBack(a.by_key, a.by) } : undefined,
+          });
+        }
       })
       .catch(() => {});
   };
@@ -483,20 +492,12 @@ function Hero({ onPlay, onQuickStart, onWorldStart }) {
           <div className="absolute top-1/3 -right-2 bg-amber-300 border-[3px] border-slate-900 rounded-2xl px-4 py-2 font-display font-bold shadow-[0_4px_0_0_rgba(15,23,42,0.9)] rotate-6">🎁 Mystery Squares</div>
         </motion.div>
       </div>
-      <Marquee items={[
-        "Roll The Dice", "Climb The Ladders", "Dodge The Snakes", "Reach Square 100", "Win The Golden Trophy",
-        { label: "🇪🇬 Egypt", onClick: () => onWorldStart("egypt") }, { label: "🇯🇵 Japan", onClick: () => onWorldStart("japan") },
-        { label: "🇧🇷 Brazil", onClick: () => onWorldStart("brazil") }, { label: "❄️ Arctic", onClick: () => onWorldStart("arctic") },
-        { label: "🚀 Space", onClick: () => onWorldStart("space") }, { label: "🦒 Safari", onClick: () => onWorldStart("safari") },
-        { label: "🌊 Underwater", onClick: () => onWorldStart("underwater") }, { label: "🎉 Party Lights", onClick: () => onWorldStart("party") },
-        "Mystery Squares Ahead", "Kids Playing Worldwide",
-      ]} />
     </section>
   );
 }
 
 // ---------------- Setup ----------------
-function Setup({ user, onGoogle, onStart, onOnline, onlineState, onCancelSearch, onMagicRequest, onlineUsers = [], onChallengePlayers, onPasswordAuth, requireGrownup, onPlayRobots }) {
+function Setup({ user, onGoogle, onStart, onOnline, onlineState, onCancelSearch, onMagicRequest, onlineUsers = [], onChallengePlayers, onPasswordAuth, requireGrownup, onPlayRobots, onOpenMap }) {
   const [theme, setTheme] = useState("egypt");
   const [mode, setMode] = useState(null); // null until picked | bots | pass | online
   const [count, setCount] = useState(2);
@@ -813,13 +814,6 @@ function Setup({ user, onGoogle, onStart, onOnline, onlineState, onCancelSearch,
               document.querySelector('[data-testid="player-mode-select"]')?.scrollIntoView({ behavior: "smooth", block: "center" });
             }, 150);
           }} />
-          <div className="flex flex-wrap gap-x-4 gap-y-2 mt-4">
-            {Object.values(THEMES).map((t) => (
-              <Link key={t.key} to={`/world/${t.key}`} className="text-xs font-bold text-slate-500 hover:text-slate-900 underline underline-offset-2" data-testid={`world-link-${t.key}`}>
-                {t.flag} {t.place} board page
-              </Link>
-            ))}
-          </div>
         </div>
 
         <div className="text-xs font-bold uppercase tracking-[0.25em] text-slate-500 mb-2">{user ? "Step 2 · Who's playing?" : "Step 3 · Who's playing?"}</div>
@@ -833,7 +827,7 @@ function Setup({ user, onGoogle, onStart, onOnline, onlineState, onCancelSearch,
             <button
               key={m.key}
               data-testid={`mode-${m.key}`}
-              onClick={() => { sfx.click(); setMode(m.key); }}
+              onClick={() => { sfx.click(); setMode(m.key); if (m.key === "online" && onOpenMap) onOpenMap(); }}
               className={`toy-card rounded-2xl bg-white p-5 text-left ${mode === m.key ? "ring-4 ring-emerald-400" : ""}`}
             >
               <div className="w-11 h-11 rounded-xl border-[3px] border-slate-900 bg-sky-200 flex items-center justify-center mb-3">{m.icon}</div>
@@ -1864,7 +1858,26 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
         </div>
       )}
 
-      {current && !winner && (!canRoll || myRolls < 2) && (
+      {/* Round 128: everyone else left — end the game kindly for the last player (and watchers) */}
+      {mode !== "bots" && opponentLeft && !winner && (
+        <div className="mb-6 rounded-2xl border-[3px] border-slate-900 bg-amber-100 px-5 py-5 text-center" data-testid="game-ended-empty">
+          <div className="text-4xl mb-2">🌅</div>
+          <div className="font-display font-extrabold text-xl mb-1">Everyone else has left the game</div>
+          <p className="font-semibold text-slate-600 text-sm mb-4">{isSpectator ? "This game has ended. Thanks for watching!" : "No winner this time — but the next adventure is one tap away!"}</p>
+          {!isSpectator && (
+            <div className="mb-3">
+              <button data-testid="empty-play-now-button" onClick={onPlayNow} className="toy-btn rounded-2xl bg-rose-400 px-7 py-4 font-display font-extrabold text-lg sm:text-xl hover:bg-slate-900 hover:text-white">
+                🎲 Instant Game — Play Now!
+              </button>
+            </div>
+          )}
+          <div>
+            <button data-testid="empty-home-button" onClick={onExit} className="rounded-xl px-4 py-2 font-display font-bold text-sm text-slate-500 underline hover:text-slate-900">Back home</button>
+          </div>
+        </div>
+      )}
+
+      {current && !winner && !opponentLeft && (!canRoll || myRolls < 2) && (
         <div
           data-testid="go-indicator-banner"
           className={`mb-6 rounded-2xl border-[3px] border-slate-900 px-5 py-4 flex items-center gap-4 ${canRoll ? "go-pulse bg-amber-300" : "bg-slate-100"}`}
@@ -2401,24 +2414,107 @@ function LeagueAvatar({ avatar }) {
 }
 
 // ---------------- Round 124: every player online right now (last thing on the page) ----------------
-function OnlinePlayersList({ onlineUsers = [] }) {
+// Round 135: tick one or more free players and challenge them — same flow as the
+// Online now panel and the world map (busy players with the 🐍 can't be ticked;
+// picked players who become busy are unticked with a kind note).
+function OnlinePlayersList({ onlineUsers = [], meKey, selected = [], onToggle, onChallengeGroup, onChallengeOne }) {
+  const free = onlineUsers.filter((u) => !(u.busy || u.room));
   if (!onlineUsers.length) return null;
   return (
     <section data-testid="online-players-list" className="bg-slate-900 text-white border-t border-slate-700 py-6">
       <div className="max-w-7xl mx-auto px-4 sm:px-6">
         <div className="text-[11px] font-bold uppercase tracking-[0.25em] text-slate-500 mb-3">Online right now · {onlineUsers.length}</div>
         <ul className="flex flex-wrap gap-2" data-testid="online-players-items">
-          {onlineUsers.map((u, i) => (
-            <li key={u.key || i} data-testid={`online-player-${i}`} className="flex items-center gap-2 rounded-full border border-slate-700 bg-slate-800 px-3 py-1.5">
-              <span className="text-base leading-none">{String(u.avatar || "🦊").startsWith("http") ? "🧭" : u.avatar}</span>
-              <span className="text-xs font-semibold text-slate-200 max-w-[140px] truncate">{u.name}</span>
-              <span className="text-xs leading-none">{flagOf(u.country)}</span>
-              {(u.busy || u.room) && <span className="text-xs leading-none" title="In a game">🐍</span>}
-            </li>
-          ))}
+          {onlineUsers.map((u, i) => {
+            const busy = u.busy || u.room;
+            const mine = u.key === meKey;
+            const picked = selected.includes(u.key);
+            return (
+              <li key={u.key || i} data-testid={`online-player-${i}`} className={`flex items-center gap-2 rounded-full border px-3 py-1.5 ${picked ? "border-emerald-400 bg-emerald-900/60" : "border-slate-700 bg-slate-800"}`}>
+                {!busy && !mine && (
+                  <input
+                    type="checkbox"
+                    data-testid={`online-tick-${i}`}
+                    checked={picked}
+                    onChange={() => onToggle(u.key)}
+                    aria-label={`Pick ${u.name}`}
+                    className="w-4 h-4 accent-emerald-400 cursor-pointer"
+                  />
+                )}
+                <span className="text-base leading-none">{String(u.avatar || "🦊").startsWith("http") ? "🧭" : u.avatar}</span>
+                <span className="text-xs font-semibold text-slate-200 max-w-[140px] truncate">{u.name}</span>
+                <span className="text-xs leading-none">{flagOf(u.country)}</span>
+                {busy && <span className="text-xs leading-none" title="In a game — can't be ticked">🐍</span>}
+              </li>
+            );
+          })}
         </ul>
+        {selected.length > 0 && free.length > 0 && (
+          <button data-testid="online-strip-challenge-button" onClick={onChallengeGroup} className="toy-btn mt-3 rounded-xl bg-amber-400 px-5 py-2.5 font-display font-bold text-sm text-slate-900 hover:bg-emerald-400 border-2 border-slate-900">
+            ⚔️ Challenge {selected.length} explorer{selected.length === 1 ? "" : "s"}!
+          </button>
+        )}
       </div>
     </section>
+  );
+}
+
+// ---------------- Round 132: coin league — signed-up players ranked by coins ----------------
+function CoinLeagueTable() {
+  const [entries, setEntries] = useState([]);
+  useEffect(() => {
+    let alive = true;
+    const load = () => {
+      fetch(`${API}/coin-league`, { credentials: "include" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => { if (alive && d && Array.isArray(d.entries)) setEntries(d.entries); })
+        .catch(() => {});
+    };
+    load();
+    const t = setInterval(load, 30000);
+    return () => { alive = false; clearInterval(t); };
+  }, []);
+  const holders = entries.filter((e) => e.coins > 0);
+  const medal = (i) => (i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : `${i + 1}`);
+  return (
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 mt-8" data-testid="coin-league">
+      <div className="text-[11px] font-bold uppercase tracking-[0.25em] text-slate-500 mb-3">Coin League · richest explorers</div>
+      {holders.length === 0 ? (
+        <p className="text-sm font-semibold text-slate-400 py-4" data-testid="coin-league-empty">No coins yet — win a game to earn your first 100! 🪙</p>
+      ) : (
+      <div className="overflow-x-auto rounded-xl border border-slate-700">
+        <table className="w-full text-left text-sm max-h-72">
+          <thead className="bg-slate-800 text-slate-300 text-[11px] uppercase tracking-wider sticky top-0">
+            <tr>
+              <th className="px-3 py-2 font-bold">#</th>
+              <th className="px-3 py-2 font-bold">Player</th>
+              <th className="px-3 py-2 font-bold">Flag</th>
+              <th className="px-3 py-2 font-bold text-right">Coins</th>
+            </tr>
+          </thead>
+        </table>
+        <div className="max-h-72 overflow-y-auto">
+          <table className="w-full text-left text-sm">
+            <tbody>
+              {holders.map((e, i) => (
+                <tr key={i} data-testid={`coin-league-row-${i}`} className={i % 2 ? "bg-slate-800/50" : "bg-transparent"}>
+                  <td className="px-3 py-2 font-bold text-amber-300 w-12">{medal(i)}</td>
+                  <td className="px-3 py-2">
+                    <span className="inline-flex items-center gap-2">
+                      <LeagueAvatar avatar={e.avatar} />
+                      <span className="font-semibold text-slate-100">{e.name}</span>
+                    </span>
+                  </td>
+                  <td className="px-3 py-2 text-base leading-none">{flagOf(e.country)}</td>
+                  <td className="px-3 py-2 text-right font-bold text-amber-300">🪙 {e.coins.toLocaleString()}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      )}
+    </div>
   );
 }
 
@@ -2550,6 +2646,12 @@ function Home() {
   const [friendQuery, setFriendQuery] = useState("");
   const [foundFriend, setFoundFriend] = useState(null);
   const [challengeTarget, setChallengeTarget] = useState(null); // {key,name,avatar,country} | opens theme picker modal
+  const [mapOpen, setMapOpen] = useState(false); // Round 129: the World Match map pop-up
+  const [mapPicked, setMapPicked] = useState([]); // Round 129: players chosen on the map
+  const [stripSelected, setStripSelected] = useState([]); // Round 135: players ticked in the bottom online strip
+  const stripKey = user ? user.user_id : `guest-${(() => { try { return localStorage.getItem("sl_guest_token") || ""; } catch (e) { return ""; } })()}`;
+  const [countryAsk, setCountryAsk] = useState(false); // Round 131: "Where are you playing from?"
+  const [myCountry, setMyCountry] = useState(() => { try { return localStorage.getItem("slw-country") || "🌍"; } catch { return "🌍"; } });
   const [guestCoins, setGuestCoins] = useState(0); // Round 94: coins earned while signed out
   const [guestIdentity, setGuestIdentity] = useState(null); // Round 96: {name, avatar} this guest is playing as
   const wsRef = useRef(null);
@@ -2640,6 +2742,12 @@ function Home() {
     } else if (msg.type === "challenge_error") {
       if (!msg.reason?.includes("invite went to the rest")) setChallenging(null);
       toast.error(msg.reason || "That explorer is busy!");
+    } else if (msg.type === "asked_while_busy") {
+      // Round 129: a gentle note that someone asked you to play while you were busy
+      toast(`${msg.by || "An explorer"} asked you to play while you were busy! 🎲`, {
+        icon: "💌", duration: 6000,
+        action: msg.by_key ? { label: "Challenge back", onClick: () => openChallengePicker({ key: msg.by_key, name: msg.by }) } : undefined,
+      });
     } else if (msg.type === "challenge_sent") {
       toast.success(msg.new_friend ? `New Friend invite sent to ${msg.to}!` : `Invite sent to ${msg.to}!`);
     } else if (msg.type === "searching_new_friend") {
@@ -2662,7 +2770,9 @@ function Home() {
     wsRef.current = ws;
     ws.onopen = () => {
       setWsLive(true);
-      ws.send(JSON.stringify({ type: "hello" }));
+      let country = "🌍";
+      try { country = localStorage.getItem("slw-country") || "🌍"; } catch {}
+      ws.send(JSON.stringify({ type: "hello", country }));
     };
     ws.onmessage = (e) => handleWsMessage(e, ws);
     ws.onerror = () => { setWsLive(false); };
@@ -2740,11 +2850,13 @@ function Home() {
     // Round 94: a first-party cookie so the WebSocket (same site) can see the token too
     try { document.cookie = `sl_guest_token=${guestToken}; path=/; max-age=31536000; SameSite=Lax`; } catch (e) {}
     const beat = () => {
+      let country = "🌍";
+      try { country = localStorage.getItem("slw-country") || "🌍"; } catch {}
       fetch(`${API}/online/checkin`, {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token: guestToken }),
+        body: JSON.stringify({ token: guestToken, country }),
       }).catch(() => {});
     };
     beat();
@@ -2795,6 +2907,56 @@ function Home() {
     return () => { alive = false; clearInterval(t); };
   }, [user]);
 
+  // Round 129: if a map-picked player becomes busy (starts a game) before the challenge is
+  // sent, automatically deselect them and tell the user kindly.
+  useEffect(() => {
+    if (!mapPicked.length) return;
+    const stillBusy = onlineUsers.filter((u) => mapPicked.includes(u.key) && u.busy);
+    if (stillBusy.length) {
+      setMapPicked((sel) => sel.filter((k) => !stillBusy.some((u) => u.key === k)));
+      stillBusy.forEach((u) => toast.info(`${u.name} just started another game — they're off your list.`, { icon: "🎮" }));
+    }
+  }, [onlineUsers, mapPicked]);
+
+  const openWorldMap = () => {
+    sfx.click();
+    setMapOpen(true);
+    // Round 131: ask once for the player's country so the map fills with flags (skippable)
+    try {
+      const has = localStorage.getItem("slw-country");
+      const asked = sessionStorage.getItem("slw-country-asked");
+      if ((!has || has === "🌍") && !asked) setCountryAsk(true);
+    } catch {}
+  };
+  const saveCountry = (flag) => {
+    sfx.click();
+    setMyCountry(flag);
+    setCountryAsk(false);
+    try { localStorage.setItem("slw-country", flag); sessionStorage.setItem("slw-country-asked", "1"); } catch {}
+    try { document.cookie = `sl_guest_country=${flag}; path=/; max-age=31536000; SameSite=Lax`; } catch {}
+    // send it over the live connection if it's up
+    const ws = wsRef.current;
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      try { ws.send(JSON.stringify({ type: "hello", country: flag })); } catch {}
+    }
+    // and via the HTTPS check-in
+    fetch(`${API}/online/checkin`, {
+      method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token: getGuestToken(), country: flag }),
+    }).catch(() => {});
+    // signed-in players: persist to their profile so it shows in league/map everywhere
+    if (user) {
+      fetch(`${API}/profile/update`, {
+        method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ avatar: user.avatar || "🦊", country: flag }),
+      }).catch(() => {});
+    }
+  };
+  const toggleMapPick = (key) => {
+    sfx.click();
+    setMapPicked((sel) => (sel.includes(key) ? sel.filter((k) => k !== key) : sel.length >= 4 ? sel : [...sel, key]));
+  };
+
   const openChallengePicker = (target) => {
     sfx.click();
     setChallengeTarget(target);
@@ -2810,6 +2972,33 @@ function Home() {
   const toggleExplorer = (u) => {
     sfx.click();
     setSelectedExplorers((sel) => (sel.includes(u.key) ? sel.filter((k) => k !== u.key) : sel.length >= 4 ? sel : [...sel, u.key]));
+  };
+
+  // Round 135: tick players in the bottom "Online right now" strip — busy players who
+  // were ticked get unticked with a kind note, exactly like the world map.
+  const toggleStripPick = (key) => {
+    sfx.click();
+    setStripSelected((sel) => (sel.includes(key) ? sel.filter((k) => k !== key) : sel.length >= 4 ? sel : [...sel, key]));
+  };
+  useEffect(() => {
+    if (!stripSelected.length) return;
+    const nowBusy = onlineUsers.filter((u) => stripSelected.includes(u.key) && (u.busy || u.room));
+    if (nowBusy.length) {
+      setStripSelected((sel) => sel.filter((k) => !nowBusy.some((u) => u.key === k)));
+      nowBusy.forEach((u) => toast.info(`${u.name} just started another game — unticked! 🐍`));
+    }
+  }, [onlineUsers, stripSelected]);
+  const openStripChallengePicker = () => {
+    const picked = onlineUsers.filter((u) => stripSelected.includes(u.key) && !(u.busy || u.room));
+    if (!picked.length) { toast.error("Pick at least one free explorer!"); return; }
+    sfx.click();
+    if (picked.length === 1) {
+      const t = picked[0];
+      setChallengeTarget({ key: t.key, name: t.name, avatar: t.avatar, country: t.country });
+    } else {
+      setChallengeTarget({ group: true, targets: picked.map((u) => ({ key: u.key, name: u.name })), name: `${picked.length} explorers` });
+    }
+    setStripSelected([]);
   };
 
   const sendChallenge = (theme) => {
@@ -2875,6 +3064,31 @@ function Home() {
       ws.send(JSON.stringify({ type: "challenge", targets: targets.map((t) => t.key), theme, board_size: boardSize }));
     }
   };
+
+  // Round 129: send one group challenge from the map to all picked explorers (WS or HTTP).
+  const challengeMapPlayers = (theme, boardSize = 100) => {
+    const targets = onlineUsers.filter((u) => mapPicked.includes(u.key) && !u.busy);
+    if (!targets.length) { toast.error("Pick at least one free explorer!"); return; }
+    sfx.go();
+    setMapOpen(false);
+    setChallenging(targets.map((t) => t.key).join(","));
+    const ws = wsRef.current;
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      if (targets.length === 1) ws.send(JSON.stringify({ type: "challenge", target: targets[0].key, theme, board_size: boardSize }));
+      else ws.send(JSON.stringify({ type: "challenge", targets: targets.map((t) => t.key), theme, board_size: boardSize }));
+    } else {
+      // HTTPS fallback: fan out one invite per explorer; the group forms as each accepts
+      targets.forEach((t) => {
+        fetch(`${API}/challenge/http/send`, {
+          method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ target: t.key, theme, board_size: boardSize, ...badgeRef.current }),
+        }).catch(() => {});
+      });
+      toast.success(`Group invites sent to ${targets.length} explorer${targets.length === 1 ? "" : "s"}! (slower lane)`, { duration: 5000 });
+    }
+    setMapPicked([]);
+  };
+
 
   // Round 87: signed-in users watch directly; signed-out visitors are prompted to join,
   // then watch that game after joining.
@@ -2999,6 +3213,7 @@ function Home() {
       },
       clearInvite: () => setInvite(null),
       getBadge: () => badgeRef.current,
+      challengeBack: (key, name) => openChallengePicker({ key, name }),
     };
     startChallengeInboxPoller(handlers);
     // NOTE: do NOT null __inboxHandlers on unmount — React StrictMode double-mounts, and a
@@ -3147,7 +3362,8 @@ function Home() {
   };
 
   const scrollToPlay = () => {
-    document.getElementById("play")?.scrollIntoView({ behavior: "smooth" });
+    // Round 129: "Play the World" opens the World Match map pop-up directly
+    openWorldMap();
   };
 
   const startLocal = (theme, mode, count, boardSize = 100) => {
@@ -3248,6 +3464,12 @@ function Home() {
   const openAdmin = () => navigate("/admin");
   const isOwner = !!user && ["noisyboiler@googlemail.com", "noisyboiler@gmail.com"].includes((user.email || "").trim().toLowerCase());
 
+  // Round 133: /shop URL opens the Coin Shop view (signed-in only — the ShopPage
+  // itself shows a friendly sign-in prompt if a guest somehow lands there)
+  useEffect(() => {
+    if (location.pathname === "/shop") setView("shop");
+  }, [location.pathname]);
+
   return (
     <div className="min-h-screen bg-[#FFFDF7]">
       <Header user={user} muted={muted} onToggleMute={() => { const m = !muted; setMutedState(m); setMuted(m); if (!m) sfx.click(); }} onLogout={logout} onProfile={openProfile} dark={dark} onToggleDark={toggleDark} nameSlot={<NameBar user={user} onNameSaved={updateName} />} isOwner={isOwner} onAdmin={openAdmin} onlineCount={onlineUsers.length} unreadMessages={unreadMessages} onMessages={() => setShowMessages(true)} guestIdentity={guestIdentity} />
@@ -3255,6 +3477,8 @@ function Home() {
         <GameScreen config={game} user={user} badge={badge} crownKey={crownKey} decorations={decorations} onExit={exitGame} onWinRecorded={() => setLbKey((k) => k + 1)} liveGames={liveGames} onWatch={startSpectate} onPlayNow={() => { cleanupWs(); setGame(null); quickStart(); }} />
       ) : view === "profile" ? (
         <TrophyCase onBack={closeProfile} />
+      ) : view === "shop" ? (
+        <ShopPage user={user} onBack={() => setView("home")} onSignin={() => { setView("home"); setTimeout(() => { const el = document.querySelector('[data-testid="setup-section"]'); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); }, 150); }} />
       ) : (
         <>
           <div className="flex flex-col lg:flex-row items-start gap-6 max-w-7xl mx-auto px-4 sm:px-6 pt-6 sm:pt-10">
@@ -3309,7 +3533,7 @@ function Home() {
               </button>
             </div>
           </div>
-          <Setup user={user} onGoogle={onGoogle} onStart={startLocal} onOnline={startOnline} onlineState={onlineState} onCancelSearch={cleanupWs} onMagicRequest={requestMagicLink} onlineUsers={onlineUsers} onChallengePlayers={challengeOnlinePlayers} onPasswordAuth={passwordAuth} requireGrownup={() => { if (!readGrownupOk()) { setGrownupGate("oauth"); return false; } return true; }} onPlayRobots={() => quickStart()} />
+          <Setup user={user} onGoogle={onGoogle} onStart={startLocal} onOnline={startOnline} onlineState={onlineState} onCancelSearch={cleanupWs} onMagicRequest={requestMagicLink} onlineUsers={onlineUsers} onChallengePlayers={challengeOnlinePlayers} onPasswordAuth={passwordAuth} requireGrownup={() => { if (!readGrownupOk()) { setGrownupGate("oauth"); return false; } return true; }} onPlayRobots={() => quickStart()} onOpenMap={openWorldMap} />
           {user && liveGames.length > 0 && (
             <section className="max-w-7xl mx-auto px-4 sm:px-6 pb-14" data-testid="live-games-section">
               <div className="border-[3px] border-slate-900 rounded-3xl bg-white p-6 shadow-[0_8px_0_0_rgba(15,23,42,0.9)]">
@@ -3444,6 +3668,38 @@ function Home() {
               </motion.div>
             )}
           </AnimatePresence>
+          {mapOpen && (
+            <WorldMapPicker
+              onlineUsers={onlineUsers}
+              meKey={user?.user_id}
+              picked={mapPicked}
+              onToggle={toggleMapPick}
+              onStartPicked={() => challengeMapPlayers("egypt")}
+              onRandom={() => { setMapOpen(false); startOnline("egypt", user, false); }}
+              onNewFriend={user ? () => { setMapOpen(false); startOnline("egypt", user, true); } : null}
+              onClose={() => setMapOpen(false)}
+              theme="a surprise world"
+            />
+          )}
+          {/* Round 131: "Where are you playing from?" — a quick, skippable country pick */}
+          {countryAsk && (
+            <div className="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-slate-900/60" data-testid="country-ask-overlay" onClick={() => { setCountryAsk(false); try { sessionStorage.setItem("slw-country-asked", "1"); } catch {} }}>
+              <div className="w-full max-w-md rounded-3xl border-[3px] border-slate-900 bg-white p-6 shadow-[0_10px_0_0_rgba(15,23,42,0.9)]" onClick={(e) => e.stopPropagation()}>
+                <div className="font-display font-extrabold text-xl mb-1 on-bright">🌍 Where are you playing from?</div>
+                <p className="text-sm font-semibold text-slate-600 mb-4">Pick your country so your flag waves on the world map! Just your country — never your exact spot. You can change it later.</p>
+                <div className="flex flex-wrap gap-2 mb-4" data-testid="country-ask-picker">
+                  {COUNTRIES.filter((c) => c !== "🌍").map((c) => (
+                    <button key={c} data-testid={`country-pick-${c}`} onClick={() => saveCountry(c)} className="toy-btn w-12 h-12 rounded-xl text-2xl bg-white hover:bg-emerald-100 border-2 border-slate-900/20">
+                      {c}
+                    </button>
+                  ))}
+                </div>
+                <button data-testid="country-ask-skip" onClick={() => { setCountryAsk(false); try { sessionStorage.setItem("slw-country-asked", "1"); } catch {} }} className="rounded-xl px-4 py-2 font-display font-bold text-sm text-slate-500 underline hover:text-slate-900 w-full">
+                  Skip for now
+                </button>
+              </div>
+            </div>
+          )}
           <AnimatePresence>
             {showMessages && user && (
               <MessagesPanel user={user} onClose={() => setShowMessages(false)} onUnread={setUnreadMessages} />
@@ -3511,12 +3767,21 @@ function Home() {
               </div>
             </div>
             <LeagueTable />
+            {/* Round 132: coin league — signed-up players ranked by coins */}
+            <CoinLeagueTable />
           </footer>
           {/* Round 127: signed-up players still chasing their first win */}
           <LoserList />
           {/* Round 124: the very last thing on the page — every player online right now,
-              signed-in and guests listed individually (never collapsed into a count) */}
-          <OnlinePlayersList onlineUsers={onlineUsers} />
+              signed-in and guests listed individually (never collapsed into a count).
+              Round 135: tick free players here and challenge them (same flow as the map) */}
+          <OnlinePlayersList
+            onlineUsers={onlineUsers}
+            meKey={stripKey}
+            selected={stripSelected}
+            onToggle={toggleStripPick}
+            onChallengeGroup={openStripChallengePicker}
+          />
 
         </>
       )}
@@ -3643,6 +3908,7 @@ function AppRouter() {
   return (
     <Routes>
       <Route path="/" element={<Home />} />
+      <Route path="/shop" element={<Home />} />
       <Route path="/world/:key" element={<WorldPage />} />
       <Route path="/hall-of-fame" element={<HallOfFame />} />
       <Route path="/history" element={<HistoryPage />} />

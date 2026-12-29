@@ -54,6 +54,31 @@ function AdminBody() {
     return () => clearInterval(t);
   }, [load]);
 
+  // Round 133: owner shop price editor
+  const [shopItems, setShopItems] = useState(null);
+  const [shopMsg, setShopMsg] = useState("");
+  useEffect(() => {
+    if (error) return;
+    fetch(`${API}/admin/shop/items`, { credentials: "include" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => d && setShopItems(d.items || []))
+      .catch(() => {});
+  }, [error]);
+  const saveShopItem = async (item, price, hidden) => {
+    setShopMsg("");
+    try {
+      const r = await fetch(`${API}/admin/shop/item`, {
+        method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ key: item.key, price: Number(price) || 0, hidden }),
+      });
+      if (r.ok) {
+        setShopItems((items) => (hidden ? (items || []).filter((i) => i.key !== item.key) : (items || []).map((i) => (i.key === item.key ? { ...i, price: Number(price) || 0 } : i))));
+        setShopMsg(`Saved ${item.name} — ${hidden ? "hidden" : `${price} coins`}`);
+      } else setShopMsg("Couldn't save that item.");
+    } catch { setShopMsg("Couldn't save that item."); }
+    setTimeout(() => setShopMsg(""), 3000);
+  };
+
   // Round 127: owner-only delete of a player or guest, with an "Are you sure?" confirm.
   const [deleting, setDeleting] = useState(null);
   const deletePlayer = async (p) => {
@@ -239,7 +264,44 @@ function AdminBody() {
           </div>
         )}
       </div>
+
+      {/* Round 133: shop price editor */}
+      <div className="border-[3px] border-slate-900 rounded-3xl bg-white p-6 shadow-[0_8px_0_0_rgba(15,23,42,0.9)] mt-6" data-testid="admin-shop-section">
+        <div className="font-display font-bold mb-1">🛍️ Coin Shop — prices & items</div>
+        <p className="text-xs font-semibold text-slate-500 mb-4">Change any price or hide an item. Rarity updates automatically (Common &lt; 500, Rare 500–1,999, Legendary 2,000+).</p>
+        {shopMsg && <div className="text-sm font-bold text-emerald-700 mb-3" data-testid="admin-shop-msg">{shopMsg}</div>}
+        {!shopItems ? (
+          <p className="font-semibold text-slate-500 text-sm">Loading…</p>
+        ) : (
+          <div className="space-y-2 max-h-[480px] overflow-y-auto pr-1" data-testid="admin-shop-items">
+            {shopItems.map((it) => (
+              <ShopItemRow key={it.key} item={it} onSave={saveShopItem} />
+            ))}
+          </div>
+        )}
+      </div>
     </section>
+  );
+}
+
+function ShopItemRow({ item, onSave }) {
+  const [price, setPrice] = useState(item.price);
+  return (
+    <div className="flex items-center gap-3 border-2 border-slate-900/15 rounded-xl px-3 py-2 bg-slate-50" data-testid={`admin-shop-item-${item.key}`}>
+      <span className="text-xl">{item.kind === "snake" ? "🐍" : "🪜"}</span>
+      <div className="flex-1 min-w-0">
+        <div className="font-display font-bold text-sm truncate">{item.name}</div>
+        <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">{item.rarity}</div>
+      </div>
+      <input
+        data-testid={`admin-shop-price-${item.key}`}
+        type="number" min="0" value={price}
+        onChange={(e) => setPrice(e.target.value)}
+        className="w-24 border-2 border-slate-900 rounded-lg px-2 py-1 text-sm font-bold bg-white text-slate-900"
+      />
+      <button data-testid={`admin-shop-save-${item.key}`} onClick={() => onSave(item, price, false)} className="toy-btn bg-emerald-400 px-3 py-1.5 font-display font-bold text-xs border-2 border-slate-900 hover:bg-slate-900 hover:text-white">Save</button>
+      <button data-testid={`admin-shop-hide-${item.key}`} onClick={() => onSave(item, price, true)} className="toy-btn bg-rose-500 text-white px-3 py-1.5 font-display font-bold text-xs border-2 border-slate-900 hover:bg-rose-600">Hide</button>
+    </div>
   );
 }
 

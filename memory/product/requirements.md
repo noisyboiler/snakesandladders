@@ -727,3 +727,53 @@ Grumple the Goblin should pop up rarely, as a surprise every few visits (not onc
 - Home page bottom: a list of all signed-up players with zero wins, with a kind, child-friendly title such as "Still chasing their first win 🎯" (encouraging, not shaming). Same privacy rules (chosen name / first name / "Snake"; never surname or email); test accounts hidden; readable in light and dark mode; scrollable if long; fits on phones; no hover colour changes.
 - Admin (/admin, owner-only): add a Delete button for players (registered players, and guests in the Guests list). Ask "Are you sure?" before deleting. Deleting removes the player's account and their data (profile, coins, history, friends, gifts) and signs them out; they disappear from all public lists. Only the owner can do this (server-side check, 403 for anyone else). Owner account cannot be deleted.
 - Round 127 update (user, verbatim): call it the "Loser List". Use exactly "Loser List" as the title of the no-wins list.
+
+## Round 128 (user request, verbatim)
+"leave game if only one player left"
+- In online games (World Match, challenges, group games): if everyone else leaves or disconnects and only one human player is left, end the game automatically for that player. Show a kind note ("Everyone else has left the game") with a big Play Now button (same as Instant Game!) and a way back home. Watchers see the game has ended too.
+- Allow a short grace period for brief connection drops (e.g. ~20–30 s) before deciding a player has left, since the live site uses the slower backup connection.
+- Fair play: a game ended this way does not count as a win for rankings or coins.
+- Robot games are unaffected (robots aren't "players left").
+
+## Round 129 (user request, verbatim)
+"when select "world match" open world map with icons where players not in games are located and let the user select multiple players. if they are then busy in a game, deselect them and let the user know. also tell the busy player that they were asked to play in a game."
+- Choosing World Match opens a world map showing icons (avatar + name) for online players who are NOT in a game, placed by their country (the flag they chose / their profile country). Safety: country level only, never a precise location; players without a country go in a "Somewhere in the world 🌍" group beside the map. Same name privacy rules as elsewhere. Guests included.
+- The user can select several players on the map and send one group challenge (keep a random World Match option too).
+- If a selected player becomes busy (starts a game) before the challenge is sent or accepted, automatically deselect them and tell the user kindly (e.g. "Cosmic Otter just started another game").
+- The busy player gets a gentle note (not interrupting their game, e.g. a small toast or a message after their game ends) like "Silent Seal asked you to play while you were busy" with a way to challenge them back.
+- Works with the slower backup connection on the live site; works on phones (map can be pinch-zoomed or shown as a country list on small screens).
+- Round 129 addition (user, verbatim): "the "play the world" button should open the same map pop up" — the home page "Play the World" button opens the same World Match map pop-up directly.
+
+## Round 130 (user request, verbatim)
+"remove the text links to boards as the image icons are perfect"
+- Remove plain-text links to the boards/worlds (e.g. world names as text links in the scrolling strip, the footer "Nine worlds" line, or text lists of world links) wherever the picture cards/icons for those boards already exist. Keep the image cards/icons and their links. Keep world pages reachable for search engines via the image links and sitemap.
+- Round 130 decision (user): "a" — remove all text links to boards where picture cards exist. Also (user, verbatim): "remove the scrolling script copletly" — remove the scrolling strip (marquee/ticker under the hero) entirely, on every page, desktop and phone.
+
+## Round 131 (agreed with user: "add it")
+- Add a quick, friendly "Where are you playing from?" country flag pick so the World Match map fills up. Ask guests and signed-in players who have no country yet, once (e.g. when they first open the world map or first visit), easy to skip; changeable later (My Face for signed-in players). Guests' choice is kept on their device and carries over when they sign up. Country only, never a precise location. Shows their flag in the online lists, league and map.
+- Round 131 addition: the World Match pop-up currently uses a dotted backdrop. The user asked for a world map, so use a real, recognisable world map (countries in their true places, child-friendly style, light and dark mode) with player icons on their countries.
+
+## Round 132 (user request, verbatim)
+"add coin count league table to home page"
+- On the home page, add a league table ranking signed-up players by coin count (position, name, avatar, flag, coins). Same rules as the wins league: name privacy (chosen name / first name / "Snake", never surname or email), test and sample accounts hidden, medals only for players with coins, a friendly empty message if nobody has coins yet. Guests aren't included (their coins only count once they sign up). Readable in light and dark mode, scrollable if long, fits on phones, no hover colour changes.
+
+## Round 133 (user request, verbatim)
+"create a shop page where players can spend their coins. the only items they can buy are snakes and ladders. search for all types of snakes with photos and all types of ladders with photos. let me set the price in the admin console."
+- Shop page where signed-in players spend coins. Only items: snakes (many species) and ladders (many types, e.g. step ladder, extension ladder, rope ladder, library ladder, fire-escape ladder, loft ladder, ship's ladder, orchard ladder...). Each item has a photo, name and a short kid-friendly fact.
+- Owner sets each item's price in /admin (owner-only), can add/hide items.
+- Buying deducts coins (server-checked, can't go below zero) and adds the item to the player's collection.
+- Photo source and what bought items do: see the user's decisions below.
+- Round 133 decisions (user, verbatim): "real photos and add to their My Face with the cost in coins."
+  - Photos: real photos from Wikimedia Commons (free licences such as CC BY / CC BY-SA / public domain only). Show a small credit line for each photo (author + licence, linked to the Commons file page), e.g. on the item card or in a credits section. Store/copy the images to our own storage so the shop doesn't depend on hotlinking. Child-friendly photos only.
+  - Bought items appear in the player's collection on My Face, each showing the price paid in coins (e.g. "King Cobra — 120 coins").
+- Round 133 starting prices (user chose c): mixed — common snakes/ladders cheap (about 10–50 coins), rarer/more spectacular ones expensive (up to ~500 coins). Show a rarity label (Common / Rare / Legendary). Owner can change any price in /admin.
+- Round 133 rule (user, verbatim): "store is only for signed in players" — only signed-in players can buy (server-enforced). Guests can look at the shop but see a friendly "Join or Sign in to shop — your guest coins come with you!" prompt instead of Buy buttons.
+
+## Round 134 (user request, verbatim)
+"100 coins for every win"
+- Every win that already earns coins now gives 100 coins (replaces the current win amount). Same fair-play rules: robot games and online/World Match wins count; same-device friend games give nothing; games ended because everyone else left give nothing. Guests earn it too under the guest-coin rule. Other coin rewards (6-snake bonus, invites, milestones) stay as they are unless the user says otherwise.
+- Round 133 starting prices UPDATED (user chose a, to match 100 coins per win): Common 100–300, Rare 500–1,500, Legendary 2,000–5,000 coins. Replaces the earlier 10–500 range. Owner can change any price in /admin.
+- Round 133 header link (user, verbatim): "add shop link to header but fade it and inactive for users not signed in" — add a Shop link in the header. Signed-in players: normal, clickable. Not signed in: shown faded and not clickable (a small "Sign in to shop" hint on hover/tap is fine). This replaces the earlier idea of guests browsing the shop: guests cannot open the shop.
+
+## Round 135 (user request: "select online players to challenge" — chose b)
+- In the "Online right now" list at the very bottom of the page, let players tick one or more free players and send a challenge (one-to-one or group), working exactly like the Online now panel and world map (same invite flow, busy players with the 🐍 can't be ticked, picked players who become busy are unticked with a kind note, works with the backup connection on the live site, fits on phones).

@@ -1083,7 +1083,7 @@ async def award_guest_coins(ws: WebSocket, me: dict, mode: str) -> int:
     token = ws.cookies.get("sl_guest_token", "").strip()[:40]
     if not token:
         return 0
-    coins = random.randint(5, 10)
+    coins = 100  # Round 134: every win pays 100 coins
     me["coins_awarded"] = True  # one win reward per connection; signing in pays the rest via merge
     await db.reward_stats.update_one(
         {"user_id": f"guest-{token}"},
@@ -1125,7 +1125,7 @@ async def record_win(rec: WinRecord, history: Optional[dict] = None):
         # Round 94: a signed-out robot-game winner still earns coins under their browser token
         token = rec.guest_token.strip()[:40]
         if token:
-            guest_coins = random.randint(5, 10)
+            guest_coins = 100  # Round 134: every win pays 100 coins
             await db.reward_stats.update_one(
                 {"user_id": f"guest-{token}"},
                 {"$inc": {"coins": guest_coins}, "$setOnInsert": {"user_id": f"guest-{token}"}},
@@ -1146,7 +1146,7 @@ async def record_win(rec: WinRecord, history: Optional[dict] = None):
         # Round 56/57: "Play with Friends on This Device" gets NO gifts, coins, or
         # leaderboard/World Cup/badge credit — only online and robot wins count.
         if ranked:
-            coins = random.randint(5, 10)
+            coins = 100  # Round 134: every win pays 100 coins
             await db.reward_stats.update_one(
                 {"user_id": history["user_id"]},
                 {"$inc": {"coins": coins}, "$setOnInsert": {"user_id": history["user_id"]}},
@@ -1354,6 +1354,15 @@ async def challenge_http_send(request: Request):
         board_size = DEFAULT_BOARD_SIZE
     target = _find_online_entry(target_key)
     if not target or not _free_for_challenge(target):
+        # Round 129: leave a gentle note for the busy player that they were asked to play,
+        # so they see it (after their game) and can challenge back. Never interrupts their game.
+        if target:
+            target["asked_while_busy"] = {"by": me.get("name", "An explorer"), "by_key": me_key, "ts": datetime.now(timezone.utc).timestamp()}
+            if target.get("ws"):
+                try:
+                    await target["ws"].send_json({"type": "asked_while_busy", "by": me.get("name", "An explorer"), "by_key": me_key})
+                except Exception:
+                    pass
         return {"ok": False, "error": "That explorer is busy right now!"}
     if body.get("name"):
         me["name"] = str(body.get("name"))[:40]
@@ -1409,6 +1418,9 @@ async def challenge_http_inbox(request: Request):
         out["declined"] = declined
     if me.pop("http_expired", None):
         out["expired"] = True
+    asked = me.pop("asked_while_busy", None)
+    if asked:
+        out["asked_while_busy"] = asked
     return out
 
 
@@ -1572,6 +1584,9 @@ async def game_http_state(request: Request):
     seat = seat_index(room, ident=ident)
     if seat is not None:
         room["seats"][seat]["last_poll"] = datetime.now(timezone.utc).timestamp()
+        # a fresh poll means this player is back — clear any gone mark (brief drop reconnect)
+        if room["seats"][seat].get("gone_at"):
+            room["seats"][seat]["gone_at"] = None
     if request.query_params.get("spectate") == "1" and ident:
         room["http_spectators"][ident] = datetime.now(timezone.utc).timestamp()
     # prune stale http spectators
@@ -1657,9 +1672,11 @@ async def game_http_leave(request: Request):
     if room and ident:
         idx = seat_index(room, ident=ident)
         if idx is not None and not room["over"]:
-            room["over"] = True
-            await broadcast(room, {"type": "opponent_left"})
-            await push_live_games()
+            # Round 128: mark this seat gone (explicit leave = gone immediately), then end
+            # the game only if one human is now left
+            room["seats"][idx]["gone_at"] = datetime.now(timezone.utc).timestamp() - LEFT_GRACE_SECONDS
+            room["seats"][idx]["ws"] = None
+            await maybe_end_game_when_empty(room)
         # clear presence pointers
         for entry in list(online_users.values()) + list(http_presence.values()):
             if entry.get("room") == room_id and (entry.get("user_id") == ident or entry.get("_key") == ident):
@@ -2057,6 +2074,240 @@ async def get_league():
     return {"entries": entries}
 
 
+@api.get("/coin-league")
+async def get_coin_league():
+    # Round 132: every signed-up player ranked by coin count. Same privacy rules as the
+    # wins league — chosen name / first name / "Snake" (never surname or email), and
+    # test/sample accounts are hidden. Guests are never included.
+    users = await db.users.find({}, {"_id": 0, "user_id": 1, "name": 1, "name_chosen": 1, "avatar": 1, "country": 1, "email": 1, "is_test": 1}).to_list(2000)
+    uids = [u["user_id"] for u in users if not is_test_account(u)]
+    rewards = await db.reward_stats.find({"user_id": {"$in": uids}}, {"_id": 0, "user_id": 1, "coins": 1}).to_list(2000)
+    coins_map = {r["user_id"]: r.get("coins", 0) for r in rewards}
+    entries = []
+    for u in users:
+        if is_test_account(u):
+            continue
+        avatar = str(u.get("avatar", "🦊"))
+        entries.append({
+            "name": public_name(u),
+            "avatar": avatar if avatar.startswith(("http", "/")) else avatar[:8],
+            "country": str(u.get("country", "🌍"))[:8],
+            "coins": coins_map.get(u["user_id"], 0),
+        })
+    entries.sort(key=lambda e: (-e["coins"], e["name"].lower()))
+    return {"entries": entries}
+
+
+# ---------------- Round 133: Coin Shop — snakes & ladders collection ----------------
+# Ladder photos: real photos from Wikimedia Commons (free licences), copied to our own
+# storage per the Round 133 decision so the shop never depends on hotlinking.
+LADDER_PHOTO_DIR = Path(os.environ.get("LADDER_PHOTO_DIR", "/app/backend/ladder_photos"))
+LADDER_PHOTO_DIR.mkdir(parents=True, exist_ok=True)
+
+
+@api.get("/ladder-photos/{slug}")
+async def ladder_photo(slug: str, response: Response):
+    response.headers["Access-Control-Allow-Origin"] = "*"
+    response.headers["Cache-Control"] = "public, max-age=86400"
+    safe = re.sub(r"[^a-z0-9\-]", "", slug.lower())[:60]
+    for ext in ("jpg", "jpeg", "png"):
+        f = LADDER_PHOTO_DIR / f"{safe}.{ext}"
+        if f.exists():
+            return FileResponse(str(f))
+    for ext, ctype in (("jpg", "image/jpeg"), ("png", "image/png")):
+        try:
+            data, _ = await run_in_threadpool(get_object, f"ladder-photos/{safe}.{ext}")
+            return Response(content=data, media_type=ctype)
+        except Exception:
+            continue
+    raise HTTPException(status_code=404, detail="No photo yet")
+
+
+LADDER_SHOP_ITEMS = [
+    {"key": "step-ladder", "kind": "ladder", "name": "Step Ladder", "fact": "The classic home ladder — short, sturdy, and always there when you need a boost!", "credit": "Photo: Arne List, Wikimedia Commons (CC BY-SA 4.0)", "credit_url": "https://commons.wikimedia.org/wiki/File:Just_a_stepladder_standing_at_a_street_corner.jpg"},
+    {"key": "extension-ladder", "kind": "ladder", "name": "Extension Ladder", "fact": "It slides up to twice its size — firefighters and window cleaners love it!", "credit": "Photo: Lee Haywood, Wikimedia Commons (CC BY 2.0)", "credit_url": "https://commons.wikimedia.org/wiki/File:Telesteps_telescopic_ladder_-_extended.jpg"},
+    {"key": "rope-ladder", "kind": "ladder", "name": "Rope Ladder", "fact": "Swings from treehouses and pirate ships — wobbly but full of adventure!", "credit": "Photo: Wikimedia Commons contributor", "credit_url": "https://commons.wikimedia.org/wiki/File:Rope_Ladder_Thailand.jpg"},
+    {"key": "library-ladder", "kind": "ladder", "name": "Library Ladder", "fact": "Helps you reach the very top shelf where the biggest storybooks hide!", "credit": "Photo: Judgefloro, Wikimedia Commons (CC0)", "credit_url": "https://commons.wikimedia.org/wiki/File:1619Men_of_the_Philippines_with_aluminum_step_ladders_09.jpg"},
+    {"key": "fire-escape-ladder", "kind": "ladder", "name": "Fire Escape Ladder", "fact": "Zig-zags down tall city buildings so everyone can get out safely!", "credit": "Photo: Payton Chung, Wikimedia Commons (CC BY 2.0)", "credit_url": "https://commons.wikimedia.org/wiki/File:Nob_Hill_Fire_Escape_2014.jpg"},
+    {"key": "loft-ladder", "kind": "ladder", "name": "Loft Ladder", "fact": "Folds away into the ceiling and pops down when secret attic treasures call!", "credit": "Photo: Wikimedia Commons contributor", "credit_url": "https://commons.wikimedia.org/wiki/File:Attic_ladder_opening.jpg"},
+    {"key": "ships-ladder", "kind": "ladder", "name": "Ship's Ladder", "fact": "Steep little steps sailors use to scamper between decks at sea!", "credit": "Photo: W.carter, Wikimedia Commons (CC BY-SA 4.0)", "credit_url": "https://commons.wikimedia.org/wiki/File:Ladder_on_tugboat_Hero,_Lysekil.jpg"},
+    {"key": "orchard-ladder", "kind": "ladder", "name": "Orchard Ladder", "fact": "A three-legged ladder that stands on its own in apple orchards at harvest time!", "credit": "Photo: Wikimedia Commons contributor", "credit_url": "https://commons.wikimedia.org/wiki/File:Orchard.ladders.jpg"},
+    {"key": "pool-ladder", "kind": "ladder", "name": "Pool Ladder", "fact": "Shiny steel steps that help swimmers climb out of the deep end!", "credit": "Photo: L.T. Kennett Ladders, Wikimedia Commons (CC BY-SA 4.0)", "credit_url": "https://commons.wikimedia.org/wiki/File:L.T._Kennett_Ladders_Steel_Ladder.jpg"},
+    {"key": "bunk-bed-ladder", "kind": "ladder", "name": "Bunk Bed Ladder", "fact": "The tiny ladder that carries you up to the best bunk every single night!", "credit": "Photo: Judgefloro, Wikimedia Commons (CC0)", "credit_url": "https://commons.wikimedia.org/wiki/File:1619Men_of_the_Philippines_with_aluminum_step_ladders_09.jpg"},
+]
+
+SNAKE_SHOP_DEFAULT_PRICES = {
+    # Common 100-300
+    "Common Garter Snake": 100, "Grass Snake": 120, "Corn Snake": 150,
+    "Common European Viper": 200, "Common European Adder": 250, "Japanese Rat Snake": 250,
+    "California Kingsnake": 300, "Banded Sea Krait": 300, "Horned Viper": 300,
+    # Rare 500-1500
+    "Tiger Keelback": 500, "Yellow-bellied Sea Snake": 600, "Egyptian Cobra": 800,
+    "Boomslang": 900, "Rainbow Boa": 1000, "Green Tree Python": 1200, "Rattlesnake": 1500,
+    # Legendary 2000-5000
+    "African Rock Python": 2000, "Green Anaconda": 3000, "Black Mamba": 5000,
+}
+LADDER_SHOP_DEFAULT_PRICES = {
+    "step-ladder": 100, "bunk-bed-ladder": 120, "pool-ladder": 150, "loft-ladder": 200,
+    "library-ladder": 250, "ships-ladder": 300, "rope-ladder": 500, "orchard-ladder": 800,
+    "fire-escape-ladder": 1000, "extension-ladder": 2000,
+}
+
+
+def _rarity_for_price(price: int) -> str:
+    if price >= 2000:
+        return "Legendary"
+    if price >= 500:
+        return "Rare"
+    return "Common"
+
+
+async def get_shop_catalog() -> list:
+    """Merged shop catalog: defaults (snake species + ladder types) with owner overrides."""
+    overrides = {d["key"]: d for d in await db.shop_items.find({}, {"_id": 0}).to_list(200)}
+    items = []
+    for species, meta in SNAKE_SPECIES_GIFT_META.items():
+        key = "snake-" + re.sub(r"[^a-z0-9]+", "-", species.lower()).strip("-")
+        ov = overrides.get(key, {})
+        if ov.get("hidden"):
+            continue
+        price = int(ov.get("price", SNAKE_SHOP_DEFAULT_PRICES.get(species, 500)))
+        slug = SNAKE_PHOTO_SLUGS.get(species, "")
+        credit, credit_url = SNAKE_REAL_CREDITS.get(species, ("Wikimedia Commons contributor", ""))
+        items.append({
+            "key": key, "kind": "snake", "name": species,
+            "fact": ov.get("fact", f"A real {species} — straight from the {meta['world']} board!"),
+            "photo": ov.get("photo") or (f"/api/snake-photos-real/{slug}" if slug else ""),
+            "credit": ov.get("credit", f"Photo: {credit}, Wikimedia Commons"),
+            "credit_url": ov.get("credit_url", credit_url),
+            "price": price, "rarity": _rarity_for_price(price),
+        })
+    for ld in LADDER_SHOP_ITEMS:
+        ov = overrides.get(ld["key"], {})
+        if ov.get("hidden"):
+            continue
+        price = int(ov.get("price", LADDER_SHOP_DEFAULT_PRICES.get(ld["key"], 300)))
+        items.append({
+            "key": ld["key"], "kind": "ladder", "name": ld["name"],
+            "fact": ov.get("fact", ld["fact"]),
+            "photo": ov.get("photo") or f"/api/ladder-photos/{ld['key']}",
+            "credit": ov.get("credit", ld["credit"]),
+            "credit_url": ov.get("credit_url", ld["credit_url"]),
+            "price": price, "rarity": _rarity_for_price(price),
+        })
+    # owner-added custom items
+    default_keys = {"snake-" + re.sub(r"[^a-z0-9]+", "-", s.lower()).strip("-") for s in SNAKE_SPECIES_GIFT_META} | {l["key"] for l in LADDER_SHOP_ITEMS}
+    for key, ov in overrides.items():
+        if key in default_keys or ov.get("hidden"):
+            continue
+        price = int(ov.get("price", 300))
+        items.append({
+            "key": key, "kind": ov.get("kind", "snake"), "name": ov.get("name", key),
+            "fact": ov.get("fact", ""), "photo": ov.get("photo", ""),
+            "credit": ov.get("credit", ""), "credit_url": ov.get("credit_url", ""),
+            "price": price, "rarity": _rarity_for_price(price),
+        })
+    return items
+
+
+@api.get("/shop")
+async def get_shop(request: Request):
+    # Round 133/134: signed-in players only (guests can't open the shop at all)
+    user = await current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Sign in to visit the shop")
+    items = await get_shop_catalog()
+    owned = {d["item_key"] for d in await db.shop_collection.find({"user_id": user["user_id"]}, {"_id": 0, "item_key": 1}).to_list(200)}
+    coins = ((await db.reward_stats.find_one({"user_id": user["user_id"]}, {"_id": 0, "coins": 1})) or {}).get("coins", 0)
+    for it in items:
+        it["owned"] = it["key"] in owned
+    return {"items": items, "coins": coins}
+
+
+class ShopBuyIn(BaseModel):
+    key: str
+
+
+@api.post("/shop/buy")
+async def shop_buy(body: ShopBuyIn, request: Request):
+    # Round 133: buying is server-checked — signed in, enough coins, not already owned
+    user = await current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Sign in to shop — your guest coins come with you!")
+    items = await get_shop_catalog()
+    item = next((i for i in items if i["key"] == body.key), None)
+    if not item:
+        raise HTTPException(status_code=404, detail="That item isn't in the shop")
+    if await db.shop_collection.find_one({"user_id": user["user_id"], "item_key": item["key"]}, {"_id": 1}):
+        raise HTTPException(status_code=400, detail="You already have that one!")
+    # atomic coin spend — can't go below zero
+    res = await db.reward_stats.update_one(
+        {"user_id": user["user_id"], "coins": {"$gte": item["price"]}},
+        {"$inc": {"coins": -item["price"]}},
+    )
+    if res.modified_count == 0:
+        raise HTTPException(status_code=402, detail="Not enough coins — win games to earn more!")
+    await db.shop_collection.insert_one({
+        "user_id": user["user_id"], "item_key": item["key"], "kind": item["kind"],
+        "name": item["name"], "price_paid": item["price"], "ts": datetime.now(timezone.utc),
+    })
+    coins = ((await db.reward_stats.find_one({"user_id": user["user_id"]}, {"_id": 0, "coins": 1})) or {}).get("coins", 0)
+    return {"ok": True, "coins": coins, "item": item["name"]}
+
+
+@api.get("/shop/collection")
+async def shop_collection(request: Request):
+    # Round 133: the player's bought items, each showing the price paid (shown on My Face)
+    user = await current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Sign in to see your collection")
+    docs = await db.shop_collection.find({"user_id": user["user_id"]}, {"_id": 0}).sort("ts", -1).to_list(200)
+    catalog = {i["key"]: i for i in await get_shop_catalog()}
+    out = []
+    for d in docs:
+        cat = catalog.get(d["item_key"], {})
+        out.append({
+            "key": d["item_key"], "kind": d.get("kind", "snake"), "name": d.get("name", d["item_key"]),
+            "price_paid": d.get("price_paid", 0),
+            "photo": cat.get("photo", ""), "rarity": cat.get("rarity", "Common"),
+            "ts": d["ts"].isoformat() if isinstance(d.get("ts"), datetime) else d.get("ts"),
+        })
+    return {"items": out}
+
+
+class ShopItemIn(BaseModel):
+    key: str
+    price: int = 300
+    hidden: bool = False
+    name: str = ""
+    kind: str = "snake"
+    fact: str = ""
+    photo: str = ""
+    credit: str = ""
+    credit_url: str = ""
+
+
+@api.post("/admin/shop/item")
+async def admin_shop_set_item(body: ShopItemIn, request: Request):
+    # Round 133: owner sets prices, hides items, or adds new ones
+    await require_owner(request)
+    doc = {"key": body.key[:60], "price": max(0, min(body.price, 100000)), "hidden": bool(body.hidden)}
+    for f in ("name", "kind", "fact", "photo", "credit", "credit_url"):
+        v = getattr(body, f, "")
+        if v:
+            doc[f] = v[:300]
+    await db.shop_items.update_one({"key": doc["key"]}, {"$set": doc}, upsert=True)
+    return {"ok": True}
+
+
+@api.get("/admin/shop/items")
+async def admin_shop_items(request: Request):
+    await require_owner(request)
+    items = await get_shop_catalog()
+    hidden = await db.shop_items.find({"hidden": True}, {"_id": 0, "key": 1}).to_list(100)
+    return {"items": items, "hidden_keys": [h["key"] for h in hidden]}
+
+
 @api.get("/no-wins")
 async def get_no_wins():
     # Round 127: every signed-up player who has never won a game. Same privacy rules as the
@@ -2341,6 +2592,53 @@ async def snake_photo_index():
         if any((SNAKE_PHOTO_DIR / f"{slug}.{ext}").exists() for ext in ("png", "jpg", "jpeg")):
             out[name] = f"/api/snake-photos/{slug}"
     return {"photos": out}
+
+
+# ---------------- Round 133 fix: real Wikimedia Commons snake photos for the shop ----------------
+# Real, freely licensed photos of each exact species, copied to our own storage.
+SNAKE_PHOTO_REAL_DIR = Path(os.environ.get("SNAKE_PHOTO_REAL_DIR", "/app/backend/snake_photos_real"))
+SNAKE_PHOTO_REAL_DIR.mkdir(parents=True, exist_ok=True)
+
+
+@api.get("/snake-photos-real/{slug}")
+async def snake_photo_real(slug: str, response: Response):
+    response.headers["Access-Control-Allow-Origin"] = "*"
+    response.headers["Cache-Control"] = "public, max-age=86400"
+    safe = re.sub(r"[^a-z0-9\-]", "", slug.lower())[:60]
+    for ext in ("jpg", "jpeg", "png"):
+        f = SNAKE_PHOTO_REAL_DIR / f"{safe}.{ext}"
+        if f.exists():
+            return FileResponse(str(f))
+    for ext, ctype in (("jpg", "image/jpeg"), ("png", "image/png")):
+        try:
+            data, _ = await run_in_threadpool(get_object, f"snake-photos-real/{safe}.{ext}")
+            return Response(content=data, media_type=ctype)
+        except Exception:
+            continue
+    raise HTTPException(status_code=404, detail="No photo yet")
+
+
+SNAKE_REAL_CREDITS = {
+    "Egyptian Cobra": ("John Walker / Solid State (CC BY 2.0)", "https://commons.wikimedia.org/wiki/File:Naja_haje_(1).jpg"),
+    "Horned Viper": ("Holleday (CC BY 3.0)", "https://commons.wikimedia.org/wiki/File:Hornviper_Cerastes_cerastes.jpg"),
+    "Japanese Rat Snake": ("Pengo (CC BY-SA 2.0)", "https://commons.wikimedia.org/wiki/File:Elaphe_climacophora_-Kyoto,_Japan-8.jpg"),
+    "Tiger Keelback": ("Steve Kharmawphlang (CC BY-SA 4.0)", "https://commons.wikimedia.org/wiki/File:Rhabdophis_tigrinus_29676108.jpg"),
+    "Green Anaconda": ("Tsaag Valren (CC BY-SA 4.0)", "https://commons.wikimedia.org/wiki/File:Green_Anaconda_-_Parana_Madeirinha_-_AZ.JPG"),
+    "Rainbow Boa": ("OpenCage (CC BY-SA 2.5)", "https://commons.wikimedia.org/wiki/File:Epicrates_cenchria_maurus_by_OpenCage.jpg"),
+    "Common European Adder": ("Marek Szczepanek (CC BY-SA 3.0)", "https://commons.wikimedia.org/wiki/File:Vipera_berus_(Marek_Szczepanek).jpg"),
+    "Grass Snake": ("Darius Bauzys (CC BY 3.0)", "https://commons.wikimedia.org/wiki/File:The_Grass_Snake_-_Natrix_natrix.jpg"),
+    "California Kingsnake": ("Хомелка (CC BY 3.0)", "https://commons.wikimedia.org/wiki/File:Lampropeltis_getula_californiae_in_Minsk_Zoo.jpg"),
+    "Corn Snake": ("Killarnee (CC BY-SA 4.0)", "https://commons.wikimedia.org/wiki/File:Corn_snake_(Pantherophis_guttatus)_1.jpg"),
+    "African Rock Python": ("Tigerpython / derivative work (CC BY-SA 3.0)", "https://commons.wikimedia.org/wiki/File:Python_sebae_head2a.jpg"),
+    "Black Mamba": ("Kat Spence (public domain)", "https://commons.wikimedia.org/wiki/File:Black_mamba_snake_dendroaspis_polylepis.jpg"),
+    "Boomslang": ("Nick Helme (CC BY-SA 4.0)", "https://commons.wikimedia.org/wiki/File:Dispholidus_typus_ssp._typus.jpg"),
+    "Yellow-bellied Sea Snake": ("Jacky Judas (CC BY 4.0)", "https://commons.wikimedia.org/wiki/File:Hydrophis_platurus_422125.jpg"),
+    "Banded Sea Krait": ("Bernard DUPONT (CC BY-SA 2.0)", "https://commons.wikimedia.org/wiki/File:Banded_Sea_Krait_Laticauda_colubrina_(7976706806).jpg"),
+    "Common Garter Snake": ("Jasper Shide (CC0)", "https://commons.wikimedia.org/wiki/File:Thamnophis_sirtalis_ssp._sirtalis_-_Eastern_Garter_Snake.jpg"),
+    "Common European Viper": ("Felix Reimann (CC BY-SA 3.0)", "https://commons.wikimedia.org/wiki/File:Vipera_aspis_aspis.jpg"),
+    "Green Tree Python": ("Dawson (CC BY-SA 2.5)", "https://commons.wikimedia.org/wiki/File:Morelia_viridis_-_Green_tree_python.jpg"),
+    "Rattlesnake": ("Centers for Disease Control (public domain)", "https://commons.wikimedia.org/wiki/File:Crotalus_horridus.jpg"),
+}
 
 
 class ReferralClaim(BaseModel):
@@ -2883,7 +3181,9 @@ async def online_checkin(request: Request):
     if not token:
         return {"ok": False}
     entry = http_presence.setdefault(f"guest-{token}", {"user_id": None})
-    entry.update({"name": entry.get("name", "Explorer"), "avatar": entry.get("avatar", "🦊"), "country": entry.get("country", "🌍"), "last_seen": now, "_raw_token": token, "_key": guest_key(token)})
+    # Round 131: a guest can tell us their country flag (kept on their device + sent here)
+    guest_country = str(body.get("country", "")).strip()[:8] or entry.get("country", "🌍")
+    entry.update({"name": entry.get("name", "Explorer"), "avatar": entry.get("avatar", "🦊"), "country": guest_country, "last_seen": now, "_raw_token": token, "_key": guest_key(token)})
     # Round 121: keep a minimal guest record for the owner admin (no IP/location beyond the game)
     await db.guests.update_one(
         {"token": token},
@@ -3042,6 +3342,63 @@ def guest_key(token: str) -> str:
     return "guest-" + _hashlib.sha256(token.encode()).hexdigest()[:24]
 
 
+LEFT_GRACE_SECONDS = 25  # brief connection drops (the slower backup connection) get this long
+
+
+def active_human_seats(room: dict) -> list[int]:
+    # a seat counts as still-in-the-game if it isn't marked gone AND (it has a live socket
+    # OR its HTTP poll heartbeat is fresh within the grace window). Robots never occupy seats.
+    now = datetime.now(timezone.utc).timestamp()
+    active = []
+    for i, seat in enumerate(room.get("seats", [])):
+        if seat.get("gone_at"):
+            continue
+        if seat.get("ws") is not None:
+            active.append(i)
+        elif now - seat.get("last_poll", 0) <= LEFT_GRACE_SECONDS:
+            active.append(i)
+    return active
+
+
+async def maybe_end_game_when_empty(room: dict):
+    # Round 128: if everyone else has left (past the grace period) and only one human is
+    # left, end the game for that player. Fair play: this is never a win. Broadcasts
+    # opponent_left so the remaining player (and any watchers) see the kind end note.
+    if room.get("over"):
+        return
+    seats = room.get("seats", [])
+    if len(seats) < 2:
+        return
+    # any seat been gone long enough to count as truly left?
+    now = datetime.now(timezone.utc).timestamp()
+    truly_gone = [s for s in seats if s.get("gone_at") and now - s["gone_at"] >= LEFT_GRACE_SECONDS]
+    # a seat with no live socket and a stale heartbeat is also truly gone (HTTP backup dropped)
+    for s in seats:
+        if s.get("gone_at"):
+            continue
+        if s.get("ws") is None and now - s.get("last_poll", 0) >= LEFT_GRACE_SECONDS:
+            s["gone_at"] = now
+            truly_gone.append(s)
+    if not truly_gone:
+        return
+    if len(active_human_seats(room)) == 1:
+        room["over"] = True
+        room["ended_empty"] = True  # fair play: no win, no coins, no ranking
+        await broadcast(room, {"type": "opponent_left", "room": public_room(room)})
+        await push_live_games()
+
+
+async def end_game_empty_sweeper():
+    # periodically re-check rooms in case a heartbeat quietly expired with no new traffic
+    while True:
+        await asyncio.sleep(5)
+        for room in list(rooms.values()):
+            try:
+                await maybe_end_game_when_empty(room)
+            except Exception:
+                pass
+
+
 def entry_ident(entry: dict, fallback_key: Optional[str] = None) -> Optional[str]:
     if entry.get("user_id"):
         return entry["user_id"]
@@ -3108,7 +3465,7 @@ async def do_room_roll(room: dict, idx: int) -> dict:
             asyncio.create_task(grant_snake_gift(winner_uid, random.choice(list(SNAKE_SPECIES_GIFT_META.keys())), "win"))
             asyncio.create_task(db.reward_stats.update_one(
                 {"user_id": winner_uid},
-                {"$inc": {"coins": random.randint(5, 10)}, "$setOnInsert": {"user_id": winner_uid}},
+                {"$inc": {"coins": 100}, "$setOnInsert": {"user_id": winner_uid}},  # Round 134: every win pays 100 coins
                 upsert=True,
             ))
         else:
@@ -3220,6 +3577,9 @@ async def game_ws(ws: WebSocket):
             mtype = msg.get("type")
             if mtype == "hello":
                 user = await current_user_ws(ws)
+                # Round 131: a guest's chosen country flag arrives in the hello message
+                if not user and msg.get("country"):
+                    me["country"] = str(msg.get("country"))[:8]
                 if user:
                     me["user_id"] = user["user_id"]
                     me["name"] = public_name(user)
@@ -3344,13 +3704,29 @@ async def game_ws(ws: WebSocket):
                     target_keys = [str(msg.get("target", ""))]
                 targets = []
                 skipped = 0
+                http_targets = []  # HTTP-only guests (no live socket) — invite goes via their inbox poll
                 for tk in target_keys:
                     cand = online_users.get(tk)
+                    if not cand:
+                        # Round 129: a map pick may be an HTTP-only guest (no live socket) —
+                        # find them in http_presence so the invite still reaches them
+                        _prune_http_presence()
+                        hc = http_presence.get(tk)
+                        if hc and not hc.get("busy") and not hc.get("room"):
+                            http_targets.append((tk, hc))
+                            continue
                     if not cand or cand["ws"] is ws or cand.get("busy") or cand.get("room"):
                         skipped += 1
+                        # Round 129: gently tell a busy player they were asked (no interruption)
+                        if cand and cand["ws"] is not ws and (cand.get("busy") or cand.get("room")):
+                            cand["asked_while_busy"] = {"by": me.get("name", "An explorer"), "by_key": online_key(me), "ts": datetime.now(timezone.utc).timestamp()}
+                            try:
+                                await cand["ws"].send_json({"type": "asked_while_busy", "by": me.get("name", "An explorer"), "by_key": online_key(me)})
+                            except Exception:
+                                pass
                         continue
                     targets.append(cand)
-                if not targets:
+                if not targets and not http_targets:
                     await ws.send_json({"type": "challenge_error", "reason": "That explorer is busy right now!"})
                     continue
                 me.update({k: str(msg.get(k, me[k]))[:40] for k in ("name", "avatar", "country", "theme")})
@@ -3373,10 +3749,18 @@ async def game_ws(ws: WebSocket):
                         "type": "challenge_invite",
                         "from": {"key": online_key(me), "invite_id": invite_id, "name": me["name"], "avatar": me["avatar"], "country": me["country"], "theme": me["theme"]},
                     })
+                # HTTP-only guests: no live socket — store the invite and mark incoming_invite on
+                # their http_presence entry; their inbox poll (every ~2.5s) picks it up
+                for tk, hc in http_targets:
+                    invite_id = uuid.uuid4().hex[:16]
+                    hc["incoming_invite"] = {"from": online_key(me), "invite_id": invite_id}
+                    await store_invite(invite_id, online_key(me), tk, me["theme"], me.get("board_size", DEFAULT_BOARD_SIZE))
+                    asyncio.create_task(expire_invite(online_key(me), tk))
+                    invited.append(hc.get("name", "Explorer"))
                 await push_online_list()
                 await ws.send_json({
                     "type": "challenge_sent",
-                    "to": targets[0]["name"] if len(targets) == 1 else f"{len(targets)} explorers ({', '.join(invited)})",
+                    "to": (targets[0]["name"] if targets else http_targets[0][1].get("name", "Explorer")) if (len(targets) + len(http_targets)) == 1 else f"{len(targets) + len(http_targets)} explorers ({', '.join(invited)})",
                 })
                 if skipped:
                     await ws.send_json({"type": "challenge_error", "reason": f"{skipped} explorer(s) were busy — invite went to the rest!"})
@@ -3562,14 +3946,20 @@ async def game_ws(ws: WebSocket):
             waiting.remove(me)
         my_room = me.get("room")
         if my_room and my_room in rooms:
-            room = rooms.pop(my_room)
-            for s_me in list(online_users.values()):
-                if s_me.get("room") == my_room:
-                    s_me["room"] = None
-                    s_me["busy"] = False
-            if not room["over"] and len(room["sockets"]) <= 2:
-                room["over"] = True
-                await broadcast(room, {"type": "opponent_left", "room": public_room(room)})
+            room = rooms[my_room]
+            # Round 128: don't pop the room — mark this player's seat gone with a grace
+            # period. The game only ends once everyone-but-one has truly left.
+            idx = seat_index(room, ws=ws)
+            if idx is not None:
+                room["seats"][idx]["ws"] = None
+                if not room["seats"][idx].get("gone_at"):
+                    room["seats"][idx]["gone_at"] = datetime.now(timezone.utc).timestamp()
+            if ws in room.get("sockets", []):
+                room["sockets"].remove(ws)
+            me["room"] = None
+            me["busy"] = False
+            if not room["over"]:
+                await maybe_end_game_when_empty(room)
         spec_room = rooms.get(me.get("spectating") or "")
         if spec_room and me in spec_room.get("spectators", []):
             spec_room["spectators"].remove(me)
@@ -3618,6 +4008,7 @@ logger = logging.getLogger(__name__)
 @app.on_event("startup")
 async def startup():
     app.state.index_task = asyncio.create_task(ensure_indexes())
+    app.state.empty_sweeper = asyncio.create_task(end_game_empty_sweeper())
     await seed_leaderboard()
 
 

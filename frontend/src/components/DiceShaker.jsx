@@ -41,7 +41,8 @@ export function DiceShaker({ canRoll, label, onRelease, externalFace, tumbling, 
 
   const start = (e) => {
     if (!canRoll) return;
-    e.preventDefault();
+    // NOTE: no preventDefault here — on iOS, preventDefault inside a (passive) touchstart
+    // is ignored and can break the tap. The button's touch-action CSS handles scrolling.
     if (sharedHold.active) return; // another dice instance owns the charge
     sharedHold.active = true;
     sharedHold.rolled = false;
@@ -113,60 +114,57 @@ export function DiceShaker({ canRoll, label, onRelease, externalFace, tumbling, 
   // Only on the player's own turn (canRoll), never on a bot's turn or while watching.
   const lastShake = useRef(0);
   const lastMag = useRef(null);
-  useEffect(() => {
-    let listener = null;
-    const fireShakeRoll = () => {
-      if (!canRoll) return;
-      const now = Date.now();
-      if (now - lastShake.current < 1500) return; // one roll per shake, never a flurry
-      lastShake.current = now;
-      if (!isVisible()) return;
-      sfx.rattleStop(); // the roll ends the rattle — never loops
-      sfx.shakeTick();
-      rollOnce();
-    };
-    const onMotion = (e) => {
+  const listenerRef = useRef(null);
+  const [shakeAsk, setShakeAsk] = useState(false); // show the "Tap to enable shake" button (iPhone)
+  const enableMotion = () => {
+    if (listenerRef.current) return;
+    listenerRef.current = (e) => {
       const a = e.accelerationIncludingGravity || e.acceleration;
       if (!a) return;
       const mag = Math.sqrt((a.x || 0) ** 2 + (a.y || 0) ** 2 + (a.z || 0) ** 2);
       if (lastMag.current !== null && Math.abs(mag - lastMag.current) > 9) {
-        if (canRoll) sfx.rattleStart(); // Round 101: rattle while shaking, stops on the roll
-        fireShakeRoll();
+        const now = Date.now();
+        if (canRoll && now - lastShake.current >= 1500) {
+          lastShake.current = now;
+          if (isVisible()) {
+            sfx.rattleStop();
+            sfx.shakeTick();
+            sharedHold.rolled = false; // a shake is a fresh roll, never blocked by a prior tap's guard
+            rollOnce();
+          }
+        } else if (canRoll) {
+          sfx.rattleStart();
+        }
       }
       lastMag.current = mag;
     };
-    const enable = () => {
-      if (listener) return;
-      listener = onMotion;
-      window.addEventListener("devicemotion", listener);
-    };
-    const needsPermission = typeof DeviceMotionEvent !== "undefined" && typeof DeviceMotionEvent.requestPermission === "function";
-    // On devices that need it (iPhones) motion events never arrive until granted — so we
-    // ask permission from the first real tap, once per session, in a friendly way.
-    // On everything else we enable right away.
-    const firstTap = () => {
-      window.removeEventListener("pointerdown", firstTap);
-      if (listener) return;
-      if (needsPermission && !sessionStorage.getItem("sl_shake_granted")) {
-        sessionStorage.setItem("sl_shake_asked", "1");
-        try {
-          DeviceMotionEvent.requestPermission().then((r) => {
-            if (r === "granted") { sessionStorage.setItem("sl_shake_granted", "1"); enable(); }
-          }).catch(() => enable());
-        } catch (e) { enable(); }
-      } else {
-        enable();
-      }
-    };
-    if (needsPermission && !sessionStorage.getItem("sl_shake_granted")) {
-      window.addEventListener("pointerdown", firstTap);
-      // also: if motion events DO arrive (some desktops report the API but still deliver), just enable
-      const auto = () => { enable(); window.removeEventListener("devicemotion", auto); };
+    window.addEventListener("devicemotion", listenerRef.current);
+    setShakeAsk(false);
+  };
+  const needsMotionPermission = typeof DeviceMotionEvent !== "undefined" && typeof DeviceMotionEvent.requestPermission === "function";
+  // explicit tap handler — iOS requires requestPermission() inside a real user tap
+  const requestShake = () => {
+    try {
+      DeviceMotionEvent.requestPermission().then((r) => {
+        if (r === "granted") { try { sessionStorage.setItem("sl_shake_granted", "1"); } catch {} enableMotion(); }
+        else setShakeAsk(false);
+      }).catch(() => { enableMotion(); });
+    } catch (e) { enableMotion(); }
+  };
+  useEffect(() => {
+    let granted = false;
+    try { granted = !!sessionStorage.getItem("sl_shake_granted"); } catch {}
+    const isTouchDevice = typeof window !== "undefined" && (("ontouchstart" in window) || (navigator.maxTouchPoints || 0) > 0);
+    if (needsMotionPermission && !granted && isTouchDevice) {
+      // iPhone: show a clear button — the only reliable way to get the permission prompt
+      setShakeAsk(true);
+      // some devices still deliver motion without prompting; enable if events arrive
+      const auto = () => { enableMotion(); window.removeEventListener("devicemotion", auto); };
       window.addEventListener("devicemotion", auto);
-    } else {
-      enable(); // Android, already-granted iPhones, desktops with sensors
+      return () => window.removeEventListener("devicemotion", auto);
     }
-    return () => { if (listener) window.removeEventListener("devicemotion", listener); sfx.rattleStop(); };
+    enableMotion(); // Android, already-granted iPhones, desktops with sensors
+    return () => { if (listenerRef.current) { window.removeEventListener("devicemotion", listenerRef.current); listenerRef.current = null; } sfx.rattleStop(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [canRoll, holding]);
 
@@ -175,12 +173,12 @@ export function DiceShaker({ canRoll, label, onRelease, externalFace, tumbling, 
       <div className="dice-perspective">
         <button
           data-testid="dice-shaker-hold-button"
-          onMouseDown={start}
-          onMouseUp={end}
-          onMouseLeave={end}
-          onTouchStart={start}
-          onTouchEnd={end}
+          onPointerDown={start}
+          onPointerUp={end}
+          onPointerCancel={end}
+          onPointerLeave={end}
           disabled={!canRoll}
+          style={{ touchAction: "none", WebkitTapHighlightColor: "transparent", userSelect: "none" }}
           className={`rounded-3xl ${holding ? "dice-shaking" : ""} ${tumbling ? "dice-tumbling" : ""} ${rolled ? "dice-roll-land" : ""} ${canRoll ? "cursor-pointer" : "cursor-not-allowed opacity-70"}`}
           aria-label={label}
         >
@@ -196,7 +194,16 @@ export function DiceShaker({ canRoll, label, onRelease, externalFace, tumbling, 
           <div className="h-full bg-gradient-to-r from-amber-300 via-orange-400 to-rose-500 transition-none" style={{ width: `${power}%` }} />
         </div>
       </div>
-      <p className="text-sm font-semibold text-slate-600 text-center">Hold the dice (or the spacebar), charge it, release! On your phone, just give it a shake! <kbd className="bg-slate-900 text-amber-300 rounded-md px-2 py-0.5 text-xs font-mono-micro" data-testid="spacebar-hint">SPACE</kbd></p>
+      {shakeAsk && (
+        <button
+          data-testid="enable-shake-button"
+          onClick={requestShake}
+          className="toy-btn rounded-2xl bg-emerald-400 px-6 py-3 font-display font-bold text-base border-[3px] border-slate-900 hover:bg-slate-900 hover:text-white"
+        >
+          🎲 Tap to enable shake!
+        </button>
+      )}
+      <p className="text-sm font-semibold text-slate-600 text-center">Tap the dice to roll! On your phone, give it a shake too! <kbd className="bg-slate-900 text-amber-300 rounded-md px-2 py-0.5 text-xs font-mono-micro" data-testid="spacebar-hint">SPACE</kbd></p>
     </div>
   );
 }

@@ -19,6 +19,14 @@ export function TrophyCase({ onBack }) {
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [buying, setBuying] = useState(null);
+  // Round 133: the player's coin-shop collection (bought snakes & ladders)
+  const [collection, setCollection] = useState([]);
+  useEffect(() => {
+    fetch(`${API}/shop/collection`, { credentials: "include" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => d && setCollection(d.items || []))
+      .catch(() => {});
+  }, []);
 
   const buyAvatar = async (emoji) => {
     if (buying) return;
@@ -181,6 +189,35 @@ export function TrophyCase({ onBack }) {
       </motion.div>
 
       <div className="mb-8"><DailyChest user={data.user} /></div>
+
+      {/* Round 133: coin-shop collection — bought snakes & ladders with the price paid */}
+      <div className="border-[3px] border-slate-900 rounded-3xl bg-white p-6 sm:p-8 shadow-[0_8px_0_0_rgba(15,23,42,0.9)] mb-8" data-testid="shop-collection">
+        <div className="flex items-center justify-between gap-3 flex-wrap mb-4">
+          <h3 className="font-display font-bold text-xl">🛍️ My Collection</h3>
+          <a href="/shop" data-testid="collection-shop-link" className="toy-btn rounded-xl bg-amber-300 px-4 py-2 font-display font-bold text-sm hover:bg-slate-900 hover:text-amber-300">Visit the Coin Shop</a>
+        </div>
+        {collection.length === 0 ? (
+          <p className="font-semibold text-slate-500 text-sm" data-testid="collection-empty">Nothing here yet — win games to earn coins, then collect real snakes and ladders from the Coin Shop!</p>
+        ) : (
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3" data-testid="collection-grid">
+            {collection.map((it) => (
+              <div key={it.key} className="border-[3px] border-slate-900 rounded-2xl overflow-hidden bg-slate-50" data-testid={`collection-item-${it.key}`}>
+                <div className="h-24 overflow-hidden bg-slate-100">
+                  {it.photo ? (
+                    <img src={it.photo.startsWith("/api") ? `${API.replace("/api", "")}${it.photo}` : it.photo} alt={it.name} className="w-full h-full object-cover" loading="lazy" />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center text-4xl">{it.kind === "snake" ? "🐍" : "🪜"}</div>
+                  )}
+                </div>
+                <div className="p-2">
+                  <div className="font-display font-bold text-xs leading-tight truncate">{it.name}</div>
+                  <div className="text-[10px] font-extrabold text-amber-700 mt-0.5" data-testid={`collection-price-${it.key}`}>🪙 {it.price_paid.toLocaleString()} coins</div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
 
       <div className="border-[3px] border-slate-900 rounded-3xl bg-white p-6 sm:p-8 shadow-[0_8px_0_0_rgba(15,23,42,0.9)] my-8" data-testid="world-badges-grid">
         <h3 className="font-display font-bold text-xl mb-1">World Badges</h3>

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { LogoMark } from "./LogoMark";
 import { THEMES } from "../gameLogic";
 import { sfx } from "../sounds";
-import { Volume2, VolumeX, LogOut, Trophy, Moon, Sun, Globe, Home, Shield, MessageCircle } from "lucide-react";
+import { Volume2, VolumeX, LogOut, Trophy, Moon, Sun, Globe, Home, Shield, MessageCircle, ShoppingBag } from "lucide-react";
 
 export function Header({ user, muted, onToggleMute, onLogout, onProfile, dark, onToggleDark, nameSlot, isOwner, onAdmin, onlineCount, unreadMessages, onMessages, guestIdentity }) {
   // Round 117: "playing as: <name>" at the very top of every page, for signed-in and guests
@@ -63,6 +63,26 @@ export function Header({ user, muted, onToggleMute, onLogout, onProfile, dark, o
           >
             <Globe size={16} /> <span className="hidden sm:inline">Leaderboard</span>
           </a>
+          {/* Round 133/134: Shop link — faded + inactive for guests, live for signed-in players */}
+          {user ? (
+            <a
+              href="/shop"
+              data-testid="header-shop-link"
+              aria-label="Coin shop"
+              className="rounded-xl px-3 py-2 font-display font-bold text-sm text-slate-600 hover:text-slate-900 hover:bg-amber-100 transition-colors flex items-center gap-1.5"
+            >
+              <ShoppingBag size={16} /> <span className="hidden sm:inline">Shop</span>
+            </a>
+          ) : (
+            <span
+              data-testid="header-shop-link-disabled"
+              title="Sign in to shop — your guest coins come with you!"
+              aria-label="Shop (sign in to use)"
+              className="rounded-xl px-3 py-2 font-display font-bold text-sm text-slate-400 opacity-50 cursor-not-allowed flex items-center gap-1.5 select-none"
+            >
+              <ShoppingBag size={16} /> <span className="hidden sm:inline">Shop</span>
+            </span>
+          )}
           <button
             data-testid="dark-mode-toggle-button"
             onClick={() => { sfx.click(); onToggleDark(); }}

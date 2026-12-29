@@ -28,3 +28,7 @@
 - Named the no-wins list "Loser List" (user decision; flagged once that kids may find it unkind).
 - Wants admin delete for both test/junk accounts and rule-breakers (chose c).
 - Declined an admin Block option; delete is enough for now (chose b).
+- Approved a 'Where are you playing from?' flag pick for players (Round 131).
+- Shop: real Wikimedia Commons photos with credits; bought items show on My Face with price paid.
+- Shop pricing: mixed by rarity (chose c).
+- Shop prices scaled up to match 100 coins/win (chose a).
