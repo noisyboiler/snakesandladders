@@ -81,7 +81,7 @@ export function SnakeGiftGallery({ user }) {
   if (!user || gifts === null || gifts.length === 0) return null;
 
   return (
-    <section className="max-w-5xl mx-auto px-4 sm:px-6 pb-10" data-testid="snake-gift-wall">
+    <section className="max-w-7xl mx-auto px-4 sm:px-6 pb-10" data-testid="snake-gift-wall">
       <div className="border-[3px] border-slate-900 rounded-3xl bg-white p-6 shadow-[0_8px_0_0_rgba(15,23,42,0.9)]">
         <div className="flex items-center gap-3 mb-1">
           <Gift size={22} className="text-emerald-600" />

@@ -777,3 +777,38 @@ Grumple the Goblin should pop up rarely, as a surprise every few visits (not onc
 
 ## Round 135 (user request: "select online players to challenge" — chose b)
 - In the "Online right now" list at the very bottom of the page, let players tick one or more free players and send a challenge (one-to-one or group), working exactly like the Online now panel and world map (same invite flow, busy players with the 🐍 can't be ticked, picked players who become busy are unticked with a kind note, works with the backup connection on the live site, fits on phones).
+
+## Round 136 (user request, verbatim)
+"show players wallet in header and in "my face" section"
+- Show the player's coin wallet (current coin balance, e.g. "🪙 1,250") in the header for signed-in players, and in their My Face page. It updates straight away after wins, rewards and shop purchases. Guests with guest coins can see their guest balance in the header too, with the existing note that it's kept when they sign up. Fits on phones; no hover colour changes.
+
+## Round 137 (agreed with user: chose "a")
+- Add a normal, visible "All kinds of families" section to the bonus video gallery (create the gallery if it doesn't exist yet): age-appropriate YouTube videos for children celebrating all kinds of families and friendships around the world (e.g. different cultures, single parents, grandparents raising kids, adoptive families, families with two mums or two dads), from trusted children's channels such as Sesame Street, PBS Kids, CBeebies/BBC, UNICEF.
+- Embed with YouTube's privacy-enhanced mode (youtube-nocookie.com); only videos that allow embedding; check each video is real and plays.
+- Owner can add/remove gallery videos in /admin by pasting a YouTube link.
+- No hidden or secret modes of any kind. Nothing sexual or adult. Same child-friendly rules as the rest of the site.
+- Round 137 placement (user, verbatim): "put the videos at the very bottom of pages" — show the "All kinds of families" video section as the last section at the very bottom of every page (below the "Online right now" list). Load videos only when scrolled into view so pages stay fast; fits on phones.
+
+## Round 138 (user request, verbatim)
+"get rewarded five coins once every day a player visits the site"
+- Give every player 5 coins once per day on their first visit that day (server-checked so it can't be repeated by refreshing), with a small friendly "+5 daily coins 🪙" note. Guests get it too under the guest-coin rule (kept when they sign up on the same device). Signed-in players get it once per day per account, not per device. This is in addition to the existing daily reward chest unless the user says otherwise. The wallet (Round 136) updates straight away.
+
+## Round 139 (user request, verbatim)
+"make the eail and password box full width"
+- In the sign-in options, make the "Email & Password" card full width (spanning the whole sign-in area, not sharing a row with other cards). Its email and password fields and buttons stretch to fit. Keep it tidy on phones, in light and dark mode.
+
+## Round 140 (user request, verbatim — repeat of Round 104)
+"keep the site a constant width"
+- Every section on every page must line up to the same content width as the header (left and right edges match), including newer sections: playing-as strip, Coin League, wins league, Loser List, Online right now strip, family videos gallery, shop, admin, world pages, legal pages, footer content. Stays responsive on phones. Check each page at 1366px and 1920px and compare left/right edges.
+
+## Round 141 (user request, verbatim)
+"reduce margin above "The Classic Board Game · World Game Edition""
+- On the home page hero, reduce the empty space above the "The Classic Board Game · World Game Edition" line so the hero sits closer to the header. Keep it looking balanced on desktop and phones.
+
+## Round 142 (user request, verbatim)
+above the share links add copy "Please share with your friends and family to grow the community"
+- Add this exact line just above every row of share buttons (the row under the home hero and the footer "Share the fun" row). Readable in light and dark mode, fits on phones, no hover colour change.
+
+## Round 143 (user request, verbatim)
+"highlight the gae mode selected" (game mode)
+- In game setup, the chosen game mode (e.g. robots, play with friends on this device, World Match / online) must stay clearly highlighted after it's picked, in the same style as the highlighted robot count and board length (Round 120: emerald glow with a dark ring). Only one mode highlighted at a time. Works in light and dark mode, desktop and phone.

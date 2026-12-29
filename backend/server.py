@@ -1076,6 +1076,55 @@ async def guest_coins_balance(request: Request):
     return {"coins": (doc or {}).get("coins", 0)}
 
 
+@api.get("/wallet")
+async def wallet_balance(request: Request):
+    # Round 136: the player's coin wallet — signed-in players get their account coins,
+    # guests get their guest coins (kept when they sign up). Used by the header wallet.
+    user = await current_user(request)
+    if user:
+        doc = await db.reward_stats.find_one({"user_id": user["user_id"]}, {"_id": 0, "coins": 1})
+        return {"coins": (doc or {}).get("coins", 0), "guest": False}
+    token = (request.query_params.get("token") or request.cookies.get("sl_guest_token", "")).strip()[:40]
+    if not token:
+        return {"coins": 0, "guest": True}
+    doc = await db.reward_stats.find_one({"user_id": f"guest-{token}"}, {"_id": 0, "coins": 1})
+    return {"coins": (doc or {}).get("coins", 0), "guest": True}
+
+
+# ---------------- Round 138: +5 coins once per day for visiting ----------------
+@api.post("/daily-visit")
+async def daily_visit(request: Request):
+    # Every player gets 5 coins once per day on their first visit that day. Server-checked
+    # per account (signed-in) or per device token (guests) so refreshing can't repeat it.
+    # In addition to the daily reward chest. Guests keep it under the guest-coin rule.
+    user = await current_user(request)
+    today = datetime.now(timezone.utc).date().isoformat()
+    if user:
+        uid = user["user_id"]
+    else:
+        token = (request.cookies.get("sl_guest_token", "") or request.query_params.get("token", "")).strip()[:40]
+        if not token:
+            return {"awarded": 0, "reason": "no_token"}
+        uid = f"guest-{token}"
+    field = f"daily_visit.{today}"
+    # Already claimed today? (read first — the write below only happens if not)
+    existing = await db.reward_stats.find_one({"user_id": uid}, {"_id": 0, "coins": 1, "daily_visit": 1})
+    if existing and existing.get("daily_visit", {}).get(today):
+        return {"awarded": 0, "reason": "already", "coins": existing.get("coins", 0)}
+    # Claim atomically: this update only matches a doc that does NOT have today's flag.
+    res = await db.reward_stats.update_one(
+        {"user_id": uid, field: {"$exists": False}},
+        {"$set": {field: True}, "$inc": {"coins": 5}, "$setOnInsert": {"user_id": uid}},
+        upsert=True,
+    )
+    if res.matched_count == 0 and res.upserted_id is None:
+        # lost the race — someone else claimed today between the read and the write
+        doc = await db.reward_stats.find_one({"user_id": uid}, {"_id": 0, "coins": 1})
+        return {"awarded": 0, "reason": "already", "coins": (doc or {}).get("coins", 0)}
+    doc = await db.reward_stats.find_one({"user_id": uid}, {"_id": 0, "coins": 1})
+    return {"awarded": 5, "coins": (doc or {}).get("coins", 5)}
+
+
 async def award_guest_coins(ws: WebSocket, me: dict, mode: str) -> int:
     # mode is "bots" or "online" — same-device friend games never reach the WS room win path
     if me.get("user_id") or me.get("coins_awarded"):
@@ -2072,6 +2121,118 @@ async def get_league():
         })
     entries.sort(key=lambda e: (-e["wins"], e["name"].lower()))
     return {"entries": entries}
+
+
+# ---------------- Round 137: "All kinds of families" bonus video gallery ----------------
+# Age-appropriate YouTube videos celebrating all kinds of families and friendships around
+# the world, from trusted children's channels. Embedded with YouTube privacy-enhanced mode.
+# Only videos that allow embedding. Owner adds/removes in /admin by pasting a YouTube link.
+DEFAULT_FAMILY_VIDEOS = [
+    {"id": "ii_LtHrEiao", "title": "Sesame Street: Family Song", "channel": "Sesame Street"},
+    {"id": "Iph6Sj44Zpo", "title": "Sesame Street: Family Day — Full Street Story", "channel": "Sesame Street"},
+    {"id": "6d34MzJjytI", "title": "Daniel Tiger's Neighborhood: Daniel's Family Tree!", "channel": "PBS Kids"},
+    {"id": "CHt56uh24bo", "title": "Bluey, Hey Duggee and MORE Finger Family Songs", "channel": "CBeebies / BBC"},
+    {"id": "1OftqrZigbM", "title": "UNICEF: Emergency Lessons — Friendship", "channel": "UNICEF"},
+    {"id": "trVEf_2kkuQ", "title": "UNICEF: New Friends — Children Welcome Refugees", "channel": "UNICEF"},
+]
+
+YOUTUBE_API_KEY = os.environ.get("YOUTUBE_API_KEY", "")
+
+
+def _yt_video_id(url: str) -> str:
+    """Extract the 11-char YouTube video id from any YouTube link, or "" if invalid."""
+    m = re.search(r"(?:youtube\.com/(?:watch\?.*v=|embed/|shorts/|v/)|youtu\.be/)([A-Za-z0-9_-]{11})", url or "")
+    if m:
+        return m.group(1)
+    return ""
+
+
+async def _yt_lookup(video_id: str) -> dict:
+    """Look up a video: with YOUTUBE_API_KEY use the Data API (title/thumbnail/embeddable),
+    else fall back to oEmbed (no key). Returns {title, thumbnail, embeddable} or raises."""
+    if YOUTUBE_API_KEY:
+        try:
+            url = f"https://www.googleapis.com/youtube/v3/videos?part=snippet,status&id={video_id}&key={YOUTUBE_API_KEY}"
+            async with httpx.AsyncClient(timeout=10) as client:
+                r = await client.get(url)
+            if r.status_code == 200:
+                d = r.json()
+                items = d.get("items", [])
+                if not items:
+                    raise ValueError("That video doesn't exist or is private")
+                it = items[0]
+                return {
+                    "title": it["snippet"]["title"],
+                    "thumbnail": it["snippet"]["thumbnails"].get("medium", {}).get("url", ""),
+                    "embeddable": bool(it["status"].get("embeddable", True)),
+                    "source": "api",
+                }
+        except ValueError:
+            raise
+        except Exception:
+            pass  # fall through to oEmbed
+    # oEmbed — no key needed, confirms the video exists
+    try:
+        url = f"https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v={video_id}&format=json"
+        async with httpx.AsyncClient(timeout=10) as client:
+            r = await client.get(url, headers={"User-Agent": "Mozilla/5.0"})
+        if r.status_code == 200:
+            d = r.json()
+            return {
+                "title": d.get("title", "YouTube video"),
+                "thumbnail": f"https://i.ytimg.com/vi/{video_id}/mqdefault.jpg",
+                "embeddable": True,  # oEmbed can't tell; verified on embed
+                "source": "oembed",
+            }
+    except Exception:
+        pass
+    raise ValueError("Couldn't find that video — check the link")
+
+
+@api.get("/family-videos")
+async def get_family_videos():
+    docs = await db.family_videos.find({}, {"_id": 0}).sort("order", 1).to_list(50)
+    if not docs:
+        return {"videos": DEFAULT_FAMILY_VIDEOS}
+    return {"videos": docs}
+
+
+class FamilyVideoIn(BaseModel):
+    url: str
+
+
+@api.post("/admin/family-videos")
+async def admin_add_family_video(body: FamilyVideoIn, request: Request):
+    await require_owner(request)
+    vid = _yt_video_id(body.url)
+    if not vid:
+        raise HTTPException(status_code=400, detail="That doesn't look like a YouTube link")
+    # Round 137: check the video is real + fetch title/thumbnail (YOUTUBE_API_KEY if set)
+    try:
+        info = await _yt_lookup(vid)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    if not info.get("embeddable", True):
+        raise HTTPException(status_code=400, detail="That video doesn't allow embedding")
+    if await db.family_videos.find_one({"id": vid}, {"_id": 1}):
+        raise HTTPException(status_code=400, detail="That video is already in the gallery")
+    # first custom add: seed the defaults into the DB so the owner is editing the full list
+    if await db.family_videos.count_documents({}) == 0:
+        await db.family_videos.insert_many([{**v, "thumbnail": f"https://i.ytimg.com/vi/{v['id']}/mqdefault.jpg", "order": i} for i, v in enumerate(DEFAULT_FAMILY_VIDEOS)])
+    count = await db.family_videos.count_documents({})
+    doc = {"id": vid, "title": info["title"][:120], "channel": "", "thumbnail": info.get("thumbnail", ""), "order": count}
+    await db.family_videos.insert_one(doc)
+    return {"ok": True, "video": {k: v for k, v in doc.items() if k != "_id"}, "via": info.get("source", "oembed")}
+
+
+@api.delete("/admin/family-videos/{video_id}")
+async def admin_remove_family_video(video_id: str, request: Request):
+    await require_owner(request)
+    # seed defaults first if the gallery is still the built-in list
+    if await db.family_videos.count_documents({}) == 0:
+        await db.family_videos.insert_many([{**v, "thumbnail": f"https://i.ytimg.com/vi/{v['id']}/mqdefault.jpg", "order": i} for i, v in enumerate(DEFAULT_FAMILY_VIDEOS)])
+    await db.family_videos.delete_one({"id": video_id})
+    return {"ok": True}
 
 
 @api.get("/coin-league")

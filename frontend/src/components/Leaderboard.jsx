@@ -24,7 +24,7 @@ export function Leaderboard({ refreshKey, crownKey }) {
   }, [period, refreshKey]);
 
   return (
-    <section id="leaderboard" className="max-w-5xl mx-auto px-4 sm:px-6 py-16" data-testid="leaderboard-section">
+    <section id="leaderboard" className="max-w-7xl mx-auto px-4 sm:px-6 py-16" data-testid="leaderboard-section">
       <motion.div initial={{ opacity: 0, y: 30 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-80px" }} transition={{ duration: 0.6 }}>
         <div className="text-xs font-bold uppercase tracking-[0.25em] text-slate-500 mb-2">Around the globe</div>
         <h2 className="font-display font-extrabold text-2xl sm:text-3xl lg:text-4xl tracking-tight mb-6">World Adventurers Leaderboard</h2>

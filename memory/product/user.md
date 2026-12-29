@@ -32,3 +32,4 @@
 - Shop: real Wikimedia Commons photos with credits; bought items show on My Face with price paid.
 - Shop pricing: mixed by rarity (chose c).
 - Shop prices scaled up to match 100 coins/win (chose a).
+- Declined: 'secret nude mode' / sexual-orientation videos (refused, never build). Approved instead: visible 'All kinds of families' kids' video section.

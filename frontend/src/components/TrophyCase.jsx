@@ -147,7 +147,7 @@ export function TrophyCase({ onBack }) {
   const allWorlds = Object.values(THEMES);
 
   return (
-    <section className="max-w-4xl mx-auto px-4 sm:px-6 py-12" data-testid="trophy-case">
+    <section className="max-w-7xl mx-auto px-4 sm:px-6 py-12" data-testid="trophy-case">
       <div className="flex items-center gap-3 mb-8">
         <button data-testid="profile-back-button" onClick={onBack} className="toy-btn rounded-xl bg-white px-5 py-2.5 font-display font-bold hover:bg-slate-900 hover:text-white flex items-center gap-2">
           <ArrowLeft size={18} /> Back
@@ -187,6 +187,20 @@ export function TrophyCase({ onBack }) {
           </div>
         </div>
       </motion.div>
+
+      {/* Round 136: coin wallet — the player's current balance, updates after wins/rewards/purchases */}
+      <div className="border-[3px] border-slate-900 rounded-3xl bg-amber-300 px-6 py-5 shadow-[0_8px_0_0_rgba(15,23,42,0.9)] mb-8 flex items-center justify-between gap-4 flex-wrap on-bright" data-testid="wallet-card">
+        <div className="flex items-center gap-3">
+          <span className="text-4xl">🪙</span>
+          <div>
+            <div className="text-[11px] font-extrabold uppercase tracking-[0.2em] text-amber-800">My Coin Wallet</div>
+            <div className="font-display font-extrabold text-3xl leading-none" data-testid="wallet-balance">{(data.reward?.coins || 0).toLocaleString()} coins</div>
+          </div>
+        </div>
+        <a href="/shop" data-testid="wallet-shop-link" className="toy-btn rounded-xl bg-slate-900 text-amber-300 px-5 py-2.5 font-display font-bold text-sm hover:bg-amber-100 hover:text-slate-900 border-2 border-slate-900">
+          Spend in the Coin Shop →
+        </a>
+      </div>
 
       <div className="mb-8"><DailyChest user={data.user} /></div>
 

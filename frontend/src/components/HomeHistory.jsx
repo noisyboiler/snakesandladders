@@ -26,7 +26,7 @@ export function HomeHistory({ user }) {
   const wins = games.filter((g) => g.won).length;
 
   return (
-    <section className="max-w-5xl mx-auto px-4 sm:px-6 pb-14" data-testid="home-history-section">
+    <section className="max-w-7xl mx-auto px-4 sm:px-6 pb-14" data-testid="home-history-section">
       <div className="border-[3px] border-slate-900 rounded-3xl bg-white p-6 shadow-[0_8px_0_0_rgba(15,23,42,0.9)]">
         <div className="flex items-center gap-3 mb-4 flex-wrap">
           <div className="w-11 h-11 rounded-2xl border-[3px] border-slate-900 bg-violet-300 flex items-center justify-center"><History size={22} /></div>

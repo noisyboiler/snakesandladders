@@ -34,7 +34,7 @@ export function HallOfFame() {
   return (
     <div className="min-h-screen bg-[#FFFDF7]">
       <Header user={null} muted={muted} onToggleMute={() => { const m = !muted; setMutedState(m); setMuted(m); if (!m) sfx.click(); }} onLogout={() => {}} onProfile={() => { window.location.href = "/"; }} dark={dark} onToggleDark={toggleDark} />
-      <main className="max-w-4xl mx-auto px-4 sm:px-6 py-12" data-testid="hall-of-fame-page">
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 py-12" data-testid="hall-of-fame-page">
         <Link to="/" className="inline-flex items-center gap-2 font-display font-bold text-slate-600 hover:text-slate-900 mb-8" data-testid="hall-back-link">
           <ArrowLeft size={18} /> Back to the game
         </Link>

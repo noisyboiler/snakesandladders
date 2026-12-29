@@ -2,9 +2,9 @@ import { useState } from "react";
 import { LogoMark } from "./LogoMark";
 import { THEMES } from "../gameLogic";
 import { sfx } from "../sounds";
-import { Volume2, VolumeX, LogOut, Trophy, Moon, Sun, Globe, Home, Shield, MessageCircle, ShoppingBag } from "lucide-react";
+import { Volume2, VolumeX, LogOut, Trophy, Moon, Sun, Globe, Home, Shield, MessageCircle, ShoppingBag, Coins } from "lucide-react";
 
-export function Header({ user, muted, onToggleMute, onLogout, onProfile, dark, onToggleDark, nameSlot, isOwner, onAdmin, onlineCount, unreadMessages, onMessages, guestIdentity }) {
+export function Header({ user, muted, onToggleMute, onLogout, onProfile, dark, onToggleDark, nameSlot, isOwner, onAdmin, onlineCount, unreadMessages, onMessages, guestIdentity, wallet, onSignin }) {
   // Round 117: "playing as: <name>" at the very top of every page, for signed-in and guests
   const playingName = user
     ? (() => { try { return localStorage.getItem("slw-player-name") || user.name; } catch (e) { return user.name; } })()
@@ -31,12 +31,38 @@ export function Header({ user, muted, onToggleMute, onLogout, onProfile, dark, o
               {onlineCount} online
             </span>
           )}
+          {/* Round 136: coin wallet — signed-in players see account coins, guests see guest coins.
+              Compact on phones (icon + number, no text) so the header always fits. */}
+          {wallet && (
+            user ? (
+              <a
+                href="/shop"
+                data-testid="header-wallet"
+                title="Your coin wallet"
+                aria-label={`Coin wallet: ${wallet.coins} coins`}
+                className="toy-btn rounded-xl px-2.5 sm:px-3 py-2 bg-amber-300 border-2 border-slate-900 font-display font-extrabold text-sm flex items-center gap-1.5 on-bright shrink-0 hover:bg-slate-900 hover:!text-amber-300"
+              >
+                <Coins size={15} /> {wallet.coins.toLocaleString()}
+              </a>
+            ) : (
+              // Guests can't use the shop — the wallet opens the sign-in options instead
+              <button
+                data-testid="header-wallet"
+                onClick={() => { sfx.click(); onSignin && onSignin(); }}
+                title="Your guest coins — kept when you sign up!"
+                aria-label={`Guest coin wallet: ${wallet.coins} coins — sign in to use the shop`}
+                className="toy-btn rounded-xl px-2.5 sm:px-3 py-2 bg-amber-300 border-2 border-slate-900 font-display font-extrabold text-sm flex items-center gap-1.5 on-bright shrink-0 hover:bg-slate-900 hover:!text-amber-300"
+              >
+                <Coins size={15} /> {wallet.coins.toLocaleString()}
+              </button>
+            )
+          )}
           {user && (
             <button
               data-testid="header-messages-button"
               onClick={() => { sfx.click(); onMessages && onMessages(); }}
               aria-label="Messages"
-              className="relative toy-btn rounded-xl p-2.5 bg-white text-slate-900 hover:bg-slate-900 hover:text-white"
+              className="relative toy-btn rounded-xl p-2.5 bg-white text-slate-900 hover:bg-slate-900 hover:text-white hidden sm:flex"
             >
               <MessageCircle size={18} />
               {unreadMessages > 0 && (
@@ -49,19 +75,19 @@ export function Header({ user, muted, onToggleMute, onLogout, onProfile, dark, o
               href="/#my-home"
               data-testid="my-home-link"
               aria-label="My home page"
-              className="toy-btn rounded-xl px-3 py-2 bg-emerald-400 font-display font-bold text-sm text-slate-900 hover:bg-slate-900 hover:text-white flex items-center gap-1.5 border-[3px] border-slate-900"
+              className="toy-btn rounded-xl px-2.5 sm:px-3 py-2 bg-emerald-400 font-display font-bold text-sm text-slate-900 hover:bg-slate-900 hover:text-white flex items-center gap-1.5 border-[3px] border-slate-900 shrink-0"
             >
-              <Home size={16} /> <span>My Face</span>
+              <Home size={16} /> <span className="hidden sm:inline">My Face</span>
             </a>
           )}
-          {user && nameSlot}
+          {user && <span className="hidden md:inline-flex">{nameSlot}</span>}
           <a
             href="/#leaderboard"
             data-testid="header-leaderboard-link"
             aria-label="World leaderboard"
-            className="rounded-xl px-3 py-2 font-display font-bold text-sm text-slate-600 hover:text-slate-900 hover:bg-amber-100 transition-colors flex items-center gap-1.5"
+            className="rounded-xl px-2 sm:px-3 py-2 font-display font-bold text-sm text-slate-600 hover:text-slate-900 hover:bg-amber-100 transition-colors hidden md:flex items-center gap-1.5 shrink-0"
           >
-            <Globe size={16} /> <span className="hidden sm:inline">Leaderboard</span>
+            <Globe size={16} /> <span className="hidden lg:inline">Leaderboard</span>
           </a>
           {/* Round 133/134: Shop link — faded + inactive for guests, live for signed-in players */}
           {user ? (
@@ -69,24 +95,24 @@ export function Header({ user, muted, onToggleMute, onLogout, onProfile, dark, o
               href="/shop"
               data-testid="header-shop-link"
               aria-label="Coin shop"
-              className="rounded-xl px-3 py-2 font-display font-bold text-sm text-slate-600 hover:text-slate-900 hover:bg-amber-100 transition-colors flex items-center gap-1.5"
+              className="rounded-xl px-2 sm:px-3 py-2 font-display font-bold text-sm text-slate-600 hover:text-slate-900 hover:bg-amber-100 transition-colors hidden md:flex items-center gap-1.5 shrink-0"
             >
-              <ShoppingBag size={16} /> <span className="hidden sm:inline">Shop</span>
+              <ShoppingBag size={16} /> <span className="hidden lg:inline">Shop</span>
             </a>
           ) : (
             <span
               data-testid="header-shop-link-disabled"
               title="Sign in to shop — your guest coins come with you!"
               aria-label="Shop (sign in to use)"
-              className="rounded-xl px-3 py-2 font-display font-bold text-sm text-slate-400 opacity-50 cursor-not-allowed flex items-center gap-1.5 select-none"
+              className="rounded-xl px-2 sm:px-3 py-2 font-display font-bold text-sm text-slate-400 opacity-50 cursor-not-allowed hidden md:flex items-center gap-1.5 select-none shrink-0"
             >
-              <ShoppingBag size={16} /> <span className="hidden sm:inline">Shop</span>
+              <ShoppingBag size={16} /> <span className="hidden lg:inline">Shop</span>
             </span>
           )}
           <button
             data-testid="dark-mode-toggle-button"
             onClick={() => { sfx.click(); onToggleDark(); }}
-            className="toy-btn rounded-xl p-2.5 bg-white text-slate-900 hover:bg-slate-900 hover:text-white"
+            className="toy-btn rounded-xl p-2.5 bg-white text-slate-900 hover:bg-slate-900 hover:text-white hidden sm:flex"
             aria-label={dark ? "Switch to light theme" : "Switch to dark theme"}
           >
             {dark ? <Sun size={18} /> : <Moon size={18} />}
@@ -94,7 +120,7 @@ export function Header({ user, muted, onToggleMute, onLogout, onProfile, dark, o
           <button
             data-testid="sound-toggle-button"
             onClick={() => { onToggleMute(); }}
-            className="toy-btn rounded-xl p-2.5 bg-white text-slate-900 hover:bg-slate-900 hover:text-white"
+            className="toy-btn rounded-xl p-2.5 bg-white text-slate-900 hover:bg-slate-900 hover:text-white hidden sm:flex"
             aria-label={muted ? "Unmute sounds" : "Mute sounds"}
           >
             {muted ? <VolumeX size={18} /> : <Volume2 size={18} />}
@@ -112,7 +138,7 @@ export function Header({ user, muted, onToggleMute, onLogout, onProfile, dark, o
           <button
             data-testid="profile-nav-button"
             onClick={() => { sfx.click(); onProfile(); }}
-            className="toy-btn rounded-xl p-2.5 bg-amber-300 text-slate-900 hover:bg-slate-900 hover:text-white"
+            className="toy-btn rounded-xl p-2.5 bg-amber-300 text-slate-900 hover:bg-slate-900 hover:text-white hidden sm:flex"
             aria-label="My trophy case"
           >
             <Trophy size={18} />

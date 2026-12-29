@@ -110,12 +110,12 @@ export function NameBar({ user, onNameSaved }) {
         <button
           data-testid="set-player-name-button"
           onClick={() => { sfx.click(); setEditing(true); }}
-          className="flex items-center gap-2 bg-amber-300 border-[3px] border-slate-900 rounded-xl px-3.5 py-2 font-display font-bold text-sm hover:bg-amber-400 transition-colors"
+          className="flex items-center gap-2 bg-amber-300 border-[3px] border-slate-900 rounded-xl px-3.5 py-2 font-display font-bold text-sm hover:bg-amber-400 transition-colors shrink-0"
           title="Pick a unique name the world sees"
         >
           <Pencil size={14} />
-          <span className="hidden sm:inline">Pick a Unique Name</span>
-          <span className="max-w-[110px] truncate text-xs opacity-70">({(() => { try { return localStorage.getItem("slw-player-name") || user.name; } catch (e) { return user.name; } })()})</span>
+          <span className="hidden lg:inline">Pick a Unique Name</span>
+          <span className="hidden md:inline max-w-[110px] truncate text-xs opacity-70">({(() => { try { return localStorage.getItem("slw-player-name") || user.name; } catch (e) { return user.name; } })()})</span>
         </button>
       )}
     </div>

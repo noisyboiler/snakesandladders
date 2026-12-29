@@ -93,7 +93,7 @@ export default function ShopPage({ user, onBack, onSignin }) {
 
   return (
     <div className="min-h-screen">
-      <section className="max-w-6xl mx-auto px-4 sm:px-6 py-10" data-testid="shop-page">
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 py-10" data-testid="shop-page">
         <button data-testid="shop-back-button" onClick={onBack} className="toy-btn rounded-xl bg-white px-5 py-2.5 font-display font-bold hover:bg-slate-900 hover:text-white mb-6">
           ← Back
         </button>

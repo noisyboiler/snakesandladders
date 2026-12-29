@@ -116,7 +116,7 @@ function AdminBody() {
   }
 
   return (
-    <section className="max-w-4xl mx-auto px-4 sm:px-6 py-10" data-testid="admin-page">
+    <section className="max-w-7xl mx-auto px-4 sm:px-6 py-10" data-testid="admin-page">
       <div className="flex items-center justify-between mb-6">
         <h2 className="font-display font-extrabold text-2xl sm:text-3xl" data-testid="admin-title">🛡️ Who's signed in</h2>
         <Link to="/" data-testid="admin-back-button" className="toy-btn rounded-xl bg-white border-[3px] border-slate-900 px-4 py-2 font-display font-bold hover:bg-slate-900 hover:text-white flex items-center gap-1.5"><ArrowLeft size={16} /> Back</Link>
@@ -280,6 +280,9 @@ function AdminBody() {
           </div>
         )}
       </div>
+
+      {/* Round 137: family video gallery manager */}
+      <FamilyVideoManager />
     </section>
   );
 }
@@ -301,6 +304,81 @@ function ShopItemRow({ item, onSave }) {
       />
       <button data-testid={`admin-shop-save-${item.key}`} onClick={() => onSave(item, price, false)} className="toy-btn bg-emerald-400 px-3 py-1.5 font-display font-bold text-xs border-2 border-slate-900 hover:bg-slate-900 hover:text-white">Save</button>
       <button data-testid={`admin-shop-hide-${item.key}`} onClick={() => onSave(item, price, true)} className="toy-btn bg-rose-500 text-white px-3 py-1.5 font-display font-bold text-xs border-2 border-slate-900 hover:bg-rose-600">Hide</button>
+    </div>
+  );
+}
+
+// Round 137: owner adds/removes "All kinds of families" gallery videos by pasting a
+// YouTube link. The backend checks the video is real + allows embedding (using the
+// YOUTUBE_API_KEY when set, else oEmbed) and fetches the title/thumbnail.
+function FamilyVideoManager() {
+  const [videos, setVideos] = useState(null);
+  const [url, setUrl] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState(null); // {ok, text, via}
+
+  const load = () => {
+    fetch(`${API}/family-videos`, { credentials: "include" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => d && setVideos(d.videos || []))
+      .catch(() => {});
+  };
+  useEffect(load, []);
+
+  const add = async () => {
+    if (!url.trim()) return;
+    setBusy(true);
+    setMsg(null);
+    try {
+      const r = await fetch(`${API}/admin/family-videos`, {
+        method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: url.trim() }),
+      });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.detail || "Couldn't add that video");
+      setMsg({ ok: true, text: `Added "${d.video.title}"${d.via === "api" ? " (checked with YouTube)" : ""}`, via: d.via });
+      setUrl("");
+      load();
+    } catch (e) {
+      setMsg({ ok: false, text: e.message });
+    }
+    setBusy(false);
+  };
+
+  const remove = async (id) => {
+    await fetch(`${API}/admin/family-videos/${id}`, { method: "DELETE", credentials: "include" }).catch(() => {});
+    setVideos((vs) => (vs || []).filter((v) => v.id !== id));
+  };
+
+  return (
+    <div className="border-[3px] border-slate-900 rounded-3xl bg-white p-6 shadow-[0_8px_0_0_rgba(15,23,42,0.9)] mt-6" data-testid="admin-videos-section">
+      <div className="font-display font-bold mb-1">🎬 "All kinds of families" videos</div>
+      <p className="text-xs font-semibold text-slate-500 mb-4">Paste a YouTube link to add it to the gallery at the bottom of every page. Only age-appropriate videos that allow embedding.</p>
+      <div className="flex gap-2 mb-3">
+        <input
+          data-testid="admin-video-url-input"
+          value={url}
+          onChange={(e) => setUrl(e.target.value)}
+          placeholder="https://www.youtube.com/watch?v=…"
+          className="flex-1 border-2 border-slate-900 rounded-xl px-3 py-2 text-sm font-semibold bg-white text-slate-900"
+        />
+        <button data-testid="admin-video-add-button" onClick={add} disabled={busy || !url.trim()} className="toy-btn bg-emerald-400 px-4 py-2 font-display font-bold text-sm border-2 border-slate-900 hover:bg-slate-900 hover:text-white disabled:opacity-50">
+          {busy ? "Checking…" : "Add video"}
+        </button>
+      </div>
+      {msg && <div className={`text-sm font-bold mb-3 ${msg.ok ? "text-emerald-700" : "text-rose-600"}`} data-testid="admin-video-msg">{msg.text}</div>}
+      <div className="space-y-2" data-testid="admin-video-list">
+        {(videos || []).map((v) => (
+          <div key={v.id} className="flex items-center gap-3 border-2 border-slate-900/15 rounded-xl px-3 py-2 bg-slate-50" data-testid={`admin-video-item-${v.id}`}>
+            <img src={`https://i.ytimg.com/vi/${v.id}/default.jpg`} alt="" className="w-16 h-12 object-cover rounded-lg border-2 border-slate-900/20" loading="lazy" />
+            <div className="flex-1 min-w-0">
+              <div className="font-display font-bold text-sm truncate">{v.title}</div>
+              <div className="text-[10px] font-semibold text-slate-400 truncate">youtube.com/watch?v={v.id}</div>
+            </div>
+            <button data-testid={`admin-video-remove-${v.id}`} onClick={() => remove(v.id)} className="toy-btn bg-rose-500 text-white px-3 py-1.5 font-display font-bold text-xs border-2 border-slate-900 hover:bg-rose-600">Remove</button>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
