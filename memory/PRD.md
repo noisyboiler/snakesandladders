@@ -741,3 +741,11 @@
 - Round 141: reduced the empty space above "The Classic Board Game · World Game Edition" in the home hero (pt-14 sm:pt-20 → pt-6 sm:pt-8). Verified 32px gap at 1366px, 24px at 390px.
 - Round 142: "Please share with your friends and family to grow the community" (exact copy) added just above every row of share buttons — under the home hero and in the footer.
 - Round 143: the selected game mode (vs Robot Players / Play with Friends / World Match) now stays clearly highlighted with the same emerald-glow-with-dark-ring style as the highlighted robot count and board length (bg-emerald-400 ring-4 ring-slate-900 + glow). Only one mode highlighted at a time. Verified in light + dark mode, desktop + phone.
+
+## Implemented (2026-12-29, Round 144)
+- Left-aligned the "Please share with your friends and family to grow the community" line everywhere it appears (above the home hero share row and the footer share row), lined up with the share buttons' left edge. Verified at 1366px (top copy=row L=67, footer copy=row L=421) and 390px (top L=16, footer L=-31) — copy left edge matches the share row left edge on both.
+
+## Fixed (2026-12-29) — phone footer cut-off / horizontal scroll
+- The footer was cut off left + right on phones (share copy at x=-31, Pinterest/Copy Link and legal links clipped, page scrolled sideways). Root causes: the footer share row + legal links had no width constraint or wrapping (legal links were `flex gap-4` no-wrap), and the sign-in cards (Google, magic-link) had no `min-w-0`/`w-full` so they forced the page 28px wider than 360px.
+- Fixed: footer column + share block got `w-full min-w-0`, legal links became `flex flex-wrap gap-x-4 gap-y-2 max-w-full` (wrap onto lines without clipping), share buttons became compact on phones (text-xs px-2.5, shrink-0) so they wrap neatly, and the Google/magic sign-in cards got `w-full min-w-0`.
+- Verified no horizontal scrolling on ANY page: document width == viewport width on /, /shop, /world/egypt, /hall-of-fame, /snake-guide, /privacy, /contact, /admin at BOTH 390px and 360px (all "OK"). Desktop 1366px also OK. Share copy left-aligned with the buttons, legal links wrap onto lines, nothing clipped.

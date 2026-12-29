@@ -45,7 +45,7 @@ export function ShareButtons({ compact = false, user = null }) {
 
   const open = (href) => { sfx.click(); window.open(href, "_blank", "noopener,noreferrer,width=620,height=540"); };
 
-  const btn = "inline-flex items-center gap-2 rounded-xl border-2 border-slate-900 font-display font-bold text-sm px-3.5 py-2 transition-colors text-slate-900";
+  const btn = "inline-flex items-center gap-1.5 sm:gap-2 rounded-xl border-2 border-slate-900 font-display font-bold text-xs sm:text-sm px-2.5 sm:px-3.5 py-2 transition-colors text-slate-900 shrink-0";
   const list = [
     { key: "whatsapp", label: "WhatsApp", color: "#25D366", onClick: () => open(`https://wa.me/?text=${text}%20${url}`) },
     { key: "facebook", label: "Facebook", color: "#1877F2", onClick: () => open(`https://www.facebook.com/sharer/sharer.php?u=${url}`) },

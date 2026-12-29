@@ -812,3 +812,7 @@ above the share links add copy "Please share with your friends and family to gro
 ## Round 143 (user request, verbatim)
 "highlight the gae mode selected" (game mode)
 - In game setup, the chosen game mode (e.g. robots, play with friends on this device, World Match / online) must stay clearly highlighted after it's picked, in the same style as the highlighted robot count and board length (Round 120: emerald glow with a dark ring). Only one mode highlighted at a time. Works in light and dark mode, desktop and phone.
+
+## Round 144 (user request, verbatim)
+"left slign " Please share with your friends and family to grow the community""
+- Left-align the "Please share with your friends and family to grow the community" line everywhere it appears (above the hero share row and the footer share row), lined up with the share buttons' left edge. Desktop and phone.

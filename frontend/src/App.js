@@ -690,7 +690,7 @@ function Setup({ user, onGoogle, onStart, onOnline, onlineState, onCancelSearch,
           ))}
         </div>
         <div className="grid sm:grid-cols-2 gap-4 mb-4">
-          <button data-testid="google-signin-button" onClick={onGoogle} className="toy-card rounded-2xl bg-white p-6 text-left flex items-center gap-4">
+          <button data-testid="google-signin-button" onClick={onGoogle} className="toy-card rounded-2xl bg-white p-6 text-left flex items-center gap-4 w-full min-w-0">
             <div className="w-12 h-12 rounded-xl border-[3px] border-slate-900 bg-white flex items-center justify-center shrink-0">
               <svg width="24" height="24" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.1c-.22-.66-.35-1.36-.35-2.1s.13-1.44.35-2.1V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l3.66-2.84z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
             </div>
@@ -699,7 +699,7 @@ function Setup({ user, onGoogle, onStart, onOnline, onlineState, onCancelSearch,
               <div className="text-sm text-slate-600 font-medium">Save trophies to the world leaderboard</div>
             </div>
           </button>
-          <div className="toy-card rounded-2xl bg-white p-6" data-testid="magic-signin-card">
+          <div className="toy-card rounded-2xl bg-white p-6 w-full min-w-0" data-testid="magic-signin-card">
             <div className="flex items-center gap-4 mb-4">
               <div className="w-12 h-12 rounded-xl border-[3px] border-slate-900 bg-violet-200 flex items-center justify-center shrink-0">
                 <Mail size={24} />
@@ -3529,8 +3529,8 @@ function Home() {
               {/* Round 76: share buttons high up where they're easy to see.
                   Round 142: the ask-to-share line just above the buttons. */}
               <div className="mt-4" data-testid="share-row-top">
-                <p className="text-sm font-bold text-slate-600 mb-2 text-center lg:text-left" data-testid="share-invite-top">Please share with your friends and family to grow the community</p>
-                <div className="flex justify-center lg:justify-start">
+                <p className="text-sm font-bold text-slate-600 mb-2 text-left" data-testid="share-invite-top">Please share with your friends and family to grow the community</p>
+                <div className="flex justify-start">
                   <ShareButtons compact user={user} />
                 </div>
               </div>
@@ -3798,12 +3798,15 @@ function Home() {
                   <div className="text-xs text-slate-400 font-medium">Shake gently. The serpents are friendly. Mostly.</div>
                 </div>
               </div>
-              <div className="flex flex-col sm:items-end gap-3">
-                {/* Round 142: the ask-to-share line just above the footer share buttons */}
-                <p className="text-sm font-bold text-slate-400" data-testid="share-invite-footer">Please share with your friends and family to grow the community</p>
-                <ShareButtons user={user} />
+              <div className="flex flex-col sm:items-end gap-3 w-full sm:w-auto min-w-0">
+                {/* Round 142: the ask-to-share line just above the footer share buttons.
+                    Round 144: left-aligned, lined up with the share buttons' left edge. */}
+                <div className="flex flex-col items-start gap-3 w-full min-w-0">
+                  <p className="text-sm font-bold text-slate-400 text-left" data-testid="share-invite-footer">Please share with your friends and family to grow the community</p>
+                  <ShareButtons user={user} />
+                </div>
                 <div className="text-sm text-slate-400 font-semibold">🇪🇬 🇯🇵 🇧🇷 ❄️ 🚀 🦒 🌊 🎉 Nine worlds, one golden trophy</div>
-                <div className="flex gap-4 text-sm font-bold">
+                <div className="flex flex-wrap gap-x-4 gap-y-2 text-sm font-bold max-w-full">
                   <Link to="/privacy" className="footer-link text-slate-400" data-testid="footer-privacy-link">Privacy</Link>
                   <Link to="/data-protection" className="footer-link text-slate-400" data-testid="footer-data-protection-link">Data Protection</Link>
                   <Link to="/fair-play" className="footer-link text-slate-400" data-testid="footer-fair-play-link">Fair Play</Link>
