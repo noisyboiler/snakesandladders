@@ -204,31 +204,53 @@ export function Marquee({ items }) {
   );
 }
 
-export function ThemePicker({ value, onChange }) {
+// Round 162: locked worlds grey out with a padlock + progress bar; tapping opens the
+// lock popup (guests) or shows the progress (signed-in players who haven't reached it).
+export function ThemePicker({ value, onChange, isGuest = false, unlockedThemes = null, unlockWins = 100, wins = 0, onLockedTap = null }) {
+  const alwaysOpen = ["classic", "egypt", "japan", "brazil"];
   return (
     <div className="grid sm:grid-cols-3 gap-4" data-testid="theme-picker">
       {Object.values(THEMES).map((t) => {
         const active = value === t.key;
+        const isUnlocked = alwaysOpen.includes(t.key) || (unlockedThemes !== null ? unlockedThemes.includes(t.key) : true);
+        const locked = !isUnlocked;
+        const remaining = Math.max(0, unlockWins - wins);
         return (
           <button
             key={t.key}
             data-testid={`theme-picker-${t.key}`}
-            onClick={() => { sfx.click(); onChange(t.key); }}
-            className={`toy-card rounded-2xl overflow-hidden text-left bg-white ${active ? "ring-4 ring-amber-400" : ""}`}
+            onClick={() => { sfx.click(); if (locked) { onLockedTap && onLockedTap(t); } else { onChange(t.key); } }}
+            className={`toy-card rounded-2xl overflow-hidden text-left bg-white relative ${active ? "ring-4 ring-amber-400" : ""} ${locked ? "opacity-90" : ""}`}
+            aria-label={locked ? `${t.name} — locked, win ${remaining} more to unlock` : t.name}
           >
             <div className="h-28 sm:h-32 overflow-hidden relative">
-              <img src={t.image} alt={t.name} className="w-full h-full object-cover" loading="lazy" />
+              <img src={t.image} alt={t.name} className={`w-full h-full object-cover ${locked ? "grayscale" : ""}`} loading="lazy" />
               <span className="absolute top-2 left-2 text-2xl">{t.flag}</span>
               <span className="absolute bottom-2 right-2 text-2xl">{t.mascot}</span>
+              {locked && (
+                <span className="absolute inset-0 flex items-center justify-center bg-slate-900/40" data-testid={`lock-overlay-${t.key}`}>
+                  <span className="text-4xl">🔒</span>
+                </span>
+              )}
             </div>
             <div className="p-3.5" style={{ background: t.surface }}>
-              <div className="font-display font-bold text-base leading-tight">{t.name}</div>
+              <div className="font-display font-bold text-base leading-tight flex items-center gap-1.5">{locked && <span className="text-sm">🔒</span>}{t.name}</div>
               <div className="text-xs font-semibold mt-1" style={{ color: "#475569" }}>{t.badge}</div>
-              <div className="flex gap-1.5 mt-2">
-                {[t.accent, t.secondary, t.cellB].map((c) => (
-                  <span key={c} className="w-4 h-4 rounded-full border-2 border-slate-900" style={{ background: c }} />
-                ))}
-              </div>
+              {locked ? (
+                <div className="mt-2" data-testid={`unlock-progress-${t.key}`}>
+                  <div className="text-[11px] font-bold text-slate-700 mb-1">{isGuest ? "Sign in, then win to unlock!" : `Win ${remaining} more to unlock!`}</div>
+                  <div className="h-2 rounded-full bg-slate-300 border border-slate-900/30 overflow-hidden">
+                    <div className="h-full bg-emerald-400 rounded-full" style={{ width: `${Math.min(100, (wins / Math.max(1, unlockWins)) * 100)}%` }} />
+                  </div>
+                  <div className="text-[10px] font-bold text-slate-500 mt-0.5">{isGuest ? "🔒 win more to unlock" : `🔒 ${wins} / ${unlockWins} wins to unlock`}</div>
+                </div>
+              ) : (
+                <div className="flex gap-1.5 mt-2">
+                  {[t.accent, t.secondary, t.cellB].map((c) => (
+                    <span key={c} className="w-4 h-4 rounded-full border-2 border-slate-900" style={{ background: c }} />
+                  ))}
+                </div>
+              )}
             </div>
           </button>
         );

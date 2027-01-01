@@ -313,7 +313,48 @@ async def auth_me(request: Request):
     user = await current_user(request)
     if not user:
         raise HTTPException(status_code=401, detail="Not signed in")
-    return user
+    # Round 162: counted wins (robot + online, signed-in) for the world-unlock progress bar
+    wins = await db.game_history.count_documents({"user_id": user["user_id"], "won": True, "mode": {"$in": ["bots", "online"]}})
+    return {**user, "wins": wins}
+
+
+# ---------------- Round 162: locked board worlds ----------------
+# Default-open worlds from the start; the rest unlock once a signed-in player passes
+# the threshold of counted wins (robot + online). Owner can change it in /admin.
+ALWAYS_OPEN_WORLDS = ["classic", "egypt", "japan", "brazil"]
+
+
+async def _world_unlock_threshold() -> int:
+    doc = await db.config.find_one({"key": "world_unlock_wins"}, {"_id": 0, "value": 1})
+    try:
+        return int(doc.get("value", 100)) if doc else 100
+    except (TypeError, ValueError):
+        return 100
+
+
+@api.get("/worlds/config")
+async def worlds_config():
+    threshold = await _world_unlock_threshold()
+    return {"always_open": ALWAYS_OPEN_WORLDS, "unlock_wins": threshold}
+
+
+@api.get("/admin/world-unlock")
+async def admin_get_world_unlock(request: Request):
+    await require_owner(request)
+    return {"unlock_wins": await _world_unlock_threshold()}
+
+
+@api.post("/admin/world-unlock")
+async def admin_set_world_unlock(request: Request):
+    await require_owner(request)
+    body = await request.json()
+    try:
+        value = int(body.get("unlock_wins", 100))
+    except (TypeError, ValueError):
+        value = 100
+    value = max(1, min(100000, value))
+    await db.config.update_one({"key": "world_unlock_wins"}, {"$set": {"key": "world_unlock_wins", "value": value}}, upsert=True)
+    return {"ok": True, "unlock_wins": value}
 
 
 # ---------------- Owner admin ----------------
@@ -352,6 +393,19 @@ async def admin_who_is_online(request: Request):
     anon = sum(1 for u in online_users.values() if not u.get("user_id"))
     total_registered = await db.users.count_documents({})
     return {"online_signed_in": signed, "online_anonymous": anon, "total_registered": total_registered, "at": now.isoformat()}
+
+
+@api.get("/guest/by-name/{slug}")
+async def guest_by_name(slug: str):
+    # Round 163: the personalised /join/<guest-name-slug> page looks up a guest by their
+    # random name slug — returns name + animal only (guests have nothing private to leak).
+    name = slug.replace("-", " ").strip()[:40]
+    if not name:
+        raise HTTPException(status_code=404, detail="No such guest")
+    doc = await db.guests.find_one({"name": {"$regex": f"^{re.escape(name)}$", "$options": "i"}}, {"_id": 0, "name": 1, "animal": 1})
+    if not doc:
+        raise HTTPException(status_code=404, detail="No such guest")
+    return {"name": doc.get("name", "Explorer"), "animal": doc.get("animal", "🦊")}
 
 
 @api.get("/admin/guests")
@@ -1361,7 +1415,8 @@ def _entry_display(entry: dict) -> dict:
 
 
 def _free_for_challenge(entry: Optional[dict]) -> bool:
-    return bool(entry) and not entry.get("busy") and not entry.get("room") and not entry.get("incoming_invite") and not entry.get("pending_invite")
+    # Round 159: guests are never free for a challenge — online games need a sign-in
+    return bool(entry) and entry.get("user_id") and not entry.get("busy") and not entry.get("room") and not entry.get("incoming_invite") and not entry.get("pending_invite")
 
 
 # Persist invites in MongoDB so any backend instance (and either the WS or HTTPS path)
@@ -1396,6 +1451,9 @@ async def consume_invite(invite_id: Optional[str], from_key: str, to_key: str) -
 @api.post("/challenge/http/send")
 async def challenge_http_send(request: Request):
     user = await current_user(request)
+    # Round 159: online/world games are for signed-in players only
+    if not user:
+        raise HTTPException(status_code=403, detail="Sign in to play the world")
     try:
         body = await request.json()
     except Exception:
@@ -1493,6 +1551,9 @@ async def challenge_http_inbox(request: Request):
 @api.post("/challenge/http/answer")
 async def challenge_http_answer(request: Request):
     user = await current_user(request)
+    # Round 159: online/world games are for signed-in players only
+    if not user:
+        raise HTTPException(status_code=403, detail="Sign in to play the world")
     try:
         body = await request.json()
     except Exception:
@@ -3900,6 +3961,9 @@ async def game_ws(ws: WebSocket):
                                 upsert=True,
                             )
             elif mtype == "find":
+                if not me.get("user_id"):  # Round 159/160: online games are signed-in only
+                    await ws.send_json({"type": "challenge_error", "reason": "Sign in to play the world"})
+                    continue
                 me.update({k: str(msg.get(k, me[k]))[:40] for k in ("name", "avatar", "country", "theme")})
                 try:
                     me["board_size"] = int(msg.get("board_size", DEFAULT_BOARD_SIZE))
@@ -3921,6 +3985,9 @@ async def game_ws(ws: WebSocket):
                     waiting.append(me)
                     await ws.send_json({"type": "searching"})
             elif mtype == "find_new_friend":
+                if not me.get("user_id"):  # Round 159/160
+                    await ws.send_json({"type": "challenge_error", "reason": "Sign in to play the world"})
+                    continue
                 me.update({k: str(msg.get(k, me[k]))[:40] for k in ("name", "avatar", "country", "theme")})
                 try:
                     me["board_size"] = int(msg.get("board_size", DEFAULT_BOARD_SIZE))
@@ -3971,6 +4038,9 @@ async def game_ws(ws: WebSocket):
                     waiting.remove(me)
                 me["nf"] = False
             elif mtype == "challenge":
+                if not me.get("user_id"):  # Round 159/160: guests can't challenge
+                    await ws.send_json({"type": "challenge_error", "reason": "Sign in to play the world"})
+                    continue
                 raw_targets = msg.get("targets")
                 if isinstance(raw_targets, list) and raw_targets:
                     target_keys = [str(t) for t in raw_targets][:4]
@@ -4039,6 +4109,9 @@ async def game_ws(ws: WebSocket):
                 if skipped:
                     await ws.send_json({"type": "challenge_error", "reason": f"{skipped} explorer(s) were busy — invite went to the rest!"})
             elif mtype == "challenge_accept":
+                if not me.get("user_id"):  # Round 159/160: guests can't accept
+                    await ws.send_json({"type": "challenge_error", "reason": "Sign in to play the world"})
+                    continue
                 from_key = str(msg.get("from_key", ""))
                 challenger = online_users.get(from_key) or http_presence.get(from_key)
                 if not challenger:

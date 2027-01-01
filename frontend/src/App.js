@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { BrowserRouter, Routes, Route, useLocation, useNavigate } from "react-router-dom";
+import { BrowserRouter, Routes, Route, useLocation, useNavigate, useParams } from "react-router-dom";
 import Lenis from "lenis";
 import { motion, AnimatePresence } from "framer-motion";
 import { Toaster, toast } from "sonner";
@@ -224,25 +224,52 @@ function GoblinSlayers() {
   );
 }
 
-// Round 111: just above the footer, the player's name big and bold with a brave line
-function BraveNameBanner({ user, guestIdentity }) {
+// Round 111: just above the footer, the player's name big and bold with a brave line.
+// Round 163: also lists every guest online right now, each linking to their /join page.
+function guestSlug(name) {
+  return (name || "").trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+}
+
+function BraveNameBanner({ user, guestIdentity, onlineUsers = [] }) {
   const name = user
     ? (() => { try { return localStorage.getItem("slw-player-name") || user.name; } catch (e) { return user.name; } })()
     : guestIdentity?.name;
-  if (!name) return null;
+  const guests = onlineUsers.filter((u) => u.guest);
   const lines = [
     "THE WORLD AWAITS YOUR ROLL!",
     "THE BOARD IS CALLING YOUR NAME!",
     "FORTUNE FAVOURS THE BRAVE ROLLER!",
     "CLIMB HIGH, BRAVE EXPLORER!",
   ];
-  const line = lines[(name.length + (user ? 1 : 0)) % lines.length];
+  if (!name && !guests.length) return null;
+  const line = name ? lines[(name.length + (user ? 1 : 0)) % lines.length] : null;
   return (
     <section className="max-w-7xl mx-auto px-4 sm:px-6 pb-10 text-center" data-testid="brave-name-banner">
-      <div className="font-display font-extrabold text-3xl sm:text-4xl lg:text-5xl tracking-tight">
-        <span className="text-rose-500">{name.toUpperCase()}</span>
-        <span className="text-slate-900"> — {line}</span>
-      </div>
+      {name && (
+        <div className="font-display font-extrabold text-3xl sm:text-4xl lg:text-5xl tracking-tight mb-4">
+          <span className="text-rose-500">{name.toUpperCase()}</span>
+          <span className="text-slate-900"> — {line}</span>
+        </div>
+      )}
+      {guests.length > 0 && (
+        <div data-testid="calling-guests-list">
+          <div className="text-[11px] font-bold uppercase tracking-[0.25em] text-slate-500 mb-3">The board is calling your name!</div>
+          <ul className="flex flex-wrap justify-center gap-2">
+            {guests.map((g, i) => (
+              <li key={g.key || i}>
+                <Link
+                  to={`/join/${guestSlug(g.name)}`}
+                  data-testid={`join-guest-${i}`}
+                  className="inline-flex items-center gap-1.5 rounded-full border-2 border-slate-900 bg-amber-100 px-3 py-1.5 font-display font-bold text-xs text-slate-900 hover:bg-slate-900 hover:text-amber-300 transition-colors"
+                >
+                  <span>{String(g.avatar || "🦊").startsWith("http") ? "🧭" : g.avatar}</span>
+                  <span>{g.name}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </section>
   );
 }
@@ -498,11 +525,240 @@ function Hero({ onPlay, onQuickStart, onWorldStart }) {
 }
 
 // ---------------- Setup ----------------
-function Setup({ user, onGoogle, onStart, onOnline, onlineState, onCancelSearch, onMagicRequest, onlineUsers = [], onChallengePlayers, onPasswordAuth, requireGrownup, onPlayRobots, onOpenMap }) {
+function Setup({ user, onGoogle, onStart, onOnline, onlineState, onCancelSearch, onMagicRequest, onlineUsers = [], onChallengePlayers, onPasswordAuth, requireGrownup, onPlayRobots, onOpenMap, onGuestLock }) {
   const [theme, setTheme] = useState("egypt");
   const [mode, setMode] = useState(null); // null until picked | bots | pass | online
   const [count, setCount] = useState(2);
   const [boardLen, setBoardLen] = useState(100);
+  const [picked, setPicked] = useState([]); // Round 72: online players chosen for World Match
+  const togglePick = (key) => setPicked((p) => (p.includes(key) ? p.filter((k) => k !== key) : [...p, key]));
+  const freePlayers = onlineUsers.filter((u) => u.key !== user?.user_id && !u.busy);
+  // Round 162: locked worlds — config + this player's counted wins (signed-in only)
+  const [worldCfg, setWorldCfg] = useState({ always_open: ["classic", "egypt", "japan", "brazil"], unlock_wins: 100 });
+  useEffect(() => {
+    fetch(`${API}/worlds/config`).then((r) => (r.ok ? r.json() : null)).then((d) => d && setWorldCfg(d)).catch(() => {});
+  }, []);
+  const wins = (user && typeof user.wins === "number") ? user.wins : 0;
+  const unlockedThemes = user
+    ? (wins > worldCfg.unlock_wins ? Object.keys(THEMES) : worldCfg.always_open)
+    : worldCfg.always_open; // guests see the non-default worlds locked too (with the sign-in teaser)
+
+  return (
+    <section id="play" className="max-w-7xl mx-auto px-4 sm:px-6 py-16" data-testid="setup-section">
+      <motion.div initial={{ opacity: 0, y: 30 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-80px" }} transition={{ duration: 0.6 }}>
+        {!user && <div className="text-xs font-bold uppercase tracking-[0.25em] text-slate-500 mb-2">Step 1 · Sign in</div>}
+        {!user && <h2 className="font-display font-extrabold text-2xl sm:text-3xl lg:text-4xl tracking-tight mb-2">Join the World Expedition</h2>}
+        {!user && (
+          <p className="font-semibold text-slate-600 text-sm mb-6 max-w-2xl" data-testid="join-expedition-note">
+            To play others, we need just the most basic of your private details. Read our{" "}
+            <Link to="/fair-play" data-testid="note-terms-link" className="font-bold text-emerald-700 underline hover:text-slate-900">terms</Link>,{" "}
+            <Link to="/privacy" data-testid="note-privacy-link" className="font-bold text-emerald-700 underline hover:text-slate-900">privacy</Link>{" "}
+            and <Link to="/values" data-testid="note-values-link" className="font-bold text-emerald-700 underline hover:text-slate-900">values</Link>{" "}
+            to understand better. <Link to="/contact" data-testid="note-contact-link" className="font-bold text-emerald-700 underline hover:text-slate-900">Contact us</Link> too.
+            Thank you if you choose to join the fun. You can{" "}
+            <button data-testid="note-play-robots-button" onClick={onPlayRobots} className="font-bold text-emerald-700 underline hover:text-slate-900">play robots</button>{" "}
+            if you prefer to stay anonymous; no hard feelings.
+          </p>
+        )}
+        {!user && <div className="mb-12"><SigninCards user={user} onGoogle={onGoogle} onMagicRequest={onMagicRequest} onPasswordAuth={onPasswordAuth} requireGrownup={requireGrownup} /></div>}
+        {/* Round 83: a small, calm note about why there's no Meta sign-in (our choice/opinion) */}
+        {!user && (
+          <p className="text-xs font-medium text-slate-500 -mt-8 mb-12 max-w-2xl" data-testid="no-meta-note">
+            <span className="font-bold text-slate-600">Why no Facebook or Instagram sign-in?</span>{" "}
+            We've chosen not to offer Meta sign-in because we disagree with how Meta's fees and taxes treat artists and creators.{" "}
+            <Link to="/values" data-testid="values-link" className="font-bold text-emerald-700 underline hover:text-slate-900">Read our values →</Link>
+          </p>
+        )}
+        <div className="text-xs font-bold uppercase tracking-[0.25em] text-slate-500 mb-2">{user ? "Step 1 · Pick your world" : "Step 2 · Pick your world"}</div>
+        <h2 className="font-display font-extrabold text-2xl sm:text-3xl lg:text-4xl tracking-tight mb-6">Choose a Board Theme</h2>
+        <div className="mb-12">
+          <ThemePicker
+            value={theme}
+            isGuest={!user}
+            unlockedThemes={unlockedThemes}
+            unlockWins={worldCfg.unlock_wins}
+            wins={wins}
+            onLockedTap={(t) => {
+              if (!user) { onGuestLock && onGuestLock(`${t.name}`); return; }
+              toast.info(`🔒 ${t.name} unlocks at more than ${worldCfg.unlock_wins} wins — you have ${wins}! Keep climbing!`, { duration: 5000 });
+            }}
+            onChange={(t) => {
+              setTheme(t);
+              setTimeout(() => {
+                document.querySelector('[data-testid="player-mode-select"]')?.scrollIntoView({ behavior: "smooth", block: "center" });
+              }, 150);
+            }}
+          />
+        </div>
+
+        <div className="text-xs font-bold uppercase tracking-[0.25em] text-slate-500 mb-2">{user ? "Step 2 · Who's playing?" : "Step 3 · Who's playing?"}</div>
+        <h2 className="font-display font-extrabold text-2xl sm:text-3xl lg:text-4xl tracking-tight mb-6">Game Mode</h2>
+        <div className="grid sm:grid-cols-3 gap-4 mb-8" data-testid="player-mode-select">
+          {[
+            { key: "bots", icon: <Bot size={26} />, title: "vs Robot Players", desc: "Play with 1-9 computer robots — not real humans" },
+            { key: "pass", icon: <Users size={26} />, title: "Play with Friends on This Device", desc: "2-10 players on this device" },
+            { key: "online", icon: <Globe size={26} />, title: "World Match", desc: "Live match with real human beings somewhere on Earth" },
+          ].map((m) => (
+            <button
+              key={m.key}
+              data-testid={`mode-${m.key}`}
+              onClick={() => {
+                sfx.click();
+                // Round 160 (+ adjustment): robots and same-device friend games are open to
+                // guests — only World Match (online) needs sign-in.
+                if (!user && m.key === "online") { onGuestLock && onGuestLock("World Match"); return; }
+                setMode(m.key);
+                if (m.key === "online" && onOpenMap) onOpenMap();
+              }}
+              className={`toy-card rounded-2xl p-5 text-left ${mode === m.key ? "bg-emerald-400 ring-4 ring-slate-900 shadow-[0_0_0_3px_rgba(52,211,153,0.5)]" : "bg-white"}`}
+              data-selected={mode === m.key ? "true" : undefined}
+            >
+              <div className="w-11 h-11 rounded-xl border-[3px] border-slate-900 bg-sky-200 flex items-center justify-center mb-3">{m.icon}</div>
+              <div className="font-display font-bold text-lg">{m.title}</div>
+              <div className="text-sm text-slate-600 font-medium">{m.desc}</div>
+            </button>
+          ))}
+        </div>
+
+        {mode === "bots" && user && (
+          <div className="mb-8" data-testid="robot-count-select">
+            <div className="font-display font-bold mb-3">How many robots?</div>
+            <div className="flex gap-2 flex-wrap">
+              {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => (
+                <button
+                  key={n}
+                  data-testid={`robot-count-${n}`}
+                  onClick={() => { sfx.click(); setCount(n + 1); }}
+                  className={`toy-btn rounded-xl w-14 h-14 font-display font-bold text-xl ${count === n + 1 ? "bg-emerald-400 text-slate-900 ring-4 ring-slate-900 scale-110 shadow-[0_0_0_3px_rgba(52,211,153,0.5)]" : "bg-white hover:bg-amber-300"}`}
+                  data-selected={count === n + 1 ? "true" : undefined}
+                >
+                  {n}
+                </button>
+              ))}
+            </div>
+            <p className="text-xs font-semibold text-slate-500 mt-2">You + the robots = {count} players on the board</p>
+          </div>
+        )}
+
+        {mode === "pass" && ( /* Round 160 adjustment: guests can pick the player count for same-device friend games */
+          <div className="mb-8" data-testid="player-count-select">
+            <div className="font-display font-bold mb-3">How many players?</div>
+            <div className="flex gap-2 flex-wrap">
+              {[2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => (
+                <button
+                  key={n}
+                  data-testid={`player-count-${n}`}
+                  onClick={() => { sfx.click(); setCount(n); }}
+                  className={`toy-btn rounded-xl w-14 h-14 font-display font-bold text-xl ${count === n ? "bg-emerald-400 text-slate-900 ring-4 ring-slate-900 scale-110 shadow-[0_0_0_3px_rgba(52,211,153,0.5)]" : "bg-white hover:bg-amber-300"}`}
+                  data-selected={count === n ? "true" : undefined}
+                >
+                  {n}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {mode && user && (
+          <div className="mb-8" data-testid="board-length-select">
+            <div className="font-display font-bold mb-3">How many squares on the board?</div>
+            <div className="flex gap-2 flex-wrap">
+              {BOARD_SIZES.map((n) => (
+                <button
+                  key={n}
+                  data-testid={`board-length-${n}`}
+                  onClick={() => { sfx.click(); setBoardLen(n); }}
+                  className={`toy-btn rounded-xl w-14 h-14 font-display font-bold text-lg ${boardLen === n ? "bg-emerald-400 text-slate-900 ring-4 ring-slate-900 scale-110 shadow-[0_0_0_3px_rgba(52,211,153,0.5)]" : "bg-white hover:bg-amber-300"}`}
+                  data-selected={boardLen === n ? "true" : undefined}
+                >
+                  {n}
+                </button>
+              ))}
+            </div>
+            <p className="text-xs font-semibold text-slate-500 mt-2" data-testid="board-length-hint">
+              {boardLen === 100 ? "The classic full race to square 100!" : `A shorter race to square ${boardLen} — great for quick games!`}
+            </p>
+          </div>
+        )}
+
+        {mode === "online" && user && onlineState !== "searching" && (
+          <div className="mb-6 border-[3px] border-slate-900 bg-white p-4" data-testid="online-player-picker">
+            <div className="text-xs font-bold uppercase tracking-[0.25em] text-slate-500 mb-2">Pick who to play with</div>
+            <p className="text-sm font-semibold text-slate-600 mb-3">Choose anyone online who isn't in a game — one or several — or use a random match below.</p>
+            {freePlayers.length === 0 ? (
+              <p className="font-semibold text-slate-500 text-sm" data-testid="no-free-players">No free explorers online right now — try a random match!</p>
+            ) : (
+              <div className="space-y-1.5 max-h-[220px] overflow-y-auto mb-3" data-testid="online-picker-list">
+                {onlineUsers.filter((u) => u.key !== user?.user_id).map((u, i) => {
+                  const isPicked = picked.includes(u.key);
+                  const locked = !!u.guest; // Round 159/160: guests can't be picked — sign-in to play online
+                  return (
+                    <div key={u.key || i} className={`flex items-center gap-2 border-2 px-2.5 py-1.5 ${u.busy ? "border-slate-900/15 bg-slate-100 opacity-60" : isPicked ? "border-slate-900 bg-emerald-100" : "border-slate-900/20 bg-slate-50"}`} data-testid={`picker-player-${i}`}>
+                      {!u.busy && !locked ? (
+                        <button data-testid={`picker-select-${i}`} onClick={() => togglePick(u.key)} aria-label={`Pick ${u.name}`} className={`w-5 h-5 shrink-0 border-2 border-slate-900 flex items-center justify-center font-bold text-xs ${isPicked ? "bg-emerald-400" : "bg-white hover:bg-emerald-100"}`}>{isPicked ? "✓" : ""}</button>
+                      ) : <span className="w-5 shrink-0" />}
+                      <span className="text-lg shrink-0">{String(u.avatar || "🦊").startsWith("http") ? "🧭" : u.avatar}</span>
+                      <div className="flex-1 min-w-0">
+                        <div className="font-display font-bold text-sm truncate flex items-center gap-1">{u.name}{locked && <span className="text-[8px] font-extrabold bg-slate-200 text-slate-600 px-1 py-px rounded" data-testid={`guest-tag-${i}`}>GUEST</span>}</div>
+                        <div className="text-[10px] font-semibold text-slate-500">{locked ? "Guests must sign in to play online" : <>{flagOf(u.country)}{u.busy ? " · 🎮 in a game" : ""}</>}</div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+            {picked.length > 0 && (
+              <button data-testid="start-with-picked-button" onClick={() => onChallengePlayers(theme, picked, boardLen)} className="toy-btn w-full bg-slate-900 text-amber-300 px-6 py-3 font-display font-bold hover:bg-emerald-500 hover:text-white">
+                ⚔️ Start game with {picked.length} explorer{picked.length === 1 ? "" : "s"}!
+              </button>
+            )}
+          </div>
+        )}
+
+        {onlineState === "searching" ? (
+          <div className="flex items-center gap-4 flex-wrap" data-testid="online-searching">
+            <div className="toy-card rounded-2xl bg-sky-100 px-6 py-4 flex items-center gap-3">
+              <div className="spin-slow"><Globe size={22} /></div>
+              <span className="font-display font-bold">Searching the world for a rival explorer...</span>
+            </div>
+            <button data-testid="cancel-search-button" onClick={onCancelSearch} className="toy-btn rounded-xl bg-white px-4 py-3 font-display font-bold hover:bg-rose-500 hover:text-white flex items-center gap-2">
+              <X size={18} /> Cancel
+            </button>
+          </div>
+        ) : (
+          <div className="flex flex-wrap gap-3">
+            <button
+              data-testid="start-game-button"
+              onClick={() => {
+                if (!mode) { toast.error("Pick a game mode first — robots, play with friends, or world match!"); return; }
+                // Round 160 (+ adjustment): guests can play robots (instant) and same-device
+                // friend games; only online World Match needs sign-in.
+                if (!user && mode === "online") { onGuestLock && onGuestLock("World Match"); return; }
+                if (!user && mode === "bots") { onPlayRobots(); return; } // guest: instant robot game, no custom options
+                mode === "online" ? onOnline(theme, user, false, boardLen) : onStart(theme, mode, count, boardLen);
+              }}
+              className="toy-btn rounded-2xl bg-emerald-400 px-8 py-4 font-display font-bold text-xl hover:bg-slate-900 hover:text-white flex items-center justify-center gap-2 w-full"
+            >
+              <Sparkles size={22} /> {mode === "online" ? "Find a World Rival" : "Start Game!"}
+            </button>
+            {mode === "online" && (
+              <button
+                data-testid="new-friend-match-button"
+                onClick={() => onOnline(theme, user, true, boardLen)}
+                className="toy-btn rounded-2xl bg-violet-400 px-8 py-4 font-display font-bold text-xl hover:bg-slate-900 hover:text-white flex items-center gap-2"
+              >
+                🌍 New Friend Match
+              </button>
+            )}
+          </div>
+        )}
+      </motion.div>
+    </section>
+  );
+}
+
+// ---------------- Sign-in cards (shared by the setup section and the guest lock popup) ----------------
+function SigninCards({ user, onGoogle, onMagicRequest, onPasswordAuth, requireGrownup }) {
   const [magicEmail, setMagicEmail] = useState("");
   const [pwMode, setPwMode] = useState("signin"); // signin | signup
   const [pwName, setPwName] = useState("");
@@ -512,11 +768,8 @@ function Setup({ user, onGoogle, onStart, onOnline, onlineState, onCancelSearch,
   const [forgotSent, setForgotSent] = useState(false);
   const [oauthProviders, setOauthProviders] = useState([]);
   useEffect(() => {
-    // Round 85: free OAuth sign-ins appear only when their secrets are set.
     fetch(`${API}/auth/oauth/providers`).then((r) => (r.ok ? r.json() : null)).then((d) => d && setOauthProviders(d.providers || [])).catch(() => {});
   }, []);
-  // Round 152: Google renders separately below; "google" in this list means the
-  // owner's own Google OAuth client is set — the main button switches to it.
   const googleOAuthReady = oauthProviders.includes("google");
 
   const onForgot = async () => {
@@ -533,9 +786,6 @@ function Setup({ user, onGoogle, onStart, onOnline, onlineState, onCancelSearch,
       toast.error("Couldn't send the reset link — try again!");
     }
   };
-  const [picked, setPicked] = useState([]); // Round 72: online players chosen for World Match
-  const togglePick = (key) => setPicked((p) => (p.includes(key) ? p.filter((k) => k !== key) : [...p, key]));
-  const freePlayers = onlineUsers.filter((u) => u.key !== user?.user_id && !u.busy);
   const [magicSending, setMagicSending] = useState(false);
   const [magicSent, setMagicSent] = useState(false);
 
@@ -559,7 +809,6 @@ function Setup({ user, onGoogle, onStart, onOnline, onlineState, onCancelSearch,
     setPwBusy(false);
   };
 
-  // ---- Round 85: free OAuth helpers ----
   const OAUTH_META = {
     microsoft: { label: "Microsoft", bg: "bg-[#2F2F2F]", icon: "⊞" },
     discord: { label: "Discord", bg: "bg-[#5865F2]", icon: "◉" },
@@ -569,7 +818,7 @@ function Setup({ user, onGoogle, onStart, onOnline, onlineState, onCancelSearch,
   };
 
   const oauthSignin = async (pid) => {
-    if (requireGrownup && !requireGrownup()) return; // same grown-up check as other sign-ins
+    if (requireGrownup && !requireGrownup()) return;
     sfx.click();
     const redirectUri = `${window.location.origin}/auth/oauth/callback/${pid}`;
     const res = await fetch(`${API}/auth/oauth/${pid}/start`, {
@@ -585,24 +834,7 @@ function Setup({ user, onGoogle, onStart, onOnline, onlineState, onCancelSearch,
   };
 
   return (
-    <section id="play" className="max-w-7xl mx-auto px-4 sm:px-6 py-16" data-testid="setup-section">
-      <motion.div initial={{ opacity: 0, y: 30 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-80px" }} transition={{ duration: 0.6 }}>
-        {!user && <div className="text-xs font-bold uppercase tracking-[0.25em] text-slate-500 mb-2">Step 1 · Sign in</div>}
-        {!user && <h2 className="font-display font-extrabold text-2xl sm:text-3xl lg:text-4xl tracking-tight mb-2">Join the World Expedition</h2>}
-        {!user && (
-          <p className="font-semibold text-slate-600 text-sm mb-6 max-w-2xl" data-testid="join-expedition-note">
-            To play others, we need just the most basic of your private details. Read our{" "}
-            <Link to="/fair-play" data-testid="note-terms-link" className="font-bold text-emerald-700 underline hover:text-slate-900">terms</Link>,{" "}
-            <Link to="/privacy" data-testid="note-privacy-link" className="font-bold text-emerald-700 underline hover:text-slate-900">privacy</Link>{" "}
-            and <Link to="/values" data-testid="note-values-link" className="font-bold text-emerald-700 underline hover:text-slate-900">values</Link>{" "}
-            to understand better. <Link to="/contact" data-testid="note-contact-link" className="font-bold text-emerald-700 underline hover:text-slate-900">Contact us</Link> too.
-            Thank you if you choose to join the fun. You can{" "}
-            <button data-testid="note-play-robots-button" onClick={onPlayRobots} className="font-bold text-emerald-700 underline hover:text-slate-900">play robots</button>{" "}
-            if you prefer to stay anonymous; no hard feelings.
-          </p>
-        )}
-        {!user && (
-        <>
+    <>
         <div className="grid sm:grid-cols-2 gap-4 mb-4">
           {oauthProviders.filter((pid) => pid !== "google").map((pid) => (
             <button key={pid} data-testid={`oauth-${pid}-button`} onClick={() => oauthSignin(pid)} className="toy-card rounded-2xl bg-white p-5 text-left flex items-center gap-4">
@@ -725,178 +957,7 @@ function Setup({ user, onGoogle, onStart, onOnline, onlineState, onCancelSearch,
             </div>
           </div>
         </div>
-        </>
-        )}
-        {/* Round 83: a small, calm note about why there's no Meta sign-in (our choice/opinion) */}
-        {!user && (
-          <p className="text-xs font-medium text-slate-500 -mt-8 mb-12 max-w-2xl" data-testid="no-meta-note">
-            <span className="font-bold text-slate-600">Why no Facebook or Instagram sign-in?</span>{" "}
-            We've chosen not to offer Meta sign-in because we disagree with how Meta's fees and taxes treat artists and creators.{" "}
-            <Link to="/values" data-testid="values-link" className="font-bold text-emerald-700 underline hover:text-slate-900">Read our values →</Link>
-          </p>
-        )}
-        <div className="text-xs font-bold uppercase tracking-[0.25em] text-slate-500 mb-2">{user ? "Step 1 · Pick your world" : "Step 2 · Pick your world"}</div>
-        <h2 className="font-display font-extrabold text-2xl sm:text-3xl lg:text-4xl tracking-tight mb-6">Choose a Board Theme</h2>
-        <div className="mb-12">
-          <ThemePicker value={theme} onChange={(t) => {
-            setTheme(t);
-            setTimeout(() => {
-              document.querySelector('[data-testid="player-mode-select"]')?.scrollIntoView({ behavior: "smooth", block: "center" });
-            }, 150);
-          }} />
-        </div>
-
-        <div className="text-xs font-bold uppercase tracking-[0.25em] text-slate-500 mb-2">{user ? "Step 2 · Who's playing?" : "Step 3 · Who's playing?"}</div>
-        <h2 className="font-display font-extrabold text-2xl sm:text-3xl lg:text-4xl tracking-tight mb-6">Game Mode</h2>
-        <div className="grid sm:grid-cols-3 gap-4 mb-8" data-testid="player-mode-select">
-          {[
-            { key: "bots", icon: <Bot size={26} />, title: "vs Robot Players", desc: "Play with 1-9 computer robots — not real humans" },
-            { key: "pass", icon: <Users size={26} />, title: "Play with Friends on This Device", desc: "2-10 players on this device" },
-            { key: "online", icon: <Globe size={26} />, title: "World Match", desc: "Live match with real human beings somewhere on Earth" },
-          ].map((m) => (
-            <button
-              key={m.key}
-              data-testid={`mode-${m.key}`}
-              onClick={() => { sfx.click(); setMode(m.key); if (m.key === "online" && onOpenMap) onOpenMap(); }}
-              className={`toy-card rounded-2xl p-5 text-left ${mode === m.key ? "bg-emerald-400 ring-4 ring-slate-900 shadow-[0_0_0_3px_rgba(52,211,153,0.5)]" : "bg-white"}`}
-              data-selected={mode === m.key ? "true" : undefined}
-            >
-              <div className="w-11 h-11 rounded-xl border-[3px] border-slate-900 bg-sky-200 flex items-center justify-center mb-3">{m.icon}</div>
-              <div className="font-display font-bold text-lg">{m.title}</div>
-              <div className="text-sm text-slate-600 font-medium">{m.desc}</div>
-            </button>
-          ))}
-        </div>
-
-        {mode === "bots" && (
-          <div className="mb-8" data-testid="robot-count-select">
-            <div className="font-display font-bold mb-3">How many robots?</div>
-            <div className="flex gap-2 flex-wrap">
-              {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => (
-                <button
-                  key={n}
-                  data-testid={`robot-count-${n}`}
-                  onClick={() => { sfx.click(); setCount(n + 1); }}
-                  className={`toy-btn rounded-xl w-14 h-14 font-display font-bold text-xl ${count === n + 1 ? "bg-emerald-400 text-slate-900 ring-4 ring-slate-900 scale-110 shadow-[0_0_0_3px_rgba(52,211,153,0.5)]" : "bg-white hover:bg-amber-300"}`}
-                  data-selected={count === n + 1 ? "true" : undefined}
-                >
-                  {n}
-                </button>
-              ))}
-            </div>
-            <p className="text-xs font-semibold text-slate-500 mt-2">You + the robots = {count} players on the board</p>
-          </div>
-        )}
-
-        {mode === "pass" && (
-          <div className="mb-8" data-testid="player-count-select">
-            <div className="font-display font-bold mb-3">How many players?</div>
-            <div className="flex gap-2 flex-wrap">
-              {[2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => (
-                <button
-                  key={n}
-                  data-testid={`player-count-${n}`}
-                  onClick={() => { sfx.click(); setCount(n); }}
-                  className={`toy-btn rounded-xl w-14 h-14 font-display font-bold text-xl ${count === n ? "bg-emerald-400 text-slate-900 ring-4 ring-slate-900 scale-110 shadow-[0_0_0_3px_rgba(52,211,153,0.5)]" : "bg-white hover:bg-amber-300"}`}
-                  data-selected={count === n ? "true" : undefined}
-                >
-                  {n}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {mode && (
-          <div className="mb-8" data-testid="board-length-select">
-            <div className="font-display font-bold mb-3">How many squares on the board?</div>
-            <div className="flex gap-2 flex-wrap">
-              {BOARD_SIZES.map((n) => (
-                <button
-                  key={n}
-                  data-testid={`board-length-${n}`}
-                  onClick={() => { sfx.click(); setBoardLen(n); }}
-                  className={`toy-btn rounded-xl w-14 h-14 font-display font-bold text-lg ${boardLen === n ? "bg-emerald-400 text-slate-900 ring-4 ring-slate-900 scale-110 shadow-[0_0_0_3px_rgba(52,211,153,0.5)]" : "bg-white hover:bg-amber-300"}`}
-                  data-selected={boardLen === n ? "true" : undefined}
-                >
-                  {n}
-                </button>
-              ))}
-            </div>
-            <p className="text-xs font-semibold text-slate-500 mt-2" data-testid="board-length-hint">
-              {boardLen === 100 ? "The classic full race to square 100!" : `A shorter race to square ${boardLen} — great for quick games!`}
-            </p>
-          </div>
-        )}
-
-        {mode === "online" && user && onlineState !== "searching" && (
-          <div className="mb-6 border-[3px] border-slate-900 bg-white p-4" data-testid="online-player-picker">
-            <div className="text-xs font-bold uppercase tracking-[0.25em] text-slate-500 mb-2">Pick who to play with</div>
-            <p className="text-sm font-semibold text-slate-600 mb-3">Choose anyone online who isn't in a game — one or several — or use a random match below.</p>
-            {freePlayers.length === 0 ? (
-              <p className="font-semibold text-slate-500 text-sm" data-testid="no-free-players">No free explorers online right now — try a random match!</p>
-            ) : (
-              <div className="space-y-1.5 max-h-[220px] overflow-y-auto mb-3" data-testid="online-picker-list">
-                {onlineUsers.filter((u) => u.key !== user?.user_id).map((u, i) => {
-                  const isPicked = picked.includes(u.key);
-                  return (
-                    <div key={u.key || i} className={`flex items-center gap-2 border-2 px-2.5 py-1.5 ${u.busy ? "border-slate-900/15 bg-slate-100 opacity-60" : isPicked ? "border-slate-900 bg-emerald-100" : "border-slate-900/20 bg-slate-50"}`} data-testid={`picker-player-${i}`}>
-                      {!u.busy ? (
-                        <button data-testid={`picker-select-${i}`} onClick={() => togglePick(u.key)} aria-label={`Pick ${u.name}`} className={`w-5 h-5 shrink-0 border-2 border-slate-900 flex items-center justify-center font-bold text-xs ${isPicked ? "bg-emerald-400" : "bg-white hover:bg-emerald-100"}`}>{isPicked ? "✓" : ""}</button>
-                      ) : <span className="w-5 shrink-0" />}
-                      <span className="text-lg shrink-0">{String(u.avatar || "🦊").startsWith("http") ? "🧭" : u.avatar}</span>
-                      <div className="flex-1 min-w-0">
-                        <div className="font-display font-bold text-sm truncate">{u.name}</div>
-                        <div className="text-[10px] font-semibold text-slate-500">{flagOf(u.country)}{u.busy ? " · 🎮 in a game" : ""}</div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-            {picked.length > 0 && (
-              <button data-testid="start-with-picked-button" onClick={() => onChallengePlayers(theme, picked, boardLen)} className="toy-btn w-full bg-slate-900 text-amber-300 px-6 py-3 font-display font-bold hover:bg-emerald-500 hover:text-white">
-                ⚔️ Start game with {picked.length} explorer{picked.length === 1 ? "" : "s"}!
-              </button>
-            )}
-          </div>
-        )}
-
-        {onlineState === "searching" ? (
-          <div className="flex items-center gap-4 flex-wrap" data-testid="online-searching">
-            <div className="toy-card rounded-2xl bg-sky-100 px-6 py-4 flex items-center gap-3">
-              <div className="spin-slow"><Globe size={22} /></div>
-              <span className="font-display font-bold">Searching the world for a rival explorer...</span>
-            </div>
-            <button data-testid="cancel-search-button" onClick={onCancelSearch} className="toy-btn rounded-xl bg-white px-4 py-3 font-display font-bold hover:bg-rose-500 hover:text-white flex items-center gap-2">
-              <X size={18} /> Cancel
-            </button>
-          </div>
-        ) : (
-          <div className="flex flex-wrap gap-3">
-            <button
-              data-testid="start-game-button"
-              onClick={() => {
-                if (!mode) { toast.error("Pick a game mode first — robots, play with friends, or world match!"); return; }
-                mode === "online" ? onOnline(theme, user, false, boardLen) : onStart(theme, mode, count, boardLen);
-              }}
-              className="toy-btn rounded-2xl bg-emerald-400 px-8 py-4 font-display font-bold text-xl hover:bg-slate-900 hover:text-white flex items-center justify-center gap-2 w-full"
-            >
-              <Sparkles size={22} /> {mode === "online" ? "Find a World Rival" : "Start Game!"}
-            </button>
-            {mode === "online" && (
-              <button
-                data-testid="new-friend-match-button"
-                onClick={() => onOnline(theme, user, true, boardLen)}
-                className="toy-btn rounded-2xl bg-violet-400 px-8 py-4 font-display font-bold text-xl hover:bg-slate-900 hover:text-white flex items-center gap-2"
-              >
-                🌍 New Friend Match
-              </button>
-            )}
-          </div>
-        )}
-      </motion.div>
-    </section>
+    </>
   );
 }
 
@@ -1607,7 +1668,9 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
     }).then(() => {
       onWinRecorded();
       if (!user) {
-        // Round 151: guests no longer collect coins — show the "sign in to cash in" popup
+        // Round 151: guests no longer collect coins — show the "sign in to cash in" popup.
+        // Round 161: the cash-in popup covers the "sign in" nudge; don't stack a league
+        // teaser on top (one popup at a time) — the league teaser lives on the tables.
         onGuestCashIn && onGuestCashIn(100);
       }
       if (user) {
@@ -2350,9 +2413,10 @@ function OnlinePlayersList({ onlineUsers = [], meKey, selected = [], onToggle, o
             const busy = u.busy || u.room;
             const mine = u.key === meKey;
             const picked = selected.includes(u.key);
+            const locked = !!u.guest; // Round 159/160: guests can't be ticked — sign-in to play online
             return (
               <li key={u.key || i} data-testid={`online-player-${i}`} className={`flex items-center gap-2 rounded-full border px-3 py-1.5 ${picked ? "border-emerald-400 bg-emerald-900/60" : "border-slate-700 bg-slate-800"}`}>
-                {!busy && !mine && (
+                {!busy && !mine && !locked && (
                   <input
                     type="checkbox"
                     data-testid={`online-tick-${i}`}
@@ -2364,7 +2428,11 @@ function OnlinePlayersList({ onlineUsers = [], meKey, selected = [], onToggle, o
                 )}
                 <span className="text-base leading-none">{String(u.avatar || "🦊").startsWith("http") ? "🧭" : u.avatar}</span>
                 <span className="text-xs font-semibold text-slate-200 max-w-[140px] truncate">{u.name}</span>
-                <span className="text-xs leading-none">{flagOf(u.country)}</span>
+                {locked ? (
+                  <span className="text-[9px] font-extrabold bg-slate-700 text-slate-400 px-1 py-px rounded" data-testid={`guest-tag-${i}`} title="Guests must sign in to play online">GUEST</span>
+                ) : (
+                  <span className="text-xs leading-none">{flagOf(u.country)}</span>
+                )}
                 {busy && <span className="text-xs leading-none" title="In a game — can't be ticked">🐍</span>}
               </li>
             );
@@ -2381,7 +2449,7 @@ function OnlinePlayersList({ onlineUsers = [], meKey, selected = [], onToggle, o
 }
 
 // ---------------- Round 132: coin league — signed-up players ranked by coins ----------------
-function CoinLeagueTable() {
+function CoinLeagueTable({ isGuest = false, onJoinLeague = null }) {
   const [entries, setEntries] = useState([]);
   useEffect(() => {
     let alive = true;
@@ -2397,13 +2465,15 @@ function CoinLeagueTable() {
   }, []);
   const holders = entries.filter((e) => e.coins > 0);
   const medal = (i) => (i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : `${i + 1}`);
+  const teaser = isGuest && holders.length > 3;
+  const shown = isGuest ? holders.slice(0, 3) : holders;
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 mt-8" data-testid="coin-league">
       <div className="text-[11px] font-bold uppercase tracking-[0.25em] text-slate-500 mb-3">Coin League · richest explorers</div>
       {holders.length === 0 ? (
         <p className="text-sm font-semibold text-slate-400 py-4" data-testid="coin-league-empty">No coins yet — win a game to earn your first 100! 🪙</p>
       ) : (
-      <div className="overflow-x-auto rounded-xl border border-slate-700">
+      <div className="overflow-x-auto rounded-xl border border-slate-700 relative">
         <table className="w-full text-left text-sm max-h-72">
           <thead className="bg-slate-800 text-slate-300 text-[11px] uppercase tracking-wider sticky top-0">
             <tr>
@@ -2417,9 +2487,22 @@ function CoinLeagueTable() {
         <div className="max-h-72 overflow-y-auto">
           <table className="w-full text-left text-sm">
             <tbody>
-              {holders.map((e, i) => (
+              {shown.map((e, i) => (
                 <tr key={i} data-testid={`coin-league-row-${i}`} className={i % 2 ? "bg-slate-800/50" : "bg-transparent"}>
                   <td className="px-3 py-2 font-bold text-amber-300 w-12">{medal(i)}</td>
+                  <td className="px-3 py-2">
+                    <span className="inline-flex items-center gap-2">
+                      <LeagueAvatar avatar={e.avatar} />
+                      <span className="font-semibold text-slate-100">{e.name}</span>
+                    </span>
+                  </td>
+                  <td className="px-3 py-2 text-base leading-none">{flagOf(e.country)}</td>
+                  <td className="px-3 py-2 text-right font-bold text-amber-300">🪙 {e.coins.toLocaleString()}</td>
+                </tr>
+              ))}
+              {teaser && holders.slice(3).map((e, i) => (
+                <tr key={`t${i}`} className={i % 2 ? "bg-slate-800/50" : "bg-transparent"} style={{ filter: "blur(3px)", opacity: 0.5 }} aria-hidden="true">
+                  <td className="px-3 py-2 font-bold text-amber-300 w-12">{medal(i + 3)}</td>
                   <td className="px-3 py-2">
                     <span className="inline-flex items-center gap-2">
                       <LeagueAvatar avatar={e.avatar} />
@@ -2433,6 +2516,16 @@ function CoinLeagueTable() {
             </tbody>
           </table>
         </div>
+        {teaser && (
+          <div className="absolute inset-0 flex items-center justify-center p-4" data-testid="coin-league-teaser">
+            <div className="text-center bg-slate-900/85 rounded-2xl border-2 border-emerald-400 px-5 py-4 max-w-sm">
+              <p className="font-display font-bold text-white text-sm mb-3">🌍 Join the global league! Sign in to get your name on the table and race players around the world.</p>
+              <button data-testid="coin-league-join-button" onClick={onJoinLeague} className="toy-btn rounded-xl bg-emerald-400 text-slate-900 px-5 py-2.5 font-display font-bold text-sm hover:bg-white">
+                Join free
+              </button>
+            </div>
+          </div>
+        )}
       </div>
       )}
     </div>
@@ -2440,7 +2533,7 @@ function CoinLeagueTable() {
 }
 
 // ---------------- Round 126: league table of every registered player, ranked by wins ----------------
-function LeagueTable() {
+function LeagueTable({ isGuest = false, onJoinLeague = null }) {
   const [entries, setEntries] = useState([]);
   useEffect(() => {
     let alive = true;
@@ -2457,13 +2550,16 @@ function LeagueTable() {
   const winners = entries.filter((e) => e.wins > 0);
   // Medals/positions are earned — only players with at least one win get a rank.
   const medal = (i) => (i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : `${i + 1}`);
+  // Round 161: guests see the top 3 clearly, the rest faded, with a join call-to-action.
+  const teaser = isGuest && winners.length > 3;
+  const shown = isGuest ? winners.slice(0, 3) : winners;
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 mt-8" data-testid="footer-league">
       <div className="text-[11px] font-bold uppercase tracking-[0.25em] text-slate-500 mb-3">League · every player ranked by wins</div>
       {winners.length === 0 ? (
         <p className="text-sm font-semibold text-slate-400 py-4" data-testid="league-empty">No wins yet — be the first! 🏆</p>
       ) : (
-      <div className="overflow-x-auto rounded-xl border border-slate-700">
+      <div className="overflow-x-auto rounded-xl border border-slate-700 relative">
         <table className="w-full text-left text-sm max-h-72">
           <thead className="bg-slate-800 text-slate-300 text-[11px] uppercase tracking-wider sticky top-0">
             <tr>
@@ -2477,9 +2573,22 @@ function LeagueTable() {
         <div className="max-h-72 overflow-y-auto">
           <table className="w-full text-left text-sm">
             <tbody>
-              {winners.map((e, i) => (
+              {shown.map((e, i) => (
                 <tr key={i} data-testid={`league-row-${i}`} className={i % 2 ? "bg-slate-800/50" : "bg-transparent"}>
                   <td className="px-3 py-2 font-bold text-amber-300 w-12">{medal(i)}</td>
+                  <td className="px-3 py-2">
+                    <span className="inline-flex items-center gap-2">
+                      <LeagueAvatar avatar={e.avatar} />
+                      <span className="font-semibold text-slate-100">{e.name}</span>
+                    </span>
+                  </td>
+                  <td className="px-3 py-2 text-base leading-none">{flagOf(e.country)}</td>
+                  <td className="px-3 py-2 text-right font-bold text-emerald-300">{e.wins}</td>
+                </tr>
+              ))}
+              {teaser && winners.slice(3).map((e, i) => (
+                <tr key={`t${i}`} className={i % 2 ? "bg-slate-800/50" : "bg-transparent"} style={{ filter: "blur(3px)", opacity: 0.5 }} aria-hidden="true">
+                  <td className="px-3 py-2 font-bold text-amber-300 w-12">{medal(i + 3)}</td>
                   <td className="px-3 py-2">
                     <span className="inline-flex items-center gap-2">
                       <LeagueAvatar avatar={e.avatar} />
@@ -2493,6 +2602,16 @@ function LeagueTable() {
             </tbody>
           </table>
         </div>
+        {teaser && (
+          <div className="absolute inset-0 flex items-center justify-center p-4" data-testid="league-teaser">
+            <div className="text-center bg-slate-900/85 rounded-2xl border-2 border-emerald-400 px-5 py-4 max-w-sm">
+              <p className="font-display font-bold text-white text-sm mb-3">🌍 Join the global league! Sign in to get your name on the table and race players around the world.</p>
+              <button data-testid="league-join-button" onClick={onJoinLeague} className="toy-btn rounded-xl bg-emerald-400 text-slate-900 px-5 py-2.5 font-display font-bold text-sm hover:bg-white">
+                Join free
+              </button>
+            </div>
+          </div>
+        )}
       </div>
       )}
     </div>
@@ -2541,6 +2660,15 @@ function Home() {
   const [dark, toggleDark] = useDarkMode();
   const [game, setGame] = useState(null);
   const [onlineState, setOnlineState] = useState("idle");
+  // Round 162: worlds this player may use in instant robot/goblin games
+  const [worldCfg, setWorldCfg] = useState({ always_open: ["classic", "egypt", "japan", "brazil"], unlock_wins: 100 });
+  useEffect(() => {
+    fetch(`${API}/worlds/config`).then((r) => (r.ok ? r.json() : null)).then((d) => d && setWorldCfg(d)).catch(() => {});
+  }, []);
+  const myWins = (user && typeof user.wins === "number") ? user.wins : 0;
+  const unlockedThemes = user && myWins > worldCfg.unlock_wins ? Object.keys(THEMES) : worldCfg.always_open;
+  const unlockedThemesRef = useRef(unlockedThemes);
+  useEffect(() => { unlockedThemesRef.current = unlockedThemes; }, [unlockedThemes]);
   const [lbKey, setLbKey] = useState(0);
   const [view, setView] = useState("home"); // home | profile
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -2922,6 +3050,7 @@ function Home() {
 
   const openWorldMap = () => {
     sfx.click();
+    if (!user) { setGuestLock("World Match"); return; } // Round 159/160: the world map is sign-in only
     setMapOpen(true);
     // Round 131: ask once for the player's country so the map fills with flags (skippable)
     try {
@@ -2956,23 +3085,27 @@ function Home() {
   };
   const toggleMapPick = (key) => {
     sfx.click();
+    if (!user) { setGuestLock("World Match"); return; } // Round 159/160
     setMapPicked((sel) => (sel.includes(key) ? sel.filter((k) => k !== key) : sel.length >= 4 ? sel : [...sel, key]));
   };
 
   const openChallengePicker = (target) => {
     sfx.click();
+    if (!user) { setGuestLock("challenging other explorers"); return; } // Round 159/160
     setChallengeTarget(target);
   };
 
   const openGroupChallengePicker = () => {
     if (!selectedExplorers.length) return;
     sfx.click();
+    if (!user) { setGuestLock("challenging other explorers"); return; } // Round 159/160
     const picked = onlineUsers.filter((u) => selectedExplorers.includes(u.key) && !u.busy);
     setChallengeTarget({ group: true, targets: picked.map((u) => ({ key: u.key, name: u.name })), name: `${picked.length} explorers` });
   };
 
   const toggleExplorer = (u) => {
     sfx.click();
+    if (!user) { setGuestLock("challenging other explorers"); return; } // Round 159/160
     setSelectedExplorers((sel) => (sel.includes(u.key) ? sel.filter((k) => k !== u.key) : sel.length >= 4 ? sel : [...sel, u.key]));
   };
 
@@ -2980,6 +3113,7 @@ function Home() {
   // were ticked get unticked with a kind note, exactly like the world map.
   const toggleStripPick = (key) => {
     sfx.click();
+    if (!user) { setGuestLock("challenging other explorers"); return; } // Round 159/160
     setStripSelected((sel) => (sel.includes(key) ? sel.filter((k) => k !== key) : sel.length >= 4 ? sel : [...sel, key]));
   };
   useEffect(() => {
@@ -2991,6 +3125,7 @@ function Home() {
     }
   }, [onlineUsers, stripSelected]);
   const openStripChallengePicker = () => {
+    if (!user) { setGuestLock("challenging other explorers"); return; } // Round 159/160
     const picked = onlineUsers.filter((u) => stripSelected.includes(u.key) && !(u.busy || u.room));
     if (!picked.length) { toast.error("Pick at least one free explorer!"); return; }
     sfx.click();
@@ -3054,6 +3189,7 @@ function Home() {
 
   // Round 72: World Match — start a game with specific online players (one or several).
   const challengeOnlinePlayers = (theme, keys, boardSize = 100) => {
+    if (!user) { setGuestLock("challenging other explorers"); return; } // Round 159/160
     const ws = connectWs();
     if (!ws || ws.readyState !== WebSocket.OPEN) { toast.error("Still connecting... try again!"); return; }
     const targets = onlineUsers.filter((u) => keys.includes(u.key)).map((u) => ({ key: u.key, name: u.name }));
@@ -3069,6 +3205,7 @@ function Home() {
 
   // Round 129: send one group challenge from the map to all picked explorers (WS or HTTP).
   const challengeMapPlayers = (theme, boardSize = 100) => {
+    if (!user) { setMapOpen(false); setGuestLock("World Match"); return; } // Round 159/160
     const targets = onlineUsers.filter((u) => mapPicked.includes(u.key) && !u.busy);
     if (!targets.length) { toast.error("Pick at least one free explorer!"); return; }
     sfx.go();
@@ -3097,8 +3234,7 @@ function Home() {
   const startSpectate = (roomId) => {
     if (!user) {
       setPendingSpectate(roomId);
-      toast.info("Sign in to watch this game live — it only takes a moment! 👀");
-      onGoogle();
+      setGuestLock("Watch Live"); // Round 160: same kind popup everywhere
       return;
     }
     const ws = connectWs();
@@ -3285,6 +3421,7 @@ function Home() {
   }, []);
 
   const [grownupGate, setGrownupGate] = useState(null); // null | "google" | "magic"
+  const [guestLock, setGuestLock] = useState(null); // Round 160: feature name a guest tried to use (sign-in popup)
 
   const readGrownupOk = () => {
     try {
@@ -3376,8 +3513,10 @@ function Home() {
 
   const quickStart = (forcedTheme = null) => {
     sfx.go();
-    const themeKeys = Object.keys(THEMES);
-    const theme = forcedTheme && THEMES[forcedTheme] ? forcedTheme : themeKeys[Math.floor(Math.random() * themeKeys.length)];
+    // Round 162: instant robot games only use worlds this player has unlocked
+    const allowed = unlockedThemesRef.current && unlockedThemesRef.current.length ? unlockedThemesRef.current : Object.keys(THEMES);
+    const themeKeys = Object.keys(THEMES).filter((k) => allowed.includes(k));
+    const theme = forcedTheme && THEMES[forcedTheme] && themeKeys.includes(forcedTheme) ? forcedTheme : themeKeys[Math.floor(Math.random() * themeKeys.length)];
     const mega = Math.random() < 0.2;
     const robots = mega ? 5 + Math.floor(Math.random() * 5) : 1 + Math.floor(Math.random() * 3); // 1-3 robots, 20% mega: 5-9
     const boardSize = BOARD_SIZES[Math.floor(Math.random() * BOARD_SIZES.length)];
@@ -3395,7 +3534,9 @@ function Home() {
   // Round 105: accept the Goblin's challenge — a robot game against Grumple himself
   const playGoblin = () => {
     sfx.go();
-    const themeKeys = Object.keys(THEMES);
+    // Round 162: Goblin games only use unlocked worlds too
+    const allowed = unlockedThemesRef.current && unlockedThemesRef.current.length ? unlockedThemesRef.current : Object.keys(THEMES);
+    const themeKeys = Object.keys(THEMES).filter((k) => allowed.includes(k));
     const theme = themeKeys[Math.floor(Math.random() * themeKeys.length)];
     toast.success("Grumple the Goblin waddles to the board! Beat him for bragging rights!", { icon: "👺", duration: 5000 });
     setGame({ theme, mode: "bots", count: 2, boardSize: 100, goblin: true });
@@ -3411,6 +3552,7 @@ function Home() {
   };
 
   const startOnline = (theme, userObj, newFriend = false, boardSize = 100) => {
+    if (!user) { setGuestLock("World Match"); return; } // Round 159/160: online games need sign-in
     sfx.go();
     const ws = connectWs();
     const sendFind = () => {
@@ -3540,7 +3682,7 @@ function Home() {
               </button>
             </div>
           </div>
-          <Setup user={user} onGoogle={onGoogle} onStart={startLocal} onOnline={startOnline} onlineState={onlineState} onCancelSearch={cleanupWs} onMagicRequest={requestMagicLink} onlineUsers={onlineUsers} onChallengePlayers={challengeOnlinePlayers} onPasswordAuth={passwordAuth} requireGrownup={() => { if (!readGrownupOk()) { setGrownupGate("oauth"); return false; } return true; }} onPlayRobots={() => quickStart()} onOpenMap={openWorldMap} />
+          <Setup user={user} onGoogle={onGoogle} onStart={startLocal} onOnline={startOnline} onlineState={onlineState} onCancelSearch={cleanupWs} onMagicRequest={requestMagicLink} onlineUsers={onlineUsers} onChallengePlayers={challengeOnlinePlayers} onPasswordAuth={passwordAuth} requireGrownup={() => { if (!readGrownupOk()) { setGrownupGate("oauth"); return false; } return true; }} onPlayRobots={() => quickStart()} onOpenMap={openWorldMap} onGuestLock={setGuestLock} />
           {user && liveGames.length > 0 && (
             <section className="max-w-7xl mx-auto px-4 sm:px-6 pb-14" data-testid="live-games-section">
               <div className="border-[3px] border-slate-900 rounded-3xl bg-white p-6 shadow-[0_8px_0_0_rgba(15,23,42,0.9)]">
@@ -3748,7 +3890,7 @@ function Home() {
           <WorldCup refreshKey={lbKey} />
           <Leaderboard refreshKey={lbKey} crownKey={crownKey} />
           <GoblinSlayers />
-          <BraveNameBanner user={user} guestIdentity={guestIdentity} />
+          <BraveNameBanner user={user} guestIdentity={guestIdentity} onlineUsers={onlineUsers} />
           <Goblin onAccept={playGoblin} disabled={!!game} />
           <footer data-testid="app-footer" className="border-t-[3px] border-slate-900 bg-slate-900 text-white py-10">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-4">
@@ -3778,9 +3920,9 @@ function Home() {
                 </div>
               </div>
             </div>
-            <LeagueTable />
+            <LeagueTable isGuest={!user} onJoinLeague={() => setGuestLock("the global league")} />
             {/* Round 132: coin league — signed-up players ranked by coins */}
-            <CoinLeagueTable />
+            <CoinLeagueTable isGuest={!user} onJoinLeague={() => setGuestLock("the global league")} />
           </footer>
           {/* Round 127: signed-up players still chasing their first win */}
           <LoserList />
@@ -3800,7 +3942,168 @@ function Home() {
 
         </>
       )}
+      {/* Round 160: guest lock popup — a guest tapped something that needs sign-in.
+          Kind explanation, the sign-in options inside, "Keep playing robots" + close. */}
+      <AnimatePresence>
+        {guestLock && !user && (
+          <motion.div
+            className="fixed inset-0 z-[85] flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4"
+            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+            onClick={() => setGuestLock(null)}
+            data-testid="guest-lock-modal"
+          >
+            <div className="mystery-pop bg-white border-[3px] border-slate-900 rounded-3xl p-6 max-w-lg w-full max-h-[90vh] overflow-y-auto shadow-[0_8px_0_0_rgba(15,23,42,0.9)]" onClick={(e) => e.stopPropagation()}>
+              <div className="text-5xl mb-2 text-center">🔒</div>
+              <div className="font-display font-extrabold text-2xl mb-2 text-center on-bright">Sign in for {guestLock}!</div>
+              <p className="font-semibold text-slate-600 text-sm mb-5 text-center" data-testid="guest-lock-reason">
+                Signing in keeps everyone safe — we know every online player is a real person, not a stranger hiding behind a guest name. It also lets you collect coins, pick your own name, play people around the world and climb the leaderboards. It's free and takes a moment.
+              </p>
+              <SigninCards user={user} onGoogle={onGoogle} onMagicRequest={requestMagicLink} onPasswordAuth={passwordAuth} requireGrownup={() => { if (!readGrownupOk()) { setGrownupGate("oauth"); return false; } return true; }} />
+              <div className="flex flex-col gap-2 mt-4">
+                <button
+                  data-testid="guest-lock-robots-button"
+                  onClick={() => { setGuestLock(null); quickStart(); }}
+                  className="toy-btn rounded-xl bg-amber-300 border-2 border-slate-900 px-6 py-3 font-display font-bold hover:bg-slate-900 hover:text-amber-300"
+                >
+                  🤖 Keep playing robots
+                </button>
+                <button
+                  data-testid="guest-lock-close-button"
+                  onClick={() => setGuestLock(null)}
+                  className="toy-btn rounded-xl bg-white border-2 border-slate-900 px-6 py-2.5 font-display font-bold text-sm hover:bg-rose-500 hover:text-white"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
       <Toaster position="top-center" richColors />
+    </div>
+  );
+}
+
+// ---------------- Round 163: personalised join page for a guest (/join/<guest-name-slug>) ----------------
+function JoinPage() {
+  const { slug } = useParams();
+  const navigate = useNavigate();
+  const { user, checked } = useAuth();
+  const [guest, setGuest] = useState(null);
+  const [notFound, setNotFound] = useState(false);
+  const [grownupGate, setGrownupGate] = useState(null);
+  const [keepBusy, setKeepBusy] = useState(false);
+  const [keepMsg, setKeepMsg] = useState("");
+
+  const readGrownupOk = () => { try { return localStorage.getItem("slw-grownup-ok") === "1"; } catch (e) { return false; } };
+  const confirmGrownup = () => { try { localStorage.setItem("slw-grownup-ok", "1"); } catch (e) {} setGrownupGate(null); };
+
+  // Round 163: join pages must not be indexed by search engines
+  useEffect(() => {
+    let meta = document.querySelector('meta[name="robots"]');
+    const prev = meta ? meta.getAttribute("content") : null;
+    if (meta) meta.setAttribute("content", "noindex, nofollow");
+    return () => { if (meta && prev !== null) meta.setAttribute("content", prev); };
+  }, []);
+
+  useEffect(() => {
+    fetch(`${API}/guest/by-name/${encodeURIComponent(slug)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (d && d.name) setGuest(d); else setNotFound(true); })
+      .catch(() => setNotFound(true));
+  }, [slug]);
+
+  // is the visitor opening this page the SAME guest (same device token)?
+  const myGuestName = (() => { try { return JSON.parse(localStorage.getItem("sl_guest_identity") || "null")?.name || null; } catch (e) { return null; } })();
+  const isMe = guest && myGuestName && guest.name.toLowerCase() === myGuestName.toLowerCase();
+
+  const requestMagicLink = async (email) => {
+    if (!readGrownupOk()) { setGrownupGate("magic"); return "gated"; }
+    const res = await fetch(`${API}/auth/magic/request`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email }) }).catch(() => null);
+    if (res && res.ok) return true;
+    toast.error("Could not send the magic link. Try again!");
+    return false;
+  };
+  const passwordAuth = async (mode, email, password, name) => {
+    if (!readGrownupOk()) { setGrownupGate("password"); return "gated"; }
+    const res = await fetch(`${API}/auth/password/${mode}`, { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "include", body: JSON.stringify({ email, password, name: name || undefined }) }).catch(() => null);
+    if (res && res.ok) { window.location.href = "/"; return true; }
+    const err = res ? await res.json().catch(() => ({})) : {};
+    toast.error(err.detail || "That didn't work — try again!");
+    return false;
+  };
+  const onGoogle = () => {
+    if (!readGrownupOk()) { setGrownupGate("google"); return; }
+    const redirectUrl = window.location.origin + "/";
+    window.location.href = `https://auth.emergentagent.com/?redirect=${encodeURIComponent(redirectUrl)}`;
+  };
+
+  const keepName = async () => {
+    setKeepBusy(true); setKeepMsg("");
+    try {
+      const r = await fetch(`${API}/profile/update`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: guest.name, avatar: "🧭", country: "🌍" }) });
+      if (r.ok) { setKeepMsg(`You're now ${guest.name}! Welcome to the world! 🌍`); setTimeout(() => navigate("/"), 1200); }
+      else { const e = await r.json().catch(() => ({})); setKeepMsg(e.detail || "That name is taken — pick your own!"); }
+    } catch { setKeepMsg("Couldn't save that name — try again!"); }
+    setKeepBusy(false);
+  };
+
+  if (!checked || (guest === null && !notFound)) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#FFFDF7] dark:bg-slate-950">
+        <div className="spin-slow"><LogoMark size={64} /></div>
+      </div>
+    );
+  }
+
+  const displayName = guest ? guest.name : slug.replace(/-/g, " ");
+  const displayAnimal = guest ? guest.animal : "🦊";
+
+  return (
+    <div className="min-h-screen bg-[#FFFDF7] dark:bg-slate-950 flex items-center justify-center p-4" data-testid="join-page">
+      <div className="toy-card rounded-3xl border-[3px] border-slate-900 bg-white dark:bg-slate-900 p-6 sm:p-8 max-w-lg w-full shadow-[0_8px_0_0_rgba(15,23,42,0.9)]">
+        <div className="text-center mb-5">
+          <div className="text-6xl mb-2">{displayAnimal}</div>
+          <h1 className="font-display font-extrabold text-2xl sm:text-3xl tracking-tight on-bright" data-testid="join-greeting">
+            {displayName}, the board is calling your name!
+          </h1>
+          <p className="font-semibold text-slate-600 dark:text-slate-300 text-sm mt-3" data-testid="join-reason">
+            Signing in keeps everyone safe — we know every online player is a real person, not a stranger hiding behind a guest name. It also lets you collect coins, pick your own name, play people around the world and climb the leaderboards. It's free and takes a moment.
+          </p>
+        </div>
+        {user ? (
+          <div className="text-center">
+            {isMe && (
+              <button data-testid="keep-name-button" onClick={keepName} disabled={keepBusy} className="toy-btn w-full rounded-xl bg-emerald-400 border-2 border-slate-900 px-6 py-3 font-display font-bold hover:bg-slate-900 hover:text-white mb-2">
+                {keepBusy ? "..." : `Keep the name ${displayName}`}
+              </button>
+            )}
+            {keepMsg && <p className="text-sm font-bold text-emerald-700 dark:text-emerald-400 mb-2" data-testid="keep-name-msg">{keepMsg}</p>}
+            <p className="text-sm font-semibold text-slate-600 dark:text-slate-300 mb-3">You're already signed in{user.name ? ` as ${user.name}` : ""}!</p>
+            <button data-testid="join-home-button" onClick={() => navigate("/")} className="toy-btn rounded-xl bg-amber-300 border-2 border-slate-900 px-6 py-3 font-display font-bold hover:bg-slate-900 hover:text-white">Play!</button>
+          </div>
+        ) : (
+          <SigninCards user={user} onGoogle={onGoogle} onMagicRequest={requestMagicLink} onPasswordAuth={passwordAuth} requireGrownup={() => { if (!readGrownupOk()) { setGrownupGate("oauth"); return false; } return true; }} />
+        )}
+        <div className="text-center mt-4">
+          <button data-testid="join-close-button" onClick={() => navigate("/")} className="text-xs font-bold text-slate-500 underline hover:text-slate-900 dark:hover:text-white">Maybe later — back to the board</button>
+        </div>
+      </div>
+      <AnimatePresence>
+        {grownupGate && (
+          <motion.div className="fixed inset-0 z-[90] flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} data-testid="grownup-check-modal">
+            <div className="mystery-pop bg-white border-[3px] border-slate-900 rounded-3xl p-8 max-w-sm w-full text-center shadow-[0_8px_0_0_rgba(15,23,42,0.9)]">
+              <div className="text-6xl mb-3">👨‍👩‍👧</div>
+              <div className="font-display font-bold text-2xl mb-2 on-bright">Ask a Grown-Up First!</div>
+              <p className="font-semibold mb-6 on-bright-soft">Signing in saves your trophies and lets you play with kids worldwide. Please ask a parent or guardian if it's okay before continuing.</p>
+              <div className="flex flex-col gap-2.5">
+                <button data-testid="grownup-confirm-button" onClick={confirmGrownup} className="toy-btn rounded-xl bg-emerald-400 px-6 py-3 font-display font-bold hover:bg-slate-900 hover:text-white">My grown-up says yes! ✅</button>
+                <button data-testid="grownup-not-yet-button" onClick={() => setGrownupGate(null)} className="toy-btn rounded-xl bg-white px-6 py-3 font-display font-bold hover:bg-slate-900 hover:text-white">Not yet</button>
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
@@ -3935,6 +4238,7 @@ function AppRouter() {
       <Route path="/contact" element={<ContactPage />} />
       <Route path="/fair-play" element={<FairPlayPage />} />
       <Route path="/values" element={<ValuesPage />} />
+      <Route path="/join/:slug" element={<JoinPage />} />
       <Route path="/auth/magic" element={<MagicVerify />} />
       <Route path="/reset-password" element={<ResetPassword />} />
       <Route path="/auth/oauth/done" element={<OAuthDone />} />

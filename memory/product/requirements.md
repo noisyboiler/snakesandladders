@@ -918,3 +918,38 @@ User asked: "can github state that it is "Python and React" rather than "Javascr
 "dynamically switch header to multiple rows when options overlap or do not fit"
 - The header must wrap onto as many rows as needed, automatically, whenever its items don't fit on one row — at ANY screen width, not just fixed phone/tablet breakpoints. Nothing may overlap, squash, get cut off or cause sideways scrolling. Items keep a sensible order (logo first; Sign in / Sign out always visible). Works for guests and signed-in players (signed-in headers have more items: wallet, My Face, Pick a Unique Name, Shop, Sign out), in light and dark mode, and with long player names.
 - Verify by stepping the width from 1920 down to 320px in small steps (e.g. every 40px), signed in and signed out, checking that no two header items overlap (compare their boxes) and nothing is outside the screen. Report the results.
+
+## Round 159 (user request, verbatim — replaces the open guest challenges from Round 93)
+"never allow world games when not signed in"
+- Online/world games (World Match, random World Match, challenges from the Online now panel, bottom strip or world map, group challenges, rematches) are for signed-in players only, enforced on the server (reject any guest attempt to challenge, be challenged, accept, join or play an online game).
+- Guests: tapping "Play the World" / World Match shows a friendly prompt, e.g. "Sign in to play the world 🌍 — it's free!", with a button to the sign-in options. Instant Game!, robot games and same-device games still work for guests.
+- Guests still appear in the online lists with their random names (so the site feels busy) but with no checkbox or challenge button, and signed-in players can't select or invite them. Show a small "guest" tag, e.g. "Guests must sign in to play online".
+- Watch Live already needs sign-in; keep it.
+- Any online game or invite already in progress when this goes live should end kindly for guests (no crash).
+- Verify for guests and signed-in players on desktop and phone, with WebSockets on and blocked.
+
+## Round 160 (user request, verbatim — tightens Round 159)
+"trigger sign in pop up with reassoning"
+"only allow instant games with robots when not signed in"
+- Guests may ONLY play instant games against robots: the "Instant Game!" button, the home "Tap to play!" dice, "play robots" links and the Goblin challenge (all random robot games). Everything else needs sign-in: World Match / online games, Watch Live, custom game setup (choosing world, robot count, board length), "Play with friends on this device", the Shop, gifts and collections. Enforce on the server where a server call is involved.
+- When a guest taps anything locked, open a sign-in pop-up (a modal with the sign-in options inside, grown-up check first as now) that explains why in kind, simple words, e.g.: "Signing in keeps everyone safe — we know every online player is a real person, not a stranger hiding behind a guest name. It also lets you collect coins, pick your own name, play people around the world and climb the leaderboards. It's free and takes a moment." Include a "Keep playing robots" button that starts an instant robot game, and a close button.
+- Replace the inline "Sign in to play the world" prompt from Round 159 with this pop-up so the message is the same everywhere.
+
+## Round 161 (user request, verbatim)
+"tease unsigned in players with global leagues if they sign in"
+- For guests, turn the global leagues (wins league, Coin League, Leaderboard, World Cup, Top Goblin Slayers) into a teaser: show the top 3 clearly, blur or fade the rest, and overlay a friendly call to action such as "🌍 Join the global league! Sign in to get your name on the table and race players around the world." with a button that opens the Round 160 sign-in pop-up.
+- After a guest wins a robot game, show a short teaser like "That win could have put you on the global league — sign in to start climbing!" (don't stack it on top of other popups; show one at a time).
+- Signed-in players see the full leagues as now. Same name privacy rules. Works on phones and in dark mode.
+
+## Round 162 (user request, verbatim — threshold to confirm)
+"tease unlock more board games when win more than 100"
+- Some board worlds start locked and unlock once a signed-in player passes a threshold (exact meaning of "100" pending user answer: wins or coins). Locked worlds still show their picture cards, greyed with a padlock and a teaser like "🔒 Win more than 100 to unlock Umbrella Skies!" plus a progress bar. Which worlds stay open from the start: default Classic, Egypt, Japan and Brazil; the rest unlock. Guests see the same teaser with the sign-in pop-up (they can't pick worlds anyway).
+- Random instant games for guests and new players only use unlocked worlds.
+
+## Round 163 (user request, verbatim)
+"add all unsigned in players to the "THE BOARD IS CALLING YOUR NAME!" list and link them directly to a personalised player page with all sign in options"
+- In the "THE BOARD IS CALLING YOUR NAME!" section (the big bold name area above the footer), list every guest (not-signed-in player) online right now by their random name and animal. Each name links to a personalised join page for that guest (e.g. /join/<guest-name-slug>) headed like "🦦 Cosmic Otter 12, the board is calling your name!", with all sign-in options (Google, email magic link, email & password — grown-up check first) and the same kind "why sign in" reasons as the Round 160 pop-up.
+- If the visitor opening the page IS that guest (same device), offer "Keep the name Cosmic Otter 12" so their account starts with that name (only if no signed-in player already uses it). If someone else opens it, it's simply a normal sign-up page with that greeting — it must never give access to anything of that guest's, and guests have nothing private to leak.
+- Names only, no personal data; the page shouldn't be indexed by search engines (noindex, not in the sitemap). Works on phones and in dark mode.
+- Round 162 decision (user chose b): the threshold is 100 WINS (counted wins only: robot and online wins by signed-in players). Show progress like "🔒 37 / 100 wins to unlock". Default: unlock one locked world at each step on the way so 100 wins unlocks the last one? NO — keep it simple as the user chose: all locked worlds unlock at more than 100 wins. Owner can change the threshold in /admin.
+- Round 160 adjustment (user chose b): guests CAN play "Play with friends on this device" (offline, same device) as well as instant robot games. It still gives no coins or rankings (as before). Everything else in Round 160 stays locked for guests.

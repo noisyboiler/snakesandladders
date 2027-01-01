@@ -54,6 +54,29 @@ function AdminBody() {
     return () => clearInterval(t);
   }, [load]);
 
+  // Round 162: owner world-unlock threshold editor
+  const [unlockWins, setUnlockWins] = useState(null);
+  const [unlockMsg, setUnlockMsg] = useState("");
+  useEffect(() => {
+    if (error) return;
+    fetch(`${API}/admin/world-unlock`, { credentials: "include" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => d && setUnlockWins(d.unlock_wins))
+      .catch(() => {});
+  }, [error]);
+  const saveUnlock = async () => {
+    setUnlockMsg("");
+    try {
+      const r = await fetch(`${API}/admin/world-unlock`, {
+        method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ unlock_wins: Number(unlockWins) || 100 }),
+      });
+      if (r.ok) { const d = await r.json(); setUnlockMsg(`Worlds unlock at more than ${d.unlock_wins} wins`); }
+      else setUnlockMsg("Couldn't save that.");
+    } catch { setUnlockMsg("Couldn't save that."); }
+    setTimeout(() => setUnlockMsg(""), 3000);
+  };
+
   // Round 133: owner shop price editor
   const [shopItems, setShopItems] = useState(null);
   const [shopMsg, setShopMsg] = useState("");
@@ -134,6 +157,24 @@ function AdminBody() {
         <div className="border-[3px] border-slate-900 rounded-2xl bg-white p-4 text-center shadow-[0_4px_0_0_rgba(15,23,42,0.9)]" data-testid="admin-stat-registered">
           <div className="font-display font-extrabold text-3xl">{data ? data.total_registered : "…"}</div>
           <div className="text-xs font-bold uppercase tracking-widest text-slate-500">registered</div>
+        </div>
+      </div>
+
+      {/* Round 162: world-unlock threshold */}
+      <div className="border-[3px] border-slate-900 rounded-3xl bg-white p-6 shadow-[0_8px_0_0_rgba(15,23,42,0.9)] mb-6" data-testid="admin-world-unlock">
+        <div className="font-display font-bold mb-1">🔒 Locked worlds</div>
+        <p className="text-xs font-semibold text-slate-500 mb-3">Classic, Egypt, Japan and Brazil are always open. The rest unlock once a signed-in player has more than this many counted wins (robot + online).</p>
+        <div className="flex items-center gap-2">
+          <input
+            data-testid="admin-unlock-wins-input"
+            type="number" min="1"
+            value={unlockWins === null ? "" : unlockWins}
+            onChange={(e) => setUnlockWins(e.target.value)}
+            className="w-28 border-2 border-slate-900 rounded-xl px-3 py-2 font-bold text-sm bg-white text-slate-900"
+          />
+          <span className="text-sm font-bold text-slate-600">wins</span>
+          <button data-testid="admin-unlock-save-button" onClick={saveUnlock} className="toy-btn rounded-xl bg-emerald-400 border-2 border-slate-900 px-4 py-2 font-display font-bold text-sm hover:bg-slate-900 hover:text-white">Save</button>
+          {unlockMsg && <span className="text-sm font-bold text-emerald-700" data-testid="admin-unlock-msg">{unlockMsg}</span>}
         </div>
       </div>
 
