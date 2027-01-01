@@ -887,3 +887,11 @@ User asked: "can github state that it is "Python and React" rather than "Javascr
 "add youtube api key"
 - README top: add shields.io badges for all code/tools actually used (e.g. Python, FastAPI, Uvicorn, JavaScript, React, Create React App/CRACO, Tailwind CSS, shadcn/ui, Node/Yarn, MongoDB, WebSockets) and infrastructure/services actually used (e.g. Tigris object storage, Google OAuth, YouTube Data API / embeds, Wikimedia Commons photos, Emergent hosting/deploy, Emergent-managed email, custom domain snakesandladders.world). Group them in two labelled rows: "Code" and "Infrastructure". Only include things really in the project (check the code). Keep the existing badges and description.
 - YouTube key: the owner is re-entering YOUTUBE_API_KEY. After it's saved, restart and re-test the admin video lookup on the YouTube Data API v3 path; if Google still returns "Permission denied / API not enabled", report the exact message.
+
+## Round 154 (user request, verbatim)
+"Finish Google Sign-in: Confirm the full Google sign-in works once my redirect addresses are saved"
+"Clear Test Rankings: Remove Coin Champion, Ruby Fox and Guest test entries from every ranking"
+"Own Email Sending: Send sign-in and reset emails from my own Resend account"
+- Google: re-test the own-OAuth flow on the preview (no redirect_uri_mismatch). If Google still rejects it, report the exact error; the owner may still be saving the addresses.
+- Rankings: remove "Coin Champion", "Ruby Fox", "Guest" and any other test/QA/seeded entries from every ranking (League, Coin League, Loser List, World Cup, Hall of Fame, Leaderboard tabs, Top Goblin Slayers, last week's champion). Check which are real accounts before deleting; "Simon" is the owner — keep him. Make sure test runs can't create public ranking entries again (e.g. test accounts flagged hidden).
+- Email: switch magic-link, password-reset and any other emails from Emergent-managed email to the owner's own Resend account, using secrets RESEND_API_KEY and SENDER_EMAIL (from address). Only switch when both are set; keep current email until then. Send one real test email and report. Update README and /api/integrations/status.

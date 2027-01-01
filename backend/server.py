@@ -1311,6 +1311,12 @@ async def post_win(rec: WinRecord, request: Request):
         rec.name = user.get("name", rec.name)
         if user.get("picture"):
             rec.avatar = user["picture"]
+    # Round 154: test/QA accounts can still play, but their wins never touch public
+    # rankings (league, leaderboard, World Cup, Hall of Fame, coin stats).
+    if user and is_test_account(user):
+        return {"ok": True, "ranked": False}
+    if is_test_entry("", rec.name) or is_seed_entry("", rec.name):
+        return {"ok": True, "ranked": False}
     await record_win(rec, history={"user_id": user["user_id"], "mode": rec.mode, "players": rec.players} if user else None)
     return {"ok": True}
 
@@ -4272,10 +4278,12 @@ logger = logging.getLogger(__name__)
 async def integrations_status():
     # Round 152: which backend each integration is using right now (never any secrets).
     from storage import _tigris
+    from emailer import email_backend
+    email = email_backend()
     return {
         "storage": "tigris" if _tigris() else ("emergent" if os.environ.get("EMERGENT_STORAGE_KEY") else "none"),
         "google_signin": "own-oauth" if (os.environ.get("GOOGLE_CLIENT_ID") and os.environ.get("GOOGLE_CLIENT_SECRET")) else "emergent-managed",
-        "email": "emergent-managed" if os.environ.get("EMERGENT_EMAIL_KEY") else "none",
+        "email": "own-resend" if email == "resend" else ("emergent-managed" if email == "emergent" else "none"),
         "ai_history_helper": "emergent-universal-key" if os.environ.get("EMERGENT_LLM_KEY") else "none",
     }
 

@@ -288,11 +288,17 @@ All stored files (snake photos, ladder photos, shop photos, uploaded avatars) li
    - `https://<your-preview-host>.preview.emergentagent.com/auth/oauth/callback/google`
 5. Copy the **Client ID** and **Client secret** into the app's secrets as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, then restart the backend.
 
+### Email — owner's own Resend, with automatic fallback
+
+Magic-link, password-reset and notification emails are sent by:
+
+- **With `RESEND_API_KEY` and `SENDER_EMAIL` both set**: the owner's own Resend account (`SENDER_EMAIL` is the from address, shown as "Snakes & Ladders World Game <you@yourdomain>"). Verify the sending domain in Resend so mail isn't flagged.
+- **Without them**: the previous Emergent-managed email keeps sending, so nothing breaks.
+
 ### Still Emergent-managed (not switched — awaiting the owner's decision)
 
 | Feature | Current service | What would replace it |
 |---------|-----------------|------------------------|
-| **Magic-link & notification emails** | Emergent-managed email (Resend underneath) | The owner's own Resend/SMTP account (e.g. Resend, SendGrid, AWS SES) |
 | **History-helper AI Q&A** | Emergent universal LLM key (`emergentintegrations`) | The owner's own OpenAI/Anthropic/Gemini API key |
 | **Admin YouTube title/thumbnail lookup** | YouTube Data API | Already the owner's own key — set `YOUTUBE_API_KEY` |
 | **Online multiplayer across the internet** | The hosted deployment | Works locally between devices on the same Wi-Fi with nothing extra |
