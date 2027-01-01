@@ -898,3 +898,9 @@ User asked: "can github state that it is "Python and React" rather than "Javascr
 
 ## Round 155 (user decision: chose "a")
 - Switch Google sign-in back to the Emergent-managed Google login for now, even though GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET are set, because the owner's Google client still returns redirect_uri_mismatch. Keep the own-OAuth code in place behind a simple on/off setting (e.g. USE_OWN_GOOGLE_OAUTH=false by default) so it can be switched on later once the Google Console addresses work. Existing accounts keep working either way. Update /api/integrations/status and the README to explain the switch.
+
+## Round 156 (user request, verbatim)
+"add all code and infrastructure and contributor badges to the README"
+- Review and complete the README badge rows so they list ALL code/tools and ALL infrastructure/services actually used today (check the code again — e.g. Tigris storage, Resend (with Emergent email fallback), Google OAuth (Emergent-managed with own-OAuth ready), YouTube Data API, Wikimedia Commons, Emergent hosting, MongoDB, WebSockets + HTTPS polling fallback, custom domain). Keep the "Code" and "Infrastructure" rows.
+- Add a third row "Contributors & project" with GitHub badges: contributors, last commit, commit activity, repo size, open issues, stars, license (only if a LICENSE file exists — otherwise leave license out). Find the GitHub owner/repo from the git remote; if there's no remote, ask me for the GitHub repo link rather than guessing.
+- Optionally add a contributors image (contrib.rocks) under a "Contributors" section.

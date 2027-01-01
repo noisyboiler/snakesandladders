@@ -15,14 +15,20 @@
 ![Yarn](https://img.shields.io/badge/Yarn-2C8EBB?logo=yarn&logoColor=white)
 ![MongoDB](https://img.shields.io/badge/MongoDB-47A248?logo=mongodb&logoColor=white)
 ![WebSockets](https://img.shields.io/badge/WebSockets-010101?logo=socketdotio&logoColor=white)
+![Motor](https://img.shields.io/badge/Motor_Async_Mongo-47A248?logo=mongodb&logoColor=white)
+![Sonner](https://img.shields.io/badge/Sonner_Toasts-000000?logo=react&logoColor=white)
+![Lucide Icons](https://img.shields.io/badge/Lucide_Icons-F56565?logo=lucide&logoColor=white)
 
 **Infrastructure**
 
 ![Tigris](https://img.shields.io/badge/Tigris_Object_Storage-FF6B35?logo=amazons3&logoColor=white)
-![Google OAuth](https://img.shields.io/badge/Google_OAuth-4285F4?logo=google&logoColor=white)
+![Resend Email](https://img.shields.io/badge/Resend_Email_(Emergent_fallback)-000000?logo=resend&logoColor=white)
+![Google OAuth](https://img.shields.io/badge/Google_OAuth_(Emergent_managed)-4285F4?logo=google&logoColor=white)
 ![YouTube Data API](https://img.shields.io/badge/YouTube_Data_API-FF0000?logo=youtube&logoColor=white)
 ![Wikimedia Commons](https://img.shields.io/badge/Wikimedia_Commons-006699?logo=wikimediafoundation&logoColor=white)
-![Emergent Hosting](https://img.shields.io/badge/Emergent_Hosting_&_Managed_Email-111111?logo=vercel&logoColor=white)
+![MongoDB Atlas](https://img.shields.io/badge/MongoDB_Atlas-47A248?logo=mongodb&logoColor=white)
+![WebSockets + HTTPS polling](https://img.shields.io/badge/WebSockets_+_HTTPS_polling-010101?logo=socketdotio&logoColor=white)
+![Emergent Hosting](https://img.shields.io/badge/Emergent_Hosting-111111?logo=vercel&logoColor=white)
 ![snakesandladders.world](https://img.shields.io/badge/snakesandladders.world-2EA44F?logo=globe&logoColor=white)
 
 **Snakes & Ladders — Uniting the World. Python (FastAPI) backend + React frontend + MongoDB.**
