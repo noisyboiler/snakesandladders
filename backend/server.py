@@ -692,6 +692,11 @@ OAUTH_PROVIDERS = {
 
 def _oauth_enabled(pid: str) -> bool:
     p = OAUTH_PROVIDERS.get(pid, {})
+    # Round 155: the owner's own Google OAuth client is OFF by default (Google still
+    # returns redirect_uri_mismatch) — the Emergent-managed Google button is used
+    # instead. Set USE_OWN_GOOGLE_OAUTH=true to switch the own client back on later.
+    if pid == "google" and os.environ.get("USE_OWN_GOOGLE_OAUTH", "").strip().lower() not in ("1", "true", "yes"):
+        return False
     return bool(p.get("client_id") and p.get("client_secret"))
 
 
@@ -4282,7 +4287,7 @@ async def integrations_status():
     email = email_backend()
     return {
         "storage": "tigris" if _tigris() else ("emergent" if os.environ.get("EMERGENT_STORAGE_KEY") else "none"),
-        "google_signin": "own-oauth" if (os.environ.get("GOOGLE_CLIENT_ID") and os.environ.get("GOOGLE_CLIENT_SECRET")) else "emergent-managed",
+        "google_signin": "own-oauth" if _oauth_enabled("google") else ("own-oauth-off" if (os.environ.get("GOOGLE_CLIENT_ID") and os.environ.get("GOOGLE_CLIENT_SECRET")) else "emergent-managed"),
         "email": "own-resend" if email == "resend" else ("emergent-managed" if email == "emergent" else "none"),
         "ai_history_helper": "emergent-universal-key" if os.environ.get("EMERGENT_LLM_KEY") else "none",
     }

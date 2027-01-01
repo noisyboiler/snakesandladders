@@ -268,10 +268,11 @@ All stored files (snake photos, ladder photos, shop photos, uploaded avatars) li
 - Avatars are only ever served through the backend (`/api/avatars/...`) — they are never publicly listable in the bucket.
 - Check which backend is live right now: open `/api/integrations/status` on the backend URL.
 
-### Google sign-in — owner's own Google OAuth, with automatic fallback
+### Google sign-in — Emergent-managed now, owner's own OAuth behind a switch
 
-- **With `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` set**: the "Sign in with Google" button uses the owner's own Google OAuth 2.0 client. Players who previously signed in through Emergent-managed Google land in the **same account** — matched by their Google-verified email.
-- **Without them**: the button keeps using the previous Emergent-managed Google sign-in.
+- **Right now**: the "Sign in with Google" button uses the Emergent-managed Google sign-in, because the owner's own Google client still returns `redirect_uri_mismatch` in Google Cloud Console.
+- **To switch to the owner's own client later**: fix the Authorized redirect URIs in Google Cloud Console (below), then set `USE_OWN_GOOGLE_OAUTH=true` alongside `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` and restart the backend. Players land in the **same account** either way — matched by their Google-verified email.
+- The own-OAuth code stays in place but is **off by default** (`USE_OWN_GOOGLE_OAUTH=false`), so it can be turned on without any code change.
 - The grown-up check, email magic link, and email & password sign-in are unchanged either way.
 
 **One-time setup in Google Cloud Console** (only needed when switching to your own client):
@@ -294,6 +295,7 @@ Magic-link, password-reset and notification emails are sent by:
 
 - **With `RESEND_API_KEY` and `SENDER_EMAIL` both set**: the owner's own Resend account (`SENDER_EMAIL` is the from address, shown as "Snakes & Ladders World Game <you@yourdomain>"). Verify the sending domain in Resend so mail isn't flagged.
 - **Without them**: the previous Emergent-managed email keeps sending, so nothing breaks.
+- **Automatic safety net**: if Resend ever rejects a send (e.g. an invalid key or an unverified sender domain), that email automatically falls back to the Emergent-managed service, so sign-in emails never stop while the Resend setup is fixed.
 
 ### Still Emergent-managed (not switched — awaiting the owner's decision)
 
