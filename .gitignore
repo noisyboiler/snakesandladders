@@ -93,3 +93,8 @@ mobile/.metro-cache/
 credentials.json
 *.key
 .credentials
+
+# Round 147: owner-only AWS migration guide — never commit
+backend/AWS_MIGRATION_GUIDE.md
+backend/AWS_MIGRATION_GUIDE.pdf
+backend/Dockerfile

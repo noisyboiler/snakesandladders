@@ -2201,6 +2201,23 @@ class FamilyVideoIn(BaseModel):
     url: str
 
 
+@api.get("/admin/aws-migration-guide")
+async def admin_aws_migration_guide(request: Request, format: str = "md"):
+    # Round 147: owner-only download of the AWS migration guide. Server-checked, 403 for
+    # anyone else. Served from the backend folder, never from the public frontend.
+    await require_owner(request)
+    base = Path(os.environ.get("AWS_GUIDE_DIR", "/app/backend"))
+    if format == "pdf":
+        f = base / "AWS_MIGRATION_GUIDE.pdf"
+        if not f.exists():
+            raise HTTPException(status_code=404, detail="PDF not generated yet")
+        return FileResponse(str(f), media_type="application/pdf", filename="snakes-ladders-aws-migration-guide.pdf")
+    f = base / "AWS_MIGRATION_GUIDE.md"
+    if not f.exists():
+        raise HTTPException(status_code=404, detail="Guide not found")
+    return FileResponse(str(f), media_type="text/markdown", filename="snakes-ladders-aws-migration-guide.md")
+
+
 @api.post("/admin/family-videos")
 async def admin_add_family_video(body: FamilyVideoIn, request: Request):
     await require_owner(request)

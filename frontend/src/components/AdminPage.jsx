@@ -283,6 +283,28 @@ function AdminBody() {
 
       {/* Round 137: family video gallery manager */}
       <FamilyVideoManager />
+
+      {/* Round 147: owner-only AWS migration guide download */}
+      <div className="border-[3px] border-slate-900 rounded-3xl bg-white p-6 shadow-[0_8px_0_0_rgba(15,23,42,0.9)] mt-6" data-testid="admin-aws-guide-section">
+        <div className="font-display font-bold mb-1">☁️ AWS migration guide</div>
+        <p className="text-xs font-semibold text-slate-500 mb-4">A detailed, beginner-friendly guide to moving this whole project to your own AWS account. Owner only.</p>
+        <div className="flex flex-wrap gap-3">
+          <a
+            data-testid="admin-aws-guide-download-md"
+            href={`${API}/admin/aws-migration-guide`}
+            className="toy-btn rounded-xl bg-slate-900 text-amber-300 px-5 py-2.5 font-display font-bold text-sm border-2 border-slate-900 hover:bg-emerald-500 hover:text-white"
+          >
+            ⬇️ Download (Markdown)
+          </a>
+          <a
+            data-testid="admin-aws-guide-download-pdf"
+            href={`${API}/admin/aws-migration-guide?format=pdf`}
+            className="toy-btn rounded-xl bg-emerald-400 px-5 py-2.5 font-display font-bold text-sm border-2 border-slate-900 hover:bg-slate-900 hover:text-white"
+          >
+            ⬇️ Download (PDF)
+          </a>
+        </div>
+      </div>
     </section>
   );
 }
