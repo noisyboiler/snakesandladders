@@ -844,3 +844,15 @@ User asked: "can github state that it is "Python and React" rather than "Javascr
 - Add badges at the very top of /app/README.md: Python, FastAPI, React, MongoDB (e.g. shields.io badges), plus a one-line description "Snakes & Ladders — Uniting the World. Python (FastAPI) backend + React frontend + MongoDB."
 - Add a /app/.gitattributes so GitHub's language bar only counts code written for this game: mark generated, third-party and build files as linguist-generated or linguist-vendored (e.g. lock files, build/dist output, minified files, bundled vendor libraries, generated data files, large JSON data). Do NOT hide the real React source code. Keep the existing .gitignore rules (AWS guide stays excluded).
 - Report roughly how the language share should look afterwards (e.g. count lines of Python vs JavaScript in the real source).
+
+## Round 149 (user request, verbatim)
+"can you create a bash and zsh scripts to execute that will rubn this app locally?"
+- Create two scripts in the project root: run-local.sh (bash) and run-local.zsh (zsh), both executable, doing the same thing for Mac/Linux:
+  1. Check prerequisites (Python 3, Node, Yarn, MongoDB or Docker) and print friendly instructions if something is missing.
+  2. Start MongoDB if it isn't running (local mongod, or a Docker container as fallback).
+  3. Backend: create/reuse a Python virtual env, install requirements, create backend/.env from a template if missing (variable names only, placeholder values, never real secrets), start uvicorn on port 8001.
+  4. Wait until the backend answers, then frontend: yarn install if needed, create frontend/.env with REACT_APP_BACKEND_URL=http://localhost:8001 if missing, start the React dev server on port 3000.
+  5. Print clear progress messages and the URL to open; Ctrl+C stops backend and frontend cleanly (and the Docker Mongo if the script started it). Logs go to a local logs folder.
+  6. Handle ports already in use with a clear message.
+- Optionally a stop-local.sh to stop everything.
+- Add a "Quick start with scripts" section to the README (chmod +x, ./run-local.sh or ./run-local.zsh). These scripts SHOULD be committed to git (unlike the AWS guide). Test run-local.sh and run-local.zsh in the environment as far as possible (syntax check with bash -n / zsh -n and a real dry run if feasible).

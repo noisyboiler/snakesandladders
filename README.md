@@ -26,6 +26,30 @@ The classic board game — bigger, brighter, and around the globe! Race up to 10
 
 This is written for someone exploring the code for the first time. Every step says what to type and **what success looks like**.
 
+### ⚡ Quick start with the scripts (easiest way — Mac/Linux)
+
+Don't want to do each step by hand? There's a script that does it all for you. From the project folder:
+
+```bash
+# make the scripts runnable (only needed once)
+chmod +x run-local.sh run-local.zsh stop-local.sh
+
+# start the whole game (MongoDB + backend + frontend)
+./run-local.sh        # …or, if you use zsh:  ./run-local.zsh
+```
+
+The script checks you have Python 3, Node, Yarn and MongoDB (or Docker), starts MongoDB if needed, sets up the backend and frontend, and prints the address to open (**http://localhost:3000**). Press **Ctrl+C** in that window to stop everything cleanly.
+
+To stop everything without the script window open:
+
+```bash
+./stop-local.sh
+```
+
+> The first run takes a few minutes (it installs all the dependencies). After that it starts in seconds. If anything is missing, the script tells you exactly what to install. Logs live in the `./logs` folder.
+
+**Prefer to do it yourself, or on Windows?** Follow the manual steps below.
+
 ### What you need installed first
 
 | Tool | Version this project uses | How to check you have it |

@@ -98,3 +98,8 @@ credentials.json
 backend/AWS_MIGRATION_GUIDE.md
 backend/AWS_MIGRATION_GUIDE.pdf
 backend/Dockerfile
+
+# run-local script runtime artifacts
+logs/
+.mongo-data/
+backend/venv/
