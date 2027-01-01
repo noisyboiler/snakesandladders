@@ -10,16 +10,18 @@ APP_NAME = "snakes-ladders-world"
 
 def _tigris():
     # Round 152: Tigris (S3-compatible) object storage, owned by the site owner.
-    # Switches on only when ALL Tigris secrets exist; until then we keep using
-    # Emergent object storage so the live site never breaks.
+    # Switches on only when ALL Tigris secrets exist AND look right; until then we
+    # keep using Emergent object storage so the live site never breaks.
     key = os.environ.get("TIGRIS_ACCESS_KEY_ID", "").strip()
     secret = os.environ.get("TIGRIS_SECRET_ACCESS_KEY", "").strip()
     bucket = os.environ.get("TIGRIS_BUCKET", "").strip()
+    endpoint = (os.environ.get("TIGRIS_ENDPOINT", "").strip() or "https://t3.storage.dev").rstrip("/")
     if not (key and secret and bucket):
         return None
+    if not endpoint.startswith("http"):
+        endpoint = "https://t3.storage.dev"  # mis-set endpoint — fall back to the default host
     import boto3
     from botocore.config import Config
-    endpoint = (os.environ.get("TIGRIS_ENDPOINT", "").strip() or "https://t3.storage.dev").rstrip("/")
     client = boto3.client(
         "s3",
         endpoint_url=endpoint,
