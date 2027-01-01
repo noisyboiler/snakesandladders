@@ -26,12 +26,22 @@
 ![Google OAuth](https://img.shields.io/badge/Google_OAuth_(Emergent_managed)-4285F4?logo=google&logoColor=white)
 ![YouTube Data API](https://img.shields.io/badge/YouTube_Data_API-FF0000?logo=youtube&logoColor=white)
 ![Wikimedia Commons](https://img.shields.io/badge/Wikimedia_Commons-006699?logo=wikimediafoundation&logoColor=white)
-![MongoDB Atlas](https://img.shields.io/badge/MongoDB_Atlas-47A248?logo=mongodb&logoColor=white)
+![MongoDB](https://img.shields.io/badge/MongoDB-47A248?logo=mongodb&logoColor=white)
 ![WebSockets + HTTPS polling](https://img.shields.io/badge/WebSockets_+_HTTPS_polling-010101?logo=socketdotio&logoColor=white)
 ![Emergent Hosting](https://img.shields.io/badge/Emergent_Hosting-111111?logo=vercel&logoColor=white)
 ![snakesandladders.world](https://img.shields.io/badge/snakesandladders.world-2EA44F?logo=globe&logoColor=white)
 
-**Snakes & Ladders — Uniting the World. Python (FastAPI) backend + React frontend + MongoDB.**
+**Contributors & project**
+
+[![Contributors](https://img.shields.io/github/contributors/noisyboiler/snakesandladders)](https://github.com/noisyboiler/snakesandladders/graphs/contributors)
+[![Last commit](https://img.shields.io/github/last-commit/noisyboiler/snakesandladders)](https://github.com/noisyboiler/snakesandladders/commits)
+[![Commit activity](https://img.shields.io/github/commit-activity/m/noisyboiler/snakesandladders)](https://github.com/noisyboiler/snakesandladders/commits)
+[![Repo size](https://img.shields.io/github/repo-size/noisyboiler/snakesandladders)](https://github.com/noisyboiler/snakesandladders)
+[![Open issues](https://img.shields.io/github/issues/noisyboiler/snakesandladders)](https://github.com/noisyboiler/snakesandladders/issues)
+[![Stars](https://img.shields.io/github/stars/noisyboiler/snakesandladders?style=social)](https://github.com/noisyboiler/snakesandladders/stargazers)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
+**Snakes & Ladders — Uniting the World. Python (FastAPI) backend + React frontend + MongoDB. Open source under the [MIT License](LICENSE).**
 
 The classic board game — bigger, brighter, and around the globe! Race up to 100 squares across Egypt, Japan and Brazil. Climb magic ladders, dodge slippery snakes, and shake the wobbly dice to win the Golden Trophy. Play against friendly robots, friends on the same screen, or real players around the world.
 
@@ -327,6 +337,20 @@ Everything else (playing, coins, the leaderboard, the shop, the family videos, r
 | **Online multiplayer doesn't connect** | The game uses **WebSockets** for online play. Locally this works between devices on the same Wi-Fi — have them open `http://<your-computer's-local-IP>:3000` and make sure the frontend `.env` on those devices points to your computer's IP too (e.g. `REACT_APP_BACKEND_URL=http://192.168.1.20:8001`). |
 | **`pip install` fails** | Make sure your virtual environment is active (you see `(venv)` in the prompt) and you're using Python 3.10+. |
 | **`yarn install` fails** | Make sure you're using **Yarn** (`yarn install`), not `npm install`. |
+
+---
+
+## 👥 Contributors
+
+Thanks to everyone who has helped build Snakes & Ladders World!
+
+[![Contributors](https://contrib.rocks/image?repo=noisyboiler/snakesandladders)](https://github.com/noisyboiler/snakesandladders/graphs/contributors)
+
+---
+
+## 📄 License
+
+This project is open source under the **MIT License** — see the [LICENSE](LICENSE) file.
 
 ---
 

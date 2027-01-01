@@ -35,3 +35,4 @@
 - Declined: 'secret nude mode' / sexual-orientation videos (refused, never build). Approved instead: visible 'All kinds of families' kids' video section.
 - Will run the app locally themselves, to explore/tinker (chose a). README should be beginner-friendly.
 - Changed mind: guests no longer collect coins; show 'Sign in to cash in' popup instead (Round 151 replaces Round 94).
+- GitHub repo: https://github.com/noisyboiler/snakesandladders; chose MIT license.
