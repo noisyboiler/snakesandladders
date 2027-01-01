@@ -913,3 +913,8 @@ User asked: "can github state that it is "Python and React" rather than "Javascr
 - The header must always show one clear sign-in / sign-out button on every page and every screen size (desktop, tablet, phone, including the 2-row header and in games, but not covering the board in full screen). Not signed in: "Sign in" opens the sign-in options (grown-up check first, as now). Signed in: "Sign out" signs the player out straight away and returns them to being a guest. It must never be hidden, cut off or pushed off-screen.
 - Also fix while here: the "Hello, <name>! 👋" greeting still overlaps the "You'd have won … / Sign in to cash in" popup for new guests. Show them one after the other.
 - Check every page at 1920, 1366, 768, 390 and 360px, signed in and signed out.
+
+## Round 158 (user request, verbatim)
+"dynamically switch header to multiple rows when options overlap or do not fit"
+- The header must wrap onto as many rows as needed, automatically, whenever its items don't fit on one row — at ANY screen width, not just fixed phone/tablet breakpoints. Nothing may overlap, squash, get cut off or cause sideways scrolling. Items keep a sensible order (logo first; Sign in / Sign out always visible). Works for guests and signed-in players (signed-in headers have more items: wallet, My Face, Pick a Unique Name, Shop, Sign out), in light and dark mode, and with long player names.
+- Verify by stepping the width from 1920 down to 320px in small steps (e.g. every 40px), signed in and signed out, checking that no two header items overlap (compare their boxes) and nothing is outside the screen. Report the results.
