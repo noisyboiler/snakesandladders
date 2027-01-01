@@ -907,3 +907,9 @@ User asked: "can github state that it is "Python and React" rather than "Javascr
 - Round 156 answers (user): GitHub repo is https://github.com/noisyboiler/snakesandladders (owner "noisyboiler", repo "snakesandladders"). Add the full "Contributors & project" badge row for it (contributors, last commit, commit activity, repo size, open issues, stars, license) and the contrib.rocks contributors image.
 - License: user chose MIT. Add a standard MIT LICENSE file at the project root, year 2027, copyright holder "noisyboiler" (the GitHub account), and the MIT license badge. Mention the license in the README.
 - Also double-check the Infrastructure row claims against reality (e.g. only say "MongoDB Atlas" if the database really is Atlas; otherwise just "MongoDB").
+
+## Round 157 (user request, verbatim)
+"there should always be a sign in and sign out switch in the header"
+- The header must always show one clear sign-in / sign-out button on every page and every screen size (desktop, tablet, phone, including the 2-row header and in games, but not covering the board in full screen). Not signed in: "Sign in" opens the sign-in options (grown-up check first, as now). Signed in: "Sign out" signs the player out straight away and returns them to being a guest. It must never be hidden, cut off or pushed off-screen.
+- Also fix while here: the "Hello, <name>! 👋" greeting still overlaps the "You'd have won … / Sign in to cash in" popup for new guests. Show them one after the other.
+- Check every page at 1920, 1366, 768, 390 and 360px, signed in and signed out.

@@ -2611,11 +2611,15 @@ function Home() {
   }, [loadWallet]);
 
   // Round 138: +5 coins once per day for visiting — signed-in players only (Round 151).
-  // A guest sees the "sign in to cash in" popup once per day instead.
+  // A guest sees the "sign in to cash in" popup once per day instead. Round 157: wait for
+  // the guest identity + greeting decision BEFORE firing, so the popup is correctly held
+  // behind the "Hello!" greeting (firing early made them overlap).
+  const [guestIdentity, setGuestIdentity] = useState(null); // Round 96: {name, avatar} this guest is playing as
   const cashInShown = useRef(false); // Round 153: one popup per page load (StrictMode runs effects twice)
   useEffect(() => {
     const token = (() => { try { return localStorage.getItem("sl_guest_token") || ""; } catch (e) { return ""; } })();
     if (!user) {
+      if (!guestIdentity || !guestIdentity.name) return; // wait until we know the guest's name
       let done = "";
       try { done = localStorage.getItem("sl_daily_cashin") || ""; } catch (e) {}
       if (done === new Date().toDateString()) return;
@@ -2642,8 +2646,7 @@ function Home() {
       })
       .catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user]);
-  const [guestIdentity, setGuestIdentity] = useState(null); // Round 96: {name, avatar} this guest is playing as
+  }, [user, guestIdentity]);
   const wsRef = useRef(null);
   const gameRef = useRef(null);
   const badgeRef = useRef(badge);

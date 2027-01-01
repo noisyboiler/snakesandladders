@@ -2,7 +2,7 @@ import { useState } from "react";
 import { LogoMark } from "./LogoMark";
 import { THEMES } from "../gameLogic";
 import { sfx } from "../sounds";
-import { Volume2, VolumeX, LogOut, Trophy, Moon, Sun, Globe, Home, Shield, MessageCircle, ShoppingBag, Coins } from "lucide-react";
+import { Volume2, VolumeX, LogOut, LogIn, Trophy, Moon, Sun, Globe, Home, Shield, MessageCircle, ShoppingBag, Coins } from "lucide-react";
 
 export function Header({ user, muted, onToggleMute, onLogout, onProfile, dark, onToggleDark, nameSlot, isOwner, onAdmin, onlineCount, unreadMessages, onMessages, guestIdentity, wallet, onSignin }) {
   // Round 117: "playing as: <name>" at the very top of every page, for signed-in and guests
@@ -26,7 +26,7 @@ export function Header({ user, muted, onToggleMute, onLogout, onProfile, dark, o
             <div className="text-[10px] font-bold uppercase tracking-[0.25em] text-slate-500">Uniting The World</div>
           </div>
         </a>
-        <div className="flex items-center gap-2 sm:gap-3">
+        <div className="flex items-center gap-2 sm:gap-3 flex-wrap justify-end">
           {typeof onlineCount === "number" && (
             <span data-testid="header-online-count" title="Explorers online now" className="hidden sm:inline-flex items-center gap-1.5 rounded-xl border-2 border-slate-900 bg-emerald-100 px-2.5 py-1.5 font-display font-bold text-xs text-slate-900">
               <span className="relative flex h-2 w-2"><span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span><span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span></span>
@@ -145,10 +145,28 @@ export function Header({ user, muted, onToggleMute, onLogout, onProfile, dark, o
                   {(user.name || "E")[0].toUpperCase()}
                 </div>
               )}
-              <button data-testid="logout-button" onClick={onLogout} className="toy-btn rounded-xl p-2.5 bg-white text-slate-900 hover:bg-rose-500 hover:text-white" aria-label="Sign out">
-                <LogOut size={18} />
-              </button>
             </div>
+          )}
+          {/* Round 157: ONE clear sign-in / sign-out switch, always visible on every page
+              and every screen size (never hidden, cut off or pushed off-screen). */}
+          {user ? (
+            <button
+              data-testid="header-signout-button"
+              onClick={() => { sfx.click(); onLogout(); }}
+              aria-label="Sign out"
+              className="toy-btn rounded-xl px-2.5 sm:px-3 py-2 bg-white text-slate-900 hover:bg-rose-500 hover:text-white font-display font-bold text-sm flex items-center gap-1.5 shrink-0 border-2 border-slate-900"
+            >
+              <LogOut size={16} /> <span>Sign out</span>
+            </button>
+          ) : (
+            <button
+              data-testid="header-signin-button"
+              onClick={() => { sfx.click(); onSignin && onSignin(); }}
+              aria-label="Sign in"
+              className="toy-btn rounded-xl px-2.5 sm:px-3 py-2 bg-emerald-400 text-slate-900 hover:bg-slate-900 hover:text-white font-display font-bold text-sm flex items-center gap-1.5 shrink-0 border-2 border-slate-900"
+            >
+              <LogIn size={16} /> <span>Sign in</span>
+            </button>
           )}
         </div>
       </div>
