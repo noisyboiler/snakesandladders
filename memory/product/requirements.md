@@ -856,3 +856,28 @@ User asked: "can github state that it is "Python and React" rather than "Javascr
   6. Handle ports already in use with a clear message.
 - Optionally a stop-local.sh to stop everything.
 - Add a "Quick start with scripts" section to the README (chmod +x, ./run-local.sh or ./run-local.zsh). These scripts SHOULD be committed to git (unlike the AWS guide). Test run-local.sh and run-local.zsh in the environment as far as possible (syntax check with bash -n / zsh -n and a real dry run if feasible).
+
+## Round 150 (user request, verbatim)
+"Hide Self Challenge: Stop players seeing themselves with a challenge button in the Online now list"
+"Real Leaderboard: Remove sample and test players from the main Leaderboard so only real players rank"
+- Online lists (Online now panel, bottom "Online right now" strip, World Match map): never show the current player as someone they can tick or challenge. Either leave them out of the list or show them as "You" with no checkbox and no challenge button. The online count stays correct.
+- Main Leaderboard: remove all seeded sample/bot entries (e.g. "Pharaoh Bot" style names) and test/QA accounts, so only real players rank. Apply the same to the other rankings that used seeded entries (World Cup, Hall of Fame, Top Goblin Slayers) so every ranking is real players only. Show a friendly empty message where nobody has ranked yet. Keep real players' existing wins and coins.
+- Also fix: one guest shows as plain "Explorer" instead of a random guest name with a matching animal. Every guest should get a random name.
+
+## Round 151 (user request, verbatim — replaces the guest-coin rule from Round 94)
+"only allow coin collection when signed in. when earn coins and not signed in, popup a small message with a link to "sign in to cash in" message and a faded out link to the shop"
+- Guests no longer collect or keep coins from anything (wins, daily 5 coins, 6-snake bonus, milestones). Only signed-in players collect coins.
+- When a guest does something that would earn coins, show a small popup, e.g. "You'd have won 100 coins! 🪙", with a "Sign in to cash in" link that opens the sign-in options, plus a faded, inactive link to the Shop (same faded style as the header Shop link for guests).
+- Remove the guest coin wallet from the header for guests (signed-in wallet stays), and update the guest name card, winner card and Coin Shop lock text so nothing promises guests that their coins are kept.
+- Guests who already hold guest coins from before: still move them into their account once when they sign in on that device, then the guest balance is gone.
+
+## Round 152 (user request, verbatim)
+"switch out any emergent only dependencies with TIGRIS storage"
+"use Googles managed Google OAuth"
+"update README"
+- First list every Emergent-only dependency in the code (e.g. Emergent object storage, Emergent-managed Google sign-in, Emergent-managed email, Emergent universal LLM key, emergentintegrations package) and report them.
+- Storage: replace Emergent object storage with Tigris (S3-compatible) for everything stored (snake/shop photos, uploaded avatars, any other files). Use secrets TIGRIS_ACCESS_KEY_ID, TIGRIS_SECRET_ACCESS_KEY, TIGRIS_BUCKET, TIGRIS_ENDPOINT (default https://t3.storage.dev), region "auto". Copy all existing stored files into the Tigris bucket and update saved links so nothing breaks. Serve images through the backend or signed/public URLs as appropriate (avatars must not be publicly listable).
+- Google sign-in: replace Emergent-managed Google login with the owner's own Google OAuth client (Google Identity / OAuth 2.0), secrets GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET. Existing players who signed in with Google must land in the SAME account (match by verified email). Keep the grown-up check. Keep email magic link and email & password working. Report the exact Authorized JavaScript origins and redirect URIs the owner must add in Google Cloud Console for preview and https://snakesandladders.world (and www if used).
+- Only switch each part once its secrets are set; until then keep the current behaviour so the live site never breaks.
+- Email and AI: report which Emergent-only pieces remain (e.g. email sending) and what would replace them; don't switch those without the owner's decision.
+- Update the README (and run-local scripts' .env templates) with the new variables (names only), Tigris and Google OAuth setup steps, and remove Emergent-only steps that no longer apply.

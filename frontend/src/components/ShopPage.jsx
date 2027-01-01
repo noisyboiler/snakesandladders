@@ -113,7 +113,7 @@ export default function ShopPage({ user, onBack, onSignin }) {
           <div className="border-[3px] border-slate-900 rounded-3xl bg-amber-100 p-8 text-center on-bright" data-testid="shop-signin-prompt">
             <Lock size={28} className="mx-auto mb-3 text-amber-600" />
             <div className="font-display font-bold text-xl mb-1">Join or Sign in to shop!</div>
-            <p className="font-semibold text-slate-600 mb-5">Your guest coins come with you when you sign up — nothing is lost!</p>
+            <p className="font-semibold text-slate-600 mb-5">Win games as a signed-in player to earn coins — 100 per win!</p>
             <button data-testid="shop-signin-button" onClick={() => { sfx.click(); onSignin && onSignin(); }} className="toy-btn rounded-2xl bg-emerald-400 px-8 py-3.5 font-display font-bold text-lg text-slate-900 hover:bg-slate-900 hover:text-white border-[3px] border-slate-900">
               Join or Sign in — it's free!
             </button>

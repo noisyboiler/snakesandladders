@@ -33,31 +33,18 @@ export function Header({ user, muted, onToggleMute, onLogout, onProfile, dark, o
               {onlineCount} online
             </span>
           )}
-          {/* Round 136: coin wallet — signed-in players see account coins, guests see guest coins.
+          {/* Round 136: coin wallet — signed-in players only (Round 151 removed the guest wallet).
               Compact on phones (icon + number, no text) so the header always fits. */}
-          {wallet && (
-            user ? (
-              <a
-                href="/shop"
-                data-testid="header-wallet"
-                title="Your coin wallet"
-                aria-label={`Coin wallet: ${wallet.coins} coins`}
-                className="toy-btn rounded-xl px-2.5 sm:px-3 py-2 bg-amber-300 border-2 border-slate-900 font-display font-extrabold text-sm flex items-center gap-1.5 on-bright shrink-0 hover:bg-slate-900 hover:!text-amber-300"
-              >
-                <Coins size={15} /> {wallet.coins.toLocaleString()}
-              </a>
-            ) : (
-              // Guests can't use the shop — the wallet opens the sign-in options instead
-              <button
-                data-testid="header-wallet"
-                onClick={() => { sfx.click(); onSignin && onSignin(); }}
-                title="Your guest coins — kept when you sign up!"
-                aria-label={`Guest coin wallet: ${wallet.coins} coins — sign in to use the shop`}
-                className="toy-btn rounded-xl px-2.5 sm:px-3 py-2 bg-amber-300 border-2 border-slate-900 font-display font-extrabold text-sm flex items-center gap-1.5 on-bright shrink-0 hover:bg-slate-900 hover:!text-amber-300"
-              >
-                <Coins size={15} /> {wallet.coins.toLocaleString()}
-              </button>
-            )
+          {wallet && user && (
+            <a
+              href="/shop"
+              data-testid="header-wallet"
+              title="Your coin wallet"
+              aria-label={`Coin wallet: ${wallet.coins} coins`}
+              className="toy-btn rounded-xl px-2.5 sm:px-3 py-2 bg-amber-300 border-2 border-slate-900 font-display font-extrabold text-sm flex items-center gap-1.5 on-bright shrink-0 hover:bg-slate-900 hover:!text-amber-300"
+            >
+              <Coins size={15} /> {wallet.coins.toLocaleString()}
+            </a>
           )}
           {user && (
             <button
@@ -107,7 +94,7 @@ export function Header({ user, muted, onToggleMute, onLogout, onProfile, dark, o
             ) : (
               <span
                 data-testid="header-shop-link-disabled"
-                title="Sign in to shop — your guest coins come with you!"
+                title="Sign in to shop — win games to earn coins!"
                 aria-label="Shop (sign in to use)"
                 className="rounded-xl px-2 sm:px-3 py-2 font-display font-bold text-sm text-slate-400 opacity-50 cursor-not-allowed flex items-center gap-1.5 select-none shrink-0"
               >

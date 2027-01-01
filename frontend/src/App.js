@@ -10,7 +10,7 @@ import { WorldMapPicker } from "./components/WorldMapPicker";
 import { BoardSvg } from "./components/BoardSvg";
 import { DiceShaker } from "./components/DiceShaker";
 import { DiceFace } from "./components/DiceFace";
-import { MysteryModal, WinnerDialog, CoinCelebration } from "./components/Overlays";
+import { MysteryModal, WinnerDialog, CoinCelebration, GuestCashInToast } from "./components/Overlays";
 import { Goblin } from "./components/Goblin";
 import { Leaderboard } from "./components/Leaderboard";
 import { WorldCup } from "./components/WorldCup";
@@ -515,6 +515,9 @@ function Setup({ user, onGoogle, onStart, onOnline, onlineState, onCancelSearch,
     // Round 85: free OAuth sign-ins appear only when their secrets are set.
     fetch(`${API}/auth/oauth/providers`).then((r) => (r.ok ? r.json() : null)).then((d) => d && setOauthProviders(d.providers || [])).catch(() => {});
   }, []);
+  // Round 152: Google renders separately below; "google" in this list means the
+  // owner's own Google OAuth client is set — the main button switches to it.
+  const googleOAuthReady = oauthProviders.includes("google");
 
   const onForgot = async () => {
     if (!pwEmail.includes("@")) { toast.error("Enter your email above first, then tap Forgot password"); return; }
@@ -601,7 +604,7 @@ function Setup({ user, onGoogle, onStart, onOnline, onlineState, onCancelSearch,
         {!user && (
         <>
         <div className="grid sm:grid-cols-2 gap-4 mb-4">
-          {oauthProviders.map((pid) => (
+          {oauthProviders.filter((pid) => pid !== "google").map((pid) => (
             <button key={pid} data-testid={`oauth-${pid}-button`} onClick={() => oauthSignin(pid)} className="toy-card rounded-2xl bg-white p-5 text-left flex items-center gap-4">
               <div className={`w-11 h-11 rounded-xl border-[3px] border-slate-900 ${OAUTH_META[pid]?.bg || "bg-slate-700"} flex items-center justify-center text-white font-extrabold text-lg shrink-0`}>{OAUTH_META[pid]?.icon || "•"}</div>
               <div>
@@ -612,7 +615,7 @@ function Setup({ user, onGoogle, onStart, onOnline, onlineState, onCancelSearch,
           ))}
         </div>
         <div className="grid sm:grid-cols-2 gap-4 mb-4">
-          <button data-testid="google-signin-button" onClick={onGoogle} className="toy-card rounded-2xl bg-white p-6 text-left flex items-center gap-4 w-full min-w-0">
+          <button data-testid="google-signin-button" onClick={googleOAuthReady ? () => oauthSignin("google") : onGoogle} className="toy-card rounded-2xl bg-white p-6 text-left flex items-center gap-4 w-full min-w-0">
             <div className="w-12 h-12 rounded-xl border-[3px] border-slate-900 bg-white flex items-center justify-center shrink-0">
               <svg width="24" height="24" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.1c-.22-.66-.35-1.36-.35-2.1s.13-1.44.35-2.1V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l3.66-2.84z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
             </div>
@@ -980,7 +983,7 @@ function StandingsRow({ p, rank, boardLen, isTurn, isYou, delta, compact }) {
   );
 }
 
-function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinRecorded, liveGames = [], onWatch, onPlayNow }) {
+function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinRecorded, liveGames = [], onWatch, onPlayNow, onGuestCashIn = null }) {
   const { theme, mode } = config;
   const boardLen = config.boardSize || 100;
   const boardRows = Math.max(3, Math.ceil(boardLen / 10));
@@ -1604,20 +1607,8 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
     }).then(() => {
       onWinRecorded();
       if (!user) {
-        // Round 94: a signed-out winner earned coins — show the new balance on the winner card
-        const t = getGuestToken();
-        if (t) {
-          fetch(`${API}/guest/coins?token=${encodeURIComponent(t)}`)
-            .then((r) => (r.ok ? r.json() : null))
-            .then((d) => {
-              if (d && d.coins > 0) {
-                setCoinsWon(d.coins);
-                toast.success(`🪙 Coins earned! Sign in later to keep them.`, { duration: 5000 });
-              }
-              window.dispatchEvent(new Event("slw-wallet-refresh")); // Round 136: guest wallet updates straight away
-            })
-            .catch(() => {});
-        }
+        // Round 151: guests no longer collect coins — show the "sign in to cash in" popup
+        onGuestCashIn && onGuestCashIn(100);
       }
       if (user) {
         fetch(`${API}/rewards/status`, { credentials: "include" })
@@ -2323,7 +2314,7 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
         themeKey={theme}
         rematchLabel={mode === "online" ? (rematchState === "waiting" ? "Waiting for rival..." : "Rematch!") : mode === "spectate" ? "Back to Home" : "Play Again"}
         coinsWon={mode !== "spectate" ? coinsWon : 0}
-        guestNote={!user && coinsWon > 0 ? "Sign in on this device to keep these coins!" : null}
+        guestNote={!user && coinsWon > 0 ? "Sign in to cash in!" : null}
         onPlayAgain={() => { if (mode === "online") { requestRematch(); } else if (mode === "spectate") { onExit(); } else { winSent.current = false; replayDone.current = false; winnerPosRef.current = null; coinBaseline.current += coinsWon; setCoinsWon(0); setCoinMilestone(0); setLocalRolls({}); setPlayers(buildPlayers(mode, config.count, user?.name, config.goblin)); setTurn(0); setWinner(null); setLastRoll(null); setDiceFace(1); setLog(["New game begins!"]); } }}
         onHome={onExit}
       />
@@ -2580,9 +2571,17 @@ function Home() {
   const [mapPicked, setMapPicked] = useState([]); // Round 129: players chosen on the map
   const [stripSelected, setStripSelected] = useState([]); // Round 135: players ticked in the bottom online strip
   const stripKey = user ? user.user_id : `guest-${(() => { try { return localStorage.getItem("sl_guest_token") || ""; } catch (e) { return ""; } })()}`;
+  const [yourKey, setYourKey] = useState(null); // Round 150: our own key from the server (authoritative)
+  // Use the server-provided key when available, else fall back to the locally-built one.
+  const meKey = yourKey || stripKey;
   const [countryAsk, setCountryAsk] = useState(false); // Round 131: "Where are you playing from?"
   const [myCountry, setMyCountry] = useState(() => { try { return localStorage.getItem("slw-country") || "🌍"; } catch { return "🌍"; } });
-  const [guestCoins, setGuestCoins] = useState(0); // Round 94: coins earned while signed out
+  const [guestCoins, setGuestCoins] = useState(0); // Round 94→151: guests earn nothing now; kept only for the one-time legacy merge message
+  const openSigninOptions = () => { setView("home"); setTimeout(() => { const el = document.querySelector('[data-testid="setup-section"]'); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); }, 150); };
+  // Round 151: small popup when a guest WOULD have earned coins — sign-in link + faded shop link
+  const guestCashIn = (coins) => {
+    toast.custom((t) => <GuestCashInToast t={t} coins={coins} onSignin={openSigninOptions} />, { duration: 8000 });
+  };
   // Round 136: coin wallet shown in the header (and My Face) — updates after wins, rewards, purchases
   const [wallet, setWallet] = useState(null); // {coins, guest}
   const loadWallet = useCallback(() => {
@@ -2602,11 +2601,26 @@ function Home() {
     return () => { clearInterval(t); document.removeEventListener("visibilitychange", onVis); window.removeEventListener("slw-wallet-refresh", onRefresh); };
   }, [loadWallet]);
 
-  // Round 138: +5 coins once per day for visiting — claim on first load each day, then
-  // refresh the wallet straight away. Guests get it too (kept when they sign up).
+  // Round 138: +5 coins once per day for visiting — signed-in players only (Round 151).
+  // A guest sees the "sign in to cash in" popup once per day instead.
   useEffect(() => {
     const token = (() => { try { return localStorage.getItem("sl_guest_token") || ""; } catch (e) { return ""; } })();
-    fetch(`${API}/daily-visit${token && !user ? `?token=${encodeURIComponent(token)}` : ""}`, { method: "POST", credentials: "include" })
+    if (!user) {
+      let done = "";
+      try { done = localStorage.getItem("sl_daily_cashin") || ""; } catch (e) {}
+      if (done === new Date().toDateString()) return;
+      fetch(`${API}/daily-visit${token ? `?token=${encodeURIComponent(token)}` : ""}`, { method: "POST", credentials: "include" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (d && d.missed) {
+            try { localStorage.setItem("sl_daily_cashin", new Date().toDateString()); } catch (e) {}
+            guestCashIn(d.missed);
+          }
+        })
+        .catch(() => {});
+      return;
+    }
+    fetch(`${API}/daily-visit`, { method: "POST", credentials: "include" })
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         if (d && d.awarded > 0) {
@@ -2717,8 +2731,8 @@ function Home() {
     } else if (msg.type === "searching_new_friend") {
       toast.info("Searching for a player from a new country...");
     } else if (msg.type === "guest_coins") {
-      setGuestCoins((c) => c + (msg.coins || 0));
-      toast.success(`🪙 +${msg.coins} coins! Sign in later to keep them.`, { duration: 5000 });
+      // Round 151: the guest WON but collects nothing — invite them to sign in to cash in
+      guestCashIn(msg.coins || 100);
     } else if (msg.type === "coins_merged") {
       setGuestCoins(0);
       toast.success(`🪙 ${msg.coins} coins you won as a guest are now in your account!`, { duration: 6000 });
@@ -2798,6 +2812,8 @@ function Home() {
           if (typeof d.anon_count === "number") setAnonCount(d.anon_count);
           if (typeof d.signed_count === "number") setSignedCount(d.signed_count);
           if (Array.isArray(d.countries)) setOnlineCountries(d.countries);
+          // Round 150: the server tells us OUR key so we hide our own row from challenge lists
+          if (typeof d.your_key === "string" && d.your_key) setYourKey(d.your_key);
         })
         .catch(() => {});
     };
@@ -2828,32 +2844,28 @@ function Home() {
     return () => { alive = false; clearInterval(t); };
   }, [user]);
 
-  // Round 94: show a signed-out visitor their guest-coin balance; when they sign in,
-  // the coins move into their account (also merged live over the WebSocket).
+  // Round 94→151: coins a guest won BEFORE Round 151 still move into their account once,
+  // the first time they sign in on this device — then the guest balance is gone.
   useEffect(() => {
     const token = getGuestToken();
     if (!token) return;
-    if (user) {
-      fetch(`${API}/guest/merge-coins`, {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token }),
-      })
-        .then((r) => (r.ok ? r.json() : null))
-        .then((d) => {
-          if (d && d.merged > 0) {
-            setGuestCoins(0);
-            toast.success(`🪙 ${d.merged} coins you won as a guest are now in your account!`, { duration: 6000 });
-          }
-        })
-        .catch(() => {});
-      return;
-    }
-    fetch(`${API}/guest/coins?token=${encodeURIComponent(token)}`)
+    if (!user) return; // Round 151: guests earn no coins, so there's no guest balance to show
+    fetch(`${API}/guest/merge-coins`, {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token }),
+    })
       .then((r) => (r.ok ? r.json() : null))
-      .then((d) => { if (d && typeof d.coins === "number") setGuestCoins(d.coins); })
+      .then((d) => {
+        if (d && d.merged > 0) {
+          setGuestCoins(0);
+          toast.success(`🪙 ${d.merged} coins you won as a guest are now in your account!`, { duration: 6000 });
+          loadWallet();
+        }
+      })
       .catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user]);
 
   // Round 70: load unread message count (and refresh it periodically).
@@ -3436,13 +3448,13 @@ function Home() {
 
   return (
     <div className="min-h-screen bg-[#FFFDF7]">
-      <Header user={user} muted={muted} onToggleMute={() => { const m = !muted; setMutedState(m); setMuted(m); if (!m) sfx.click(); }} onLogout={logout} onProfile={openProfile} dark={dark} onToggleDark={toggleDark} nameSlot={<NameBar user={user} onNameSaved={updateName} />} isOwner={isOwner} onAdmin={openAdmin} onlineCount={onlineUsers.length} unreadMessages={unreadMessages} onMessages={() => setShowMessages(true)} guestIdentity={guestIdentity} wallet={wallet} onSignin={() => { setView("home"); setTimeout(() => { const el = document.querySelector('[data-testid="setup-section"]'); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); }, 150); }} />
+      <Header user={user} muted={muted} onToggleMute={() => { const m = !muted; setMutedState(m); setMuted(m); if (!m) sfx.click(); }} onLogout={logout} onProfile={openProfile} dark={dark} onToggleDark={toggleDark} nameSlot={<NameBar user={user} onNameSaved={updateName} />} isOwner={isOwner} onAdmin={openAdmin} onlineCount={onlineUsers.length} unreadMessages={unreadMessages} onMessages={() => setShowMessages(true)} guestIdentity={guestIdentity} wallet={wallet} onSignin={openSigninOptions} />
       {game ? (
-        <GameScreen config={game} user={user} badge={badge} crownKey={crownKey} decorations={decorations} onExit={exitGame} onWinRecorded={() => setLbKey((k) => k + 1)} liveGames={liveGames} onWatch={startSpectate} onPlayNow={() => { cleanupWs(); setGame(null); quickStart(); }} />
+        <GameScreen config={game} user={user} badge={badge} crownKey={crownKey} decorations={decorations} onExit={exitGame} onWinRecorded={() => setLbKey((k) => k + 1)} liveGames={liveGames} onWatch={startSpectate} onPlayNow={() => { cleanupWs(); setGame(null); quickStart(); }} onGuestCashIn={guestCashIn} />
       ) : view === "profile" ? (
         <TrophyCase onBack={closeProfile} />
       ) : view === "shop" ? (
-        <ShopPage user={user} onBack={() => setView("home")} onSignin={() => { setView("home"); setTimeout(() => { const el = document.querySelector('[data-testid="setup-section"]'); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); }, 150); }} />
+        <ShopPage user={user} onBack={() => setView("home")} onSignin={openSigninOptions} />
       ) : (
         <>
           <div className="flex flex-col lg:flex-row items-start gap-6 max-w-7xl mx-auto px-4 sm:px-6 pt-6 sm:pt-10">
@@ -3483,6 +3495,7 @@ function Home() {
                   wsLive={wsLive}
                   liveGames={liveGames}
                   onWatch={startSpectate}
+                  meKey={meKey}
                   guestIdentity={guestIdentity}
                 />
               )}
@@ -3639,7 +3652,7 @@ function Home() {
           {mapOpen && (
             <WorldMapPicker
               onlineUsers={onlineUsers}
-              meKey={user?.user_id}
+              meKey={meKey}
               picked={mapPicked}
               onToggle={toggleMapPick}
               onStartPicked={() => challengeMapPlayers("egypt")}
@@ -3750,7 +3763,7 @@ function Home() {
               Round 135: tick free players here and challenge them (same flow as the map) */}
           <OnlinePlayersList
             onlineUsers={onlineUsers}
-            meKey={stripKey}
+            meKey={meKey}
             selected={stripSelected}
             onToggle={toggleStripPick}
             onChallengeGroup={openStripChallengePicker}

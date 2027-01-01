@@ -29,6 +29,7 @@ export function OnlinePanel({
   liveGames = [],
   onWatch,
   guestIdentity = null,
+  meKey = null, // Round 150: authoritative "you" key from the server
 }) {
   const onlineDot = (
     <span className="relative flex h-2.5 w-2.5 shrink-0">
@@ -37,11 +38,11 @@ export function OnlinePanel({
     </span>
   );
 
-  // Round 93: my own row in the shared list — signed-in by user_id, guests by their
-  // stable browser token (the backend keys guests "guest-<token>").
+  // Round 93 + 150: my own row in the shared list. Prefer the server's authoritative key
+  // (works for signed-in and every guest), else fall back to the locally-built guest key.
   let guestTok = null;
   try { guestTok = localStorage.getItem("sl_guest_token"); } catch (e) {}
-  const myKey = user ? user.user_id : guestTok ? `guest-${guestTok}` : null;
+  const myKey = meKey || (user ? user.user_id : guestTok ? `guest-${guestTok}` : null);
   const isMeRow = (u) => !!myKey && u.key === myKey;
 
   // Round 69: a friendly note when the live game connection can't be made, so players

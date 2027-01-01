@@ -122,7 +122,7 @@ EOF
 > - `DB_NAME` — the name of the database the game creates automatically.
 > - `CORS_ORIGINS` — which websites may call the backend. `*` means "allow everything", which is fine for local tinkering.
 >
-> **Optional keys** (only needed for some features — see the note at the bottom): `YOUTUBE_API_KEY`, plus Emergent-managed keys for Google sign-in, email and file storage. You can leave all of these out for local play.
+> **Optional keys** (only needed for some features — see the "Cloud services" section at the bottom): `YOUTUBE_API_KEY`, `TIGRIS_*` (owner's own file storage), `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` (owner's own Google sign-in), plus Emergent-managed keys for email and AI. **Every one is optional** — each feature only switches on when its keys exist, and the game keeps working without them.
 
 ---
 
@@ -235,17 +235,47 @@ You should now see the **Snakes & Ladders World** home page! 🏆 Click **"Insta
 
 ---
 
-## ⚠️ Features that need Emergent-managed services (won't fully work locally)
+## ☁️ Cloud services — what runs on what, and how each one switches on
 
-The game plays fully offline against **robots** and **same-screen friends** — that all works locally with nothing extra. A few "cloud" features need Emergent-hosted services and will be limited when running on your own machine:
+The game plays fully offline against **robots** and **same-screen friends** with nothing extra. Cloud features each switch on **only when their keys exist** — nothing breaks if a key is missing; that feature just quietly uses its fallback or stays hidden.
 
-| Feature | Why it needs a service |
-|---------|------------------------|
-| **Google sign-in** | Uses Emergent's managed Google OAuth — without it, use **Email & Password** or **Magic link** sign-in instead. |
-| **Magic-link & notification emails** | Sent via Emergent's managed email — locally the email won't actually send. |
-| **Online multiplayer with people on other devices** | Works on your local network (same Wi-Fi), but matching with players on the wider internet needs the hosted version. |
-| **Coin Shop photo storage** | Photos fall back to local copies; uploads to cloud storage need the storage key. |
-| **Admin YouTube title/thumbnail lookup** | Optional — set `YOUTUBE_API_KEY` in the backend `.env` to enable it. |
+### File storage — Tigris (owner's own), with automatic fallback
+
+All stored files (snake photos, ladder photos, shop photos, uploaded avatars) live in object storage.
+
+- **With Tigris keys set** (`TIGRIS_ACCESS_KEY_ID`, `TIGRIS_SECRET_ACCESS_KEY`, `TIGRIS_BUCKET`, optionally `TIGRIS_ENDPOINT` — defaults to `https://t3.storage.dev`, region `auto`): everything reads and writes from the owner's own Tigris bucket. On startup the backend automatically copies any bundled photos into the bucket (only ones not already there).
+- **Without them**: the app keeps using the previously configured Emergent object storage exactly as before — the live site never breaks.
+- Avatars are only ever served through the backend (`/api/avatars/...`) — they are never publicly listable in the bucket.
+- Check which backend is live right now: open `/api/integrations/status` on the backend URL.
+
+### Google sign-in — owner's own Google OAuth, with automatic fallback
+
+- **With `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` set**: the "Sign in with Google" button uses the owner's own Google OAuth 2.0 client. Players who previously signed in through Emergent-managed Google land in the **same account** — matched by their Google-verified email.
+- **Without them**: the button keeps using the previous Emergent-managed Google sign-in.
+- The grown-up check, email magic link, and email & password sign-in are unchanged either way.
+
+**One-time setup in Google Cloud Console** (only needed when switching to your own client):
+
+1. Go to https://console.cloud.google.com → create (or pick) a project → **APIs & Services → OAuth consent screen** → External, fill in the app name, save.
+2. **Credentials → Create Credentials → OAuth client ID → Web application.**
+3. Add these **Authorized JavaScript origins**:
+   - `https://snakesandladders.world`
+   - `https://www.snakesandladders.world`
+   - the preview URL origin, e.g. `https://<your-preview-host>.preview.emergentagent.com`
+4. Add these **Authorized redirect URIs**:
+   - `https://snakesandladders.world/auth/oauth/callback/google`
+   - `https://www.snakesandladders.world/auth/oauth/callback/google`
+   - `https://<your-preview-host>.preview.emergentagent.com/auth/oauth/callback/google`
+5. Copy the **Client ID** and **Client secret** into the app's secrets as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, then restart the backend.
+
+### Still Emergent-managed (not switched — awaiting the owner's decision)
+
+| Feature | Current service | What would replace it |
+|---------|-----------------|------------------------|
+| **Magic-link & notification emails** | Emergent-managed email (Resend underneath) | The owner's own Resend/SMTP account (e.g. Resend, SendGrid, AWS SES) |
+| **History-helper AI Q&A** | Emergent universal LLM key (`emergentintegrations`) | The owner's own OpenAI/Anthropic/Gemini API key |
+| **Admin YouTube title/thumbnail lookup** | YouTube Data API | Already the owner's own key — set `YOUTUBE_API_KEY` |
+| **Online multiplayer across the internet** | The hosted deployment | Works locally between devices on the same Wi-Fi with nothing extra |
 
 Everything else (playing, coins, the leaderboard, the shop, the family videos, robot and same-screen games) works locally out of the box.
 

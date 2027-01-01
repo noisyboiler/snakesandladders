@@ -626,10 +626,21 @@ async def password_reset(body: ResetPassword):
 # ---------------- Free OAuth sign-ins (Round 85) ----------------
 # Each button is hidden until the provider's free developer-app secrets are set. All use
 # the same user-data + session flow as Google sign-in, with the same grown-up check.
+# Round 152: the owner's own Google OAuth client (GOOGLE_CLIENT_ID/GOOGLE_CLIENT_SECRET)
+# joins this list when set — until then the Emergent-managed Google button stays.
 import urllib.request as _ur
 import json as _json
 
 OAUTH_PROVIDERS = {
+    "google": {
+        "client_id": os.environ.get("GOOGLE_CLIENT_ID", ""),
+        "client_secret": os.environ.get("GOOGLE_CLIENT_SECRET", ""),
+        "auth_url": "https://accounts.google.com/o/oauth2/v2/auth",
+        "token_url": "https://oauth2.googleapis.com/token",
+        "user_url": "https://openidconnect.googleapis.com/v1/userinfo",
+        "scope": "openid email profile",
+        "label": "Google",
+    },
     "microsoft": {
         "client_id": os.environ.get("MICROSOFT_CLIENT_ID", ""),
         "client_secret": os.environ.get("MICROSOFT_CLIENT_SECRET", ""),
@@ -742,6 +753,12 @@ async def oauth_start(provider: str, body: OAuthStart):
 def _oauth_user(provider: str, p: dict, access: str) -> dict:
     """Fetch the provider's profile and normalise to {id, name, email, picture}."""
     headers = {"Authorization": f"Bearer {access}", "User-Agent": "snakes-ladders-app"}
+    if provider == "google":
+        d = _http_json(p["user_url"], headers=headers)
+        # only trust the email if Google says it's verified — that's how returning
+        # players land in the SAME account they used before
+        email = (d.get("email") or "").lower() if d.get("email_verified") else ""
+        return {"id": d.get("sub"), "name": d.get("name") or "Explorer", "email": email, "picture": d.get("picture") or ""}
     if provider == "microsoft":
         d = _http_json(p["user_url"], headers=headers)
         return {"id": d.get("id"), "name": d.get("displayName") or "Explorer",
@@ -821,6 +838,8 @@ async def oauth_callback(provider: str, code: str = "", state: str = ""):
     idkey = f"{provider}_id"
     user = await db.users.find_one({idkey: pid}, {"_id": 0})
     if not user and email:
+        # Round 152: players who signed in through Emergent-managed Google have no
+        # google_id stored — match by verified email so they land in the SAME account.
         user = await db.users.find_one({"email": email}, {"_id": 0})
     if user:
         user_id = user["user_id"]
@@ -1038,9 +1057,9 @@ class WinRecord(BaseModel):
     guest_token: Optional[str] = None
 
 
-# Round 94: signed-out players earn coins from wins (robot + online games, never
-# same-device friend games). Coins are kept server-side under their stable browser
-# token and moved into their account when they sign in or join on the same device.
+# Round 151 (replaces Round 94): guests no longer collect coins from anything.
+# Players who earned guest coins before Round 151 still get them moved into their
+# account once, on their first sign-in on that device — then the guest balance is gone.
 async def merge_guest_coins(user_id: str, guest_token: str) -> int:
     token = (guest_token or "").strip()[:40]
     if not token:
@@ -1084,28 +1103,21 @@ async def wallet_balance(request: Request):
     if user:
         doc = await db.reward_stats.find_one({"user_id": user["user_id"]}, {"_id": 0, "coins": 1})
         return {"coins": (doc or {}).get("coins", 0), "guest": False}
-    token = (request.query_params.get("token") or request.cookies.get("sl_guest_token", "")).strip()[:40]
-    if not token:
-        return {"coins": 0, "guest": True}
-    doc = await db.reward_stats.find_one({"user_id": f"guest-{token}"}, {"_id": 0, "coins": 1})
-    return {"coins": (doc or {}).get("coins", 0), "guest": True}
+    # Round 151: guests have no coin wallet — they earn nothing until they sign in
+    return {"coins": 0, "guest": True}
 
 
 # ---------------- Round 138: +5 coins once per day for visiting ----------------
 @api.post("/daily-visit")
 async def daily_visit(request: Request):
-    # Every player gets 5 coins once per day on their first visit that day. Server-checked
-    # per account (signed-in) or per device token (guests) so refreshing can't repeat it.
-    # In addition to the daily reward chest. Guests keep it under the guest-coin rule.
+    # Every signed-in player gets 5 coins once per day on their first visit that day.
+    # Server-checked per account so refreshing can't repeat it. In addition to the
+    # daily reward chest. Round 151: guests earn nothing — the popup invites sign-in.
     user = await current_user(request)
     today = datetime.now(timezone.utc).date().isoformat()
-    if user:
-        uid = user["user_id"]
-    else:
-        token = (request.cookies.get("sl_guest_token", "") or request.query_params.get("token", "")).strip()[:40]
-        if not token:
-            return {"awarded": 0, "reason": "no_token"}
-        uid = f"guest-{token}"
+    if not user:
+        return {"awarded": 0, "reason": "guest", "missed": 5}
+    uid = user["user_id"]
     field = f"daily_visit.{today}"
     # Already claimed today? (read first — the write below only happens if not)
     existing = await db.reward_stats.find_one({"user_id": uid}, {"_id": 0, "coins": 1, "daily_visit": 1})
@@ -1126,25 +1138,20 @@ async def daily_visit(request: Request):
 
 
 async def award_guest_coins(ws: WebSocket, me: dict, mode: str) -> int:
-    # mode is "bots" or "online" — same-device friend games never reach the WS room win path
+    # mode is "bots" or "online" — same-device friend games never reach the WS room win path.
+    # Round 151: guests no longer COLLECT coins — the win is still counted on the guest
+    # record, and the caller tells the guest what they would have won.
     if me.get("user_id") or me.get("coins_awarded"):
         return 0
     token = ws.cookies.get("sl_guest_token", "").strip()[:40]
     if not token:
         return 0
-    coins = 100  # Round 134: every win pays 100 coins
-    me["coins_awarded"] = True  # one win reward per connection; signing in pays the rest via merge
-    await db.reward_stats.update_one(
-        {"user_id": f"guest-{token}"},
-        {"$inc": {"coins": coins}, "$setOnInsert": {"user_id": f"guest-{token}"}},
-        upsert=True,
-    )
-    # Round 121: count the win on the guest record
+    me["coins_awarded"] = True
     await db.guests.update_one(
         {"token": token},
         {"$inc": {"wins": 1}, "$set": {"last_seen": datetime.now(timezone.utc), "name": me.get("name", "Explorer"), "animal": me.get("avatar", "🦊")}},
     )
-    return coins
+    return 100  # what they would have won (Round 134: every win pays 100 coins)
 
 
 async def record_win(rec: WinRecord, history: Optional[dict] = None):
@@ -1171,14 +1178,13 @@ async def record_win(rec: WinRecord, history: Optional[dict] = None):
         )
     guest_coins = 0
     if not history and ranked and rec.guest_token:
-        # Round 94: a signed-out robot-game winner still earns coins under their browser token
+        # Round 151: a signed-out winner no longer collects coins — count the win only
         token = rec.guest_token.strip()[:40]
         if token:
-            guest_coins = 100  # Round 134: every win pays 100 coins
-            await db.reward_stats.update_one(
-                {"user_id": f"guest-{token}"},
-                {"$inc": {"coins": guest_coins}, "$setOnInsert": {"user_id": f"guest-{token}"}},
-                upsert=True,
+            guest_coins = 100  # what they would have won — shown in the "sign in to cash in" popup
+            await db.guests.update_one(
+                {"token": token},
+                {"$inc": {"wins": 1}, "$set": {"last_seen": datetime.now(timezone.utc)}},
             )
     if history and history.get("user_id"):
         await db.game_history.insert_one({
@@ -2084,6 +2090,8 @@ async def get_leaderboard(period: str = Query("all", pattern="^(all|week|today)$
             {"$project": {"_id": 0}},
         ]
         docs = await db.wins_log.aggregate(pipeline).to_list(50)
+    # Round 150: real players only — drop seeded sample/bot AND test/QA entries from the leaderboard
+    docs = [d for d in docs if not is_seed_entry(d.get("name_key", ""), d.get("name", "")) and not is_test_entry(d.get("name_key", ""), d.get("name", ""))]
     # never show a surname on the public leaderboard — strip "First Last" down to first name
     for d in docs:
         if d.get("name"):
@@ -2928,12 +2936,15 @@ async def goblin_slayers():
         {"_id": 0, "user_id": 1, "goblins_slain": 1},
     ).sort("goblins_slain", -1).to_list(20)
     uids = [d["user_id"] for d in top]
-    users = await db.users.find({"user_id": {"$in": uids}}, {"_id": 0, "user_id": 1, "name": 1, "avatar": 1, "country": 1, "name_chosen": 1}).to_list(50)
+    users = await db.users.find({"user_id": {"$in": uids}}, {"_id": 0, "user_id": 1, "name": 1, "avatar": 1, "country": 1, "name_chosen": 1, "email": 1, "is_test": 1}).to_list(50)
     umap = {u["user_id"]: u for u in users}
     out = []
     for d in top:
         u = umap.get(d["user_id"])
         if not u:
+            continue
+        # Round 150: real players only — hide test/QA accounts from public rankings
+        if is_test_account(u):
             continue
         out.append({"name": public_name(u), "avatar": u.get("avatar", "🦊"), "country": u.get("country", "🌍"), "goblins_slain": d["goblins_slain"]})
     return {"slayers": out}
@@ -3140,7 +3151,8 @@ async def get_hall_of_fame():
     now = datetime.now(timezone.utc)
     week_start = (now - timedelta(days=now.weekday())).replace(hour=0, minute=0, second=0, microsecond=0)
     pipeline = [
-        {"$match": {"ts": {"$lt": week_start}}},
+        # Round 150: real players only — exclude seeded sample/bot AND test/QA name keys
+        {"$match": {"ts": {"$lt": week_start}, "name_key": {"$nin": list(SEED_NAME_KEYS), "$not": {"$regex": "(^|[\\s_\\-])(test|watchtest|uniquetester|qa)([\\s_\\-]|$)", "$options": "i"}}}},
         {"$project": {
             "name_key": 1, "name": 1, "avatar": 1, "country": 1, "rolls": 1,
             "wk": {"$dateTrunc": {"date": "$ts", "unit": "week", "startOfWeek": "monday"}},
@@ -3161,6 +3173,8 @@ async def get_hall_of_fame():
         {"$project": {"_id": 0, "week": "$_id", "name": 1, "avatar": 1, "country": 1, "wins": 1}},
     ]
     champions = await db.wins_log.aggregate(pipeline).to_list(24)
+    # Round 150: real players only — drop seeded sample/bot AND test/QA champions from the Hall of Fame
+    champions = [c for c in champions if not is_seed_entry("", c.get("name", "")) and not is_test_entry("", c.get("name", ""))]
     for c in champions:
         if isinstance(c.get("week"), datetime):
             c["week"] = c["week"].date().isoformat()
@@ -3199,6 +3213,8 @@ async def week_top(start: datetime, end: Optional[datetime], limit: int) -> list
     match = {"ts": {"$gte": start}}
     if end:
         match["ts"]["$lt"] = end
+    # Round 150: real players only — exclude seeded sample/bot AND test/QA name keys from the World Cup
+    match["name_key"] = {"$nin": list(SEED_NAME_KEYS), "$not": {"$regex": "(^|[\\s_\\-])(test|watchtest|uniquetester|qa)([\\s_\\-]|$)", "$options": "i"}}
     pipeline = [
         {"$match": match},
         {"$group": {
@@ -3262,12 +3278,41 @@ SEED_EXPLORERS = [
     {"name_key": "cleo the cobra", "name": "Cleo Cobra", "avatar": "🐍", "country": "🇪🇬", "wins": 4, "best_rolls": 27},
 ]
 
+# Round 150: name keys of seeded sample/bot entries — never shown in public rankings
+SEED_NAME_KEYS = {s["name_key"] for s in SEED_EXPLORERS}
+
+
+def is_seed_entry(name_key: str, name: str = "") -> bool:
+    """True if a ranking row is a seeded sample/bot entry (or looks like one)."""
+    nk = (name_key or "").strip().lower()
+    if nk in SEED_NAME_KEYS:
+        return True
+    n = (name or "").strip().lower()
+    if n in SEED_NAME_KEYS:
+        return True
+    # anything ending in " bot" (e.g. a robot player) is not a real player
+    if n.endswith(" bot") or nk.endswith(" bot"):
+        return True
+    return False
+
+
+def is_test_entry(name_key: str, name: str = "") -> bool:
+    """True if a ranking row belongs to a test/QA account (never shown publicly)."""
+    nk = (name_key or "").strip().lower()
+    n = (name or "").strip().lower()
+    blob = f"{nk} {n}"
+    for marker in ("test", "watchtest", "uniquetester", "sig_in_test", "sa_test", "sb_test", "qa", "dummy"):
+        # whole-word-ish match so real names containing the letters aren't caught
+        import re as _re
+        if _re.search(rf"(^|[\s_\-]){_re.escape(marker)}([\s_\-]|$)", blob):
+            return True
+    return False
+
 
 async def seed_leaderboard():
-    if await db.player_stats.count_documents({}) == 0:
-        now = datetime.now(timezone.utc)
-        for s in SEED_EXPLORERS:
-            await db.player_stats.insert_one({**s, "last_win": now})
+    # Round 150: no longer seed sample/bot entries into the live rankings.
+    # (Kept as a no-op so startup doesn't need changes; real players only from now on.)
+    return
 
 
 # ---------------- Online matchmaking (WebSocket) ----------------
@@ -3287,7 +3332,14 @@ def _prune_http_presence():
 
 
 def online_key(me: dict) -> str:
-    return me.get("user_id") or f"guest-{id(me['ws'])}"
+    # Round 150: key guests by their stable browser token (not the socket id) so a guest's own
+    # row matches the server's "your_key" in every online list — they can't challenge themselves.
+    if me.get("user_id"):
+        return me["user_id"]
+    tok = (me.get("_raw_token") or "").strip()
+    if tok:
+        return f"guest-{tok}"
+    return f"guest-{id(me['ws'])}"
 
 
 @api.get("/online/summary")
@@ -3296,8 +3348,17 @@ async def online_summary(request: Request):
     # WebSocket upgrade is blocked. Round 93: WebSocket guests show as their own rows
     # with their random names; HTTPS-only guests stay a grouped count (they can't be
     # challenged without a live connection).
+    # Round 150: include "your_key" so the caller can hide/tick-proof their OWN row in
+    # every online list (Online now panel, bottom strip, World Match map) without guessing.
     user = await current_user(request)
     _prune_http_presence()
+    your_key = None
+    if user:
+        your_key = user["user_id"]
+    else:
+        tok = (request.query_params.get("token") or request.cookies.get("sl_guest_token", "")).strip()[:40]
+        if tok:
+            your_key = f"guest-{tok}"
     # Merge WebSocket connections and recent HTTPS check-ins. De-dupe so one browser never
     # counts twice: signed-in by user_id, guests by their browser token (a guest with a live
     # WebSocket also does an HTTPS check-in — keep only the WebSocket row).
@@ -3333,7 +3394,7 @@ async def online_summary(request: Request):
         c = (v.get("country") or "").strip()
         if c and c not in countries:
             countries.append(c)
-    out = {"count": len(listed), "signed_count": signed_count, "anon_count": anon, "countries": countries, "users": listed}
+    out = {"count": len(listed), "signed_count": signed_count, "anon_count": anon, "countries": countries, "users": listed, "your_key": your_key}
     return out
 
 
@@ -3361,11 +3422,20 @@ async def online_checkin(request: Request):
     entry = http_presence.setdefault(f"guest-{token}", {"user_id": None})
     # Round 131: a guest can tell us their country flag (kept on their device + sent here)
     guest_country = str(body.get("country", "")).strip()[:8] or entry.get("country", "🌍")
-    entry.update({"name": entry.get("name", "Explorer"), "avatar": entry.get("avatar", "🦊"), "country": guest_country, "last_seen": now, "_raw_token": token, "_key": guest_key(token)})
+    # Round 150: every guest gets a random name with a matching animal — never plain "Explorer".
+    # Persist it per token in the guests collection so it's stable across sessions.
+    gdoc = await db.guests.find_one({"token": token}, {"_id": 0, "name": 1, "animal": 1})
+    gname = (gdoc or {}).get("name", "")
+    ganimal = (gdoc or {}).get("animal", "")
+    if not gname or gname == "Explorer" or not ganimal:
+        noun, emoji = random.choice(GUEST_ANIMALS)
+        gname = f"{random.choice(NAME_ADJECTIVES)} {noun} {random.randint(1, 99)}"
+        ganimal = emoji
+    entry.update({"name": gname, "avatar": ganimal, "country": guest_country, "last_seen": now, "_raw_token": token, "_key": guest_key(token)})
     # Round 121: keep a minimal guest record for the owner admin (no IP/location beyond the game)
     await db.guests.update_one(
         {"token": token},
-        {"$set": {"last_seen": now, "name": entry.get("name", "Explorer"), "animal": entry.get("avatar", "🦊")},
+        {"$set": {"last_seen": now, "name": gname, "animal": ganimal},
          "$setOnInsert": {"token": token, "first_seen": now, "games_played": 0, "wins": 0, "signed_up": False}},
         upsert=True,
     )
@@ -4183,10 +4253,39 @@ logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(level
 logger = logging.getLogger(__name__)
 
 
+@api.get("/integrations/status")
+async def integrations_status():
+    # Round 152: which backend each integration is using right now (never any secrets).
+    from storage import _tigris
+    return {
+        "storage": "tigris" if _tigris() else ("emergent" if os.environ.get("EMERGENT_STORAGE_KEY") else "none"),
+        "google_signin": "own-oauth" if (os.environ.get("GOOGLE_CLIENT_ID") and os.environ.get("GOOGLE_CLIENT_SECRET")) else "emergent-managed",
+        "email": "emergent-managed" if os.environ.get("EMERGENT_EMAIL_KEY") else "none",
+        "ai_history_helper": "emergent-universal-key" if os.environ.get("EMERGENT_LLM_KEY") else "none",
+    }
+
+
+def _migrate_photos_to_tigris():
+    # Round 152: once Tigris secrets exist, copy every bundled photo into the bucket
+    # (only files that aren't already there). Until then this is a no-op and the
+    # Emergent storage fallback keeps serving everything.
+    from storage import migrate_local_photos
+    try:
+        result = migrate_local_photos({
+            "snake-photos": SNAKE_PHOTO_DIR,
+            "snake-photos-real": SNAKE_PHOTO_REAL_DIR,
+            "ladder-photos": LADDER_PHOTO_DIR,
+        })
+        logger.info("tigris photo migration: %s", result)
+    except Exception as e:
+        logger.warning("tigris photo migration skipped: %s", e)
+
+
 @app.on_event("startup")
 async def startup():
     app.state.index_task = asyncio.create_task(ensure_indexes())
     app.state.empty_sweeper = asyncio.create_task(end_game_empty_sweeper())
+    asyncio.get_event_loop().run_in_executor(None, _migrate_photos_to_tigris)
     await seed_leaderboard()
 
 
