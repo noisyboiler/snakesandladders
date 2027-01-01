@@ -1,0 +1,47 @@
+# Round 148: make GitHub's language bar reflect the real hand-written code
+# (Python backend + React frontend + MongoDB), not generated/vendored/built files.
+#
+# Strategy:
+#  - linguist-vendored: third-party / generated code we didn't write (shadcn/ui
+#    components, lock files). Excluded from the language stats.
+#  - linguist-generated: build output and auto-generated files. Excluded.
+#  - The real source stays counted: backend/*.py and frontend/src/*.js(x).
+
+# ---- Lock / dependency files (not hand-written) ----
+frontend/yarn.lock             linguist-vendored
+frontend/package-lock.json     linguist-vendored
+package-lock.json              linguist-vendored
+yarn.lock                      linguist-vendored
+backend/requirements.txt       linguist-vendored
+backend/Pipfile.lock           linguist-vendored
+
+# ---- Build / bundle output (generated) ----
+frontend/build/**              linguist-generated
+frontend/dist/**               linguist-generated
+frontend/node_modules/**       linguist-vendored
+build/**                       linguist-generated
+dist/**                        linguist-generated
+
+# ---- Minified / bundled JavaScript (generated) ----
+*.min.js                       linguist-generated
+*.min.css                      linguist-generated
+*.bundle.js                    linguist-generated
+
+# ---- shadcn/ui component library (third-party generated scaffolding) ----
+# These were added by the shadcn generator, not hand-written for this game.
+frontend/src/components/ui/**  linguist-vendored
+
+# ---- Generated data / large JSON blobs ----
+frontend/src/data/**           linguist-generated
+**/generated/**                linguist-generated
+
+# ---- Python bytecode / caches ----
+**/__pycache__/**              linguist-vendored
+*.pyc                          linguist-vendored
+
+# ---- Keep the real source countable (explicit, defensive) ----
+# (These are counted by default; listed to document intent.)
+backend/*.py                   linguist-vendored=false
+frontend/src/*.js              linguist-vendored=false
+frontend/src/*.jsx             linguist-vendored=false
+frontend/src/components/*.jsx  linguist-vendored=false

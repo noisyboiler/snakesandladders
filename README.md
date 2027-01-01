@@ -1,5 +1,12 @@
 # 🐍🪜 Snakes & Ladders World
 
+![Python](https://img.shields.io/badge/Python-3776AB?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
+![React](https://img.shields.io/badge/React-61DAFB?logo=react&logoColor=black)
+![MongoDB](https://img.shields.io/badge/MongoDB-47A248?logo=mongodb&logoColor=white)
+
+**Snakes & Ladders — Uniting the World. Python (FastAPI) backend + React frontend + MongoDB.**
+
 The classic board game — bigger, brighter, and around the globe! Race up to 100 squares across Egypt, Japan and Brazil. Climb magic ladders, dodge slippery snakes, and shake the wobbly dice to win the Golden Trophy. Play against friendly robots, friends on the same screen, or real players around the world.
 
 ---
