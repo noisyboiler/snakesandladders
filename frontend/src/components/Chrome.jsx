@@ -16,8 +16,10 @@ export function Header({ user, muted, onToggleMute, onLogout, onProfile, dark, o
           <span className="font-display font-bold text-xs sm:text-sm">playing as: <span className="text-white">{playingName}</span></span>
         </div>
       )}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
-        <a href="/" className="flex items-center gap-2.5" data-testid="brand-link">
+      {/* Round 146: header on 2 rows — brand + primary controls on row 1, nav links on row 2,
+          so no links overlap at any width */}
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-3 flex-wrap">
+        <a href="/" className="flex items-center gap-2.5 shrink-0" data-testid="brand-link">
           <LogoMark size={40} />
           <div className="leading-tight">
             <div className="font-display font-bold text-lg sm:text-xl tracking-tight">SNAKES &amp; LADDERS</div>
@@ -80,35 +82,39 @@ export function Header({ user, muted, onToggleMute, onLogout, onProfile, dark, o
               <Home size={16} /> <span className="hidden sm:inline">My Face</span>
             </a>
           )}
-          {user && <span className="hidden md:inline-flex">{nameSlot}</span>}
-          <a
-            href="/#leaderboard"
-            data-testid="header-leaderboard-link"
-            aria-label="World leaderboard"
-            className="rounded-xl px-2 sm:px-3 py-2 font-display font-bold text-sm text-slate-600 hover:text-slate-900 hover:bg-amber-100 transition-colors hidden md:flex items-center gap-1.5 shrink-0"
-          >
-            <Globe size={16} /> <span className="hidden lg:inline">Leaderboard</span>
-          </a>
-          {/* Round 133/134: Shop link — faded + inactive for guests, live for signed-in players */}
-          {user ? (
+          {user && <span className="hidden lg:inline-flex">{nameSlot}</span>}
+          {/* Round 146: nav links (Leaderboard, Shop) move to a second row below the controls on
+              small screens so no links overlap. On md+ they sit inline. */}
+          <div className="order-last lg:order-none basis-full lg:basis-auto w-full lg:w-auto flex items-center gap-2 lg:gap-3 flex-wrap justify-start lg:justify-end pt-2 lg:pt-0 border-t-2 lg:border-t-0 border-slate-900/10 lg:border-transparent" data-testid="header-nav-row">
             <a
-              href="/shop"
-              data-testid="header-shop-link"
-              aria-label="Coin shop"
-              className="rounded-xl px-2 sm:px-3 py-2 font-display font-bold text-sm text-slate-600 hover:text-slate-900 hover:bg-amber-100 transition-colors hidden md:flex items-center gap-1.5 shrink-0"
+              href="/#leaderboard"
+              data-testid="header-leaderboard-link"
+              aria-label="World leaderboard"
+              className="rounded-xl px-2 sm:px-3 py-2 font-display font-bold text-sm text-slate-600 hover:text-slate-900 hover:bg-amber-100 transition-colors flex items-center gap-1.5 shrink-0"
             >
-              <ShoppingBag size={16} /> <span className="hidden lg:inline">Shop</span>
+              <Globe size={16} /> <span className="hidden lg:inline">Leaderboard</span>
             </a>
-          ) : (
-            <span
-              data-testid="header-shop-link-disabled"
-              title="Sign in to shop — your guest coins come with you!"
-              aria-label="Shop (sign in to use)"
-              className="rounded-xl px-2 sm:px-3 py-2 font-display font-bold text-sm text-slate-400 opacity-50 cursor-not-allowed hidden md:flex items-center gap-1.5 select-none shrink-0"
-            >
-              <ShoppingBag size={16} /> <span className="hidden lg:inline">Shop</span>
-            </span>
-          )}
+            {/* Round 133/134: Shop link — faded + inactive for guests, live for signed-in players */}
+            {user ? (
+              <a
+                href="/shop"
+                data-testid="header-shop-link"
+                aria-label="Coin shop"
+                className="rounded-xl px-2 sm:px-3 py-2 font-display font-bold text-sm text-slate-600 hover:text-slate-900 hover:bg-amber-100 transition-colors flex items-center gap-1.5 shrink-0"
+              >
+                <ShoppingBag size={16} /> <span className="hidden lg:inline">Shop</span>
+              </a>
+            ) : (
+              <span
+                data-testid="header-shop-link-disabled"
+                title="Sign in to shop — your guest coins come with you!"
+                aria-label="Shop (sign in to use)"
+                className="rounded-xl px-2 sm:px-3 py-2 font-display font-bold text-sm text-slate-400 opacity-50 cursor-not-allowed flex items-center gap-1.5 select-none shrink-0"
+              >
+                <ShoppingBag size={16} /> <span className="hidden lg:inline">Shop</span>
+              </span>
+            )}
+          </div>
           <button
             data-testid="dark-mode-toggle-button"
             onClick={() => { sfx.click(); onToggleDark(); }}

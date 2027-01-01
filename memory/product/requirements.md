@@ -816,3 +816,19 @@ above the share links add copy "Please share with your friends and family to gro
 ## Round 144 (user request, verbatim)
 "left slign " Please share with your friends and family to grow the community""
 - Left-align the "Please share with your friends and family to grow the community" line everywhere it appears (above the hero share row and the footer share row), lined up with the share buttons' left edge. Desktop and phone.
+
+## Round 145 (user request, verbatim)
+"add to README file instructions to run locally
+include detailed command line commands
+include how to run the front end once the backend server is running
+clearly state what type of javascript project the front end project is built with"
+- Update /app/README.md (create it if missing) with a "Run locally" section: prerequisites with versions (Python, Node, Yarn, MongoDB), cloning, backend setup (virtual env, pip install -r requirements.txt, backend .env variables needed — names only, never real values — e.g. MONGO_URL, DB_NAME, and which integration keys are optional), starting MongoDB, starting the backend server (exact uvicorn command and port), then frontend setup and start once the backend is running (exact yarn install / yarn start commands, the frontend .env variable pointing to the backend, e.g. REACT_APP_BACKEND_URL=http://localhost:8001, and the local URL to open).
+- Clearly state what the frontend is built with (e.g. "React single-page app created with Create React App / CRACO, JavaScript (not TypeScript), Tailwind CSS" — whatever is actually true; check package.json).
+- Mention which features need Emergent-managed services (Google sign-in, email, universal AI key) and won't fully work locally without them. Include troubleshooting tips (ports, CORS, WebSockets).
+- Verify the commands against the actual project files.
+
+## Round 146 (user request, verbatim)
+"remove the login by passkey"
+"put the header on to 2 rows so links do not overlap"
+- Remove passkey sign-in completely (card, "Use my passkey" / "Create a passkey" buttons and its server routes). Keep Google, email magic link and email & password (with forgot password). Players who had created a passkey can still sign in another way with the same email. Update the README if it mentions passkeys.
+- Header: lay it out in 2 rows so no links or buttons overlap at any screen width (e.g. row 1: logo, wallet, online count, sign-in/account; row 2: nav links such as Leaderboard, Shop, My Face, Pick a Unique Name, dark mode, fullscreen). The "playing as" strip stays at the very top above it. Check at 1920, 1366, 1024, 768, 390 and 360px: nothing overlaps or gets cut off, and no sideways scrolling.

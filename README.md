@@ -1,0 +1,238 @@
+# 🐍🪜 Snakes & Ladders World
+
+The classic board game — bigger, brighter, and around the globe! Race up to 100 squares across Egypt, Japan and Brazil. Climb magic ladders, dodge slippery snakes, and shake the wobbly dice to win the Golden Trophy. Play against friendly robots, friends on the same screen, or real players around the world.
+
+---
+
+## 🧰 What this project is built with
+
+| Part | Technology |
+|------|-----------|
+| **Frontend** | A **React single-page app** (a standard **JavaScript** project — **not** TypeScript) created with **Create React App** and extended with **CRACO**. Styled with **Tailwind CSS**. Uses React 19. |
+| **Backend** | A **Python FastAPI** server (runs on **uvicorn**). Talks to MongoDB with **Motor** (async). |
+| **Database** | **MongoDB** (stores players, scores, coins, invites, the shop, and live games). |
+| **Real-time play** | **WebSockets** for online matches, presence, and invites. |
+
+---
+
+## 🏠 Run it locally (on your own computer)
+
+This is written for someone exploring the code for the first time. Every step says what to type and **what success looks like**.
+
+### What you need installed first
+
+| Tool | Version this project uses | How to check you have it |
+|------|---------------------------|--------------------------|
+| **Python** | 3.11 (3.10+ is fine) | `python3 --version` (Mac/Linux) or `python --version` (Windows) |
+| **Node.js** | 24 (18+ is fine) | `node --version` |
+| **Yarn** | 1.22+ (**use Yarn, not npm**) | `yarn --version` — install with `npm install -g yarn` if missing |
+| **MongoDB** | 6+ | `mongod --version` |
+
+> **Tip:** If MongoDB isn't installed, on a Mac run `brew tap mongodb/brew && brew install mongodb-community`, on Windows download the free "MongoDB Community Server" from mongodb.com.
+
+---
+
+### Step 1 — Get the code
+
+```bash
+git clone <your-repo-url> snakes-ladders-world
+cd snakes-ladders-world
+```
+
+**Success looks like:** you're now inside the project folder. Run `ls` (Mac/Linux) or `dir` (Windows) and you should see `backend` and `frontend` folders.
+
+---
+
+### Step 2 — Set up the backend (Python)
+
+**Mac / Linux:**
+```bash
+cd backend
+python3 -m venv venv
+source venv/bin/activate
+pip install -r requirements.txt
+```
+
+**Windows (Command Prompt or PowerShell):**
+```bash
+cd backend
+python -m venv venv
+venv\Scripts\activate
+pip install -r requirements.txt
+```
+
+**Success looks like:** lots of packages download and install, ending with no red errors. Your terminal prompt now starts with `(venv)` — that means the virtual environment is active.
+
+---
+
+### Step 3 — Create the backend settings file (`.env`)
+
+Still inside the `backend` folder, create a file named `.env` (just `.env`, no other name) and paste this in:
+
+```
+MONGO_URL=mongodb://localhost:27017
+DB_NAME=snakes_ladders_world
+CORS_ORIGINS=*
+```
+
+**Mac / Linux** — create it with:
+```bash
+cat > .env << 'EOF'
+MONGO_URL=mongodb://localhost:27017
+DB_NAME=snakes_ladders_world
+CORS_ORIGINS=*
+EOF
+```
+
+**Windows** — open Notepad, paste the 3 lines above, and save it as `.env` in the `backend` folder (choose "All Files" as the file type so it isn't saved as `.env.txt`).
+
+> **What are these?**
+> - `MONGO_URL` — where MongoDB is running (the default local address above).
+> - `DB_NAME` — the name of the database the game creates automatically.
+> - `CORS_ORIGINS` — which websites may call the backend. `*` means "allow everything", which is fine for local tinkering.
+>
+> **Optional keys** (only needed for some features — see the note at the bottom): `YOUTUBE_API_KEY`, plus Emergent-managed keys for Google sign-in, email and file storage. You can leave all of these out for local play.
+
+---
+
+### Step 4 — Start MongoDB
+
+Open a **new terminal window** (leave the backend one alone for now).
+
+**Mac:**
+```bash
+brew services start mongodb-community
+```
+
+**Windows:** MongoDB usually starts automatically as a Windows service. If not, open "Services", find "MongoDB", and click Start. (Or run `mongod` in a terminal.)
+
+**Success looks like:** no error. You can check it's alive by running `mongosh` (or `mongo`) — it should connect and show a prompt. Type `exit` to leave.
+
+---
+
+### Step 5 — Start the backend server
+
+Go back to your **backend terminal** (the one with `(venv)` active) and run:
+
+```bash
+uvicorn server:app --host 0.0.0.0 --port 8001 --reload
+```
+
+**Success looks like:** you see lines ending with something like:
+```
+INFO:     Uvicorn running on http://0.0.0.0:8001 (Press CTRL+C to quit)
+INFO:     Application startup complete.
+```
+
+Quick check — open a browser and go to **http://localhost:8001/api/coin-league**. You should see a small bit of JSON like `{"entries":[]}`. That means the backend is alive! 🎉
+
+> Leave this terminal running. The `--reload` flag means it restarts by itself whenever you edit a Python file.
+
+---
+
+### Step 6 — Set up the frontend (React)
+
+Open a **new terminal window** (so the backend keeps running in the other one).
+
+```bash
+cd frontend
+yarn install
+```
+
+**Success looks like:** packages download (this can take a minute the first time) and it ends with something like `Done in 30s`.
+
+---
+
+### Step 7 — Create the frontend settings file (`.env`)
+
+Inside the `frontend` folder, create a file named `.env` with this one line:
+
+```
+REACT_APP_BACKEND_URL=http://localhost:8001
+```
+
+**Mac / Linux:**
+```bash
+echo "REACT_APP_BACKEND_URL=http://localhost:8001" > .env
+```
+
+**Windows** — Notepad → paste the line → save as `.env` in the `frontend` folder ("All Files").
+
+> **What is this?** It tells the React app where your backend is. `http://localhost:8001` is the backend you started in Step 5.
+
+---
+
+### Step 8 — Start the frontend
+
+Still in the `frontend` terminal:
+
+```bash
+yarn start
+```
+
+**Success looks like:** the terminal shows `Compiled successfully!` and your web browser **opens automatically** to **http://localhost:3000**. If it doesn't open by itself, just type that address into your browser.
+
+You should now see the **Snakes & Ladders World** home page! 🏆 Click **"Instant Game!"** to play against robots straight away — no sign-in needed.
+
+---
+
+## ▶️ The two addresses to remember
+
+| What | Where |
+|------|-------|
+| **The game (open this one)** | http://localhost:3000 |
+| **The backend API** | http://localhost:8001 |
+
+---
+
+## ⏹️ Stopping and restarting
+
+**To stop everything:**
+- In each running terminal window, press **Ctrl + C** (this stops the backend, then the frontend).
+- MongoDB keeps running quietly in the background — that's fine. To stop it on a Mac: `brew services stop mongodb-community`. On Windows: stop the "MongoDB" service.
+
+**To start again later** (after a reboot or closing everything):
+
+1. **Start MongoDB** (Mac: `brew services start mongodb-community`; Windows: usually already running as a service).
+2. **Start the backend** — open a terminal:
+   - Mac/Linux: `cd backend && source venv/bin/activate && uvicorn server:app --host 0.0.0.0 --port 8001 --reload`
+   - Windows: `cd backend && venv\Scripts\activate && uvicorn server:app --host 0.0.0.0 --port 8001 --reload`
+3. **Start the frontend** — open a second terminal: `cd frontend && yarn start`
+4. Open **http://localhost:3000**.
+
+> You only need to do the `venv`, `pip install`, `.env` and `yarn install` steps **once**. After that, starting up is just the 3 commands above.
+
+---
+
+## ⚠️ Features that need Emergent-managed services (won't fully work locally)
+
+The game plays fully offline against **robots** and **same-screen friends** — that all works locally with nothing extra. A few "cloud" features need Emergent-hosted services and will be limited when running on your own machine:
+
+| Feature | Why it needs a service |
+|---------|------------------------|
+| **Google sign-in** | Uses Emergent's managed Google OAuth — without it, use **Email & Password** or **Magic link** sign-in instead. |
+| **Magic-link & notification emails** | Sent via Emergent's managed email — locally the email won't actually send. |
+| **Online multiplayer with people on other devices** | Works on your local network (same Wi-Fi), but matching with players on the wider internet needs the hosted version. |
+| **Coin Shop photo storage** | Photos fall back to local copies; uploads to cloud storage need the storage key. |
+| **Admin YouTube title/thumbnail lookup** | Optional — set `YOUTUBE_API_KEY` in the backend `.env` to enable it. |
+
+Everything else (playing, coins, the leaderboard, the shop, the family videos, robot and same-screen games) works locally out of the box.
+
+---
+
+## 🔧 Troubleshooting
+
+| Problem | Fix |
+|---------|-----|
+| **"Port 8001 already in use"** | Something else is using that port. Either close it, or change the port: `uvicorn server:app --port 8002 --reload` and update `REACT_APP_BACKEND_URL=http://localhost:8002` in the frontend `.env`. |
+| **"Port 3000 already in use"** | When you run `yarn start` it will ask "Would you like to run the app on another port instead?" — type `Y`. |
+| **Backend can't reach MongoDB** | Make sure MongoDB is actually running (Step 4). Check `MONGO_URL` in `backend/.env` points to `mongodb://localhost:27017`. |
+| **Frontend shows a blank page or API errors** | Check the backend is running (open http://localhost:8001/api/coin-league). Check `REACT_APP_BACKEND_URL` in `frontend/.env` matches the backend port, then restart `yarn start`. |
+| **CORS errors in the browser console** | Make sure `CORS_ORIGINS=*` is in `backend/.env`, then restart the backend. |
+| **Online multiplayer doesn't connect** | The game uses **WebSockets** for online play. Locally this works between devices on the same Wi-Fi — have them open `http://<your-computer's-local-IP>:3000` and make sure the frontend `.env` on those devices points to your computer's IP too (e.g. `REACT_APP_BACKEND_URL=http://192.168.1.20:8001`). |
+| **`pip install` fails** | Make sure your virtual environment is active (you see `(venv)` in the prompt) and you're using Python 3.10+. |
+| **`yarn install` fails** | Make sure you're using **Yarn** (`yarn install`), not `npm install`. |
+
+---
+
+Made with ❤️ for explorers everywhere. Share it with your friends and family to grow the community!
