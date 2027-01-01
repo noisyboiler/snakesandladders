@@ -3587,7 +3587,11 @@ def seat_index(room: dict, ws=None, ident: Optional[str] = None) -> Optional[int
 
 
 def guest_key(token: str) -> str:
-    return "guest-" + _hashlib.sha256(token.encode()).hexdigest()[:24]
+    # Round 153 fix: ONE guest key everywhere. The frontend knows the guest by
+    # "guest-<raw token>" (its localStorage token), so every server path — WebSocket
+    # rows, HTTPS check-in rows, challenge seats, admin lookups — must use the same
+    # key or the guest appears as a stranger to themselves (self-challenge bug).
+    return f"guest-{(token or '').strip()[:40]}"
 
 
 LEFT_GRACE_SECONDS = 25  # brief connection drops (the slower backup connection) get this long
@@ -3828,6 +3832,14 @@ async def game_ws(ws: WebSocket):
                 # Round 131: a guest's chosen country flag arrives in the hello message
                 if not user and msg.get("country"):
                     me["country"] = str(msg.get("country"))[:8]
+                # Round 153 fix: the browser's localStorage guest token can arrive AFTER
+                # the socket opened (cookie set on the first HTTPS check-in). Accept it in
+                # hello so this guest's online key matches the frontend's own key from
+                # the very first online list — they never see a challengeable self-row.
+                if not user:
+                    tok = str(msg.get("token", "")).strip()[:40]
+                    if tok:
+                        me["_raw_token"] = tok
                 if user:
                     me["user_id"] = user["user_id"]
                     me["name"] = public_name(user)
@@ -3859,9 +3871,12 @@ async def game_ws(ws: WebSocket):
                     await push_online_list()
                     await push_live_games()
                     if not me.get("user_id"):
-                        # Round 96: tell each guest their own random name + animal
+                        # Round 96: tell each guest their own random name + animal.
+                        # Round 153: also tell them their authoritative online key — the
+                        # frontend uses it instantly to hide their own challenge row,
+                        # without waiting for the /online/summary poll.
                         try:
-                            await ws.send_json({"type": "you_are", "name": me["name"], "avatar": me["avatar"]})
+                            await ws.send_json({"type": "you_are", "name": me["name"], "avatar": me["avatar"], "your_key": my_online_key})
                         except Exception:
                             pass
                         # Round 121: record the guest's WS-assigned name + animal

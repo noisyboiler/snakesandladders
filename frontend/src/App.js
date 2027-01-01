@@ -2578,9 +2578,18 @@ function Home() {
   const [myCountry, setMyCountry] = useState(() => { try { return localStorage.getItem("slw-country") || "🌍"; } catch { return "🌍"; } });
   const [guestCoins, setGuestCoins] = useState(0); // Round 94→151: guests earn nothing now; kept only for the one-time legacy merge message
   const openSigninOptions = () => { setView("home"); setTimeout(() => { const el = document.querySelector('[data-testid="setup-section"]'); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); }, 150); };
-  // Round 151: small popup when a guest WOULD have earned coins — sign-in link + faded shop link
+  // Round 151: small popup when a guest WOULD have earned coins — sign-in link + faded shop link.
+  // Round 153: if the first-visit greeting toast is about to show (same corner), hold the
+  // popup until it has faded so the two never overlap.
+  const greetPending = useRef(false);
   const guestCashIn = (coins) => {
-    toast.custom((t) => <GuestCashInToast t={t} coins={coins} onSignin={openSigninOptions} />, { duration: 8000 });
+    const show = () => toast.custom((t) => <GuestCashInToast t={t} coins={coins} onSignin={openSigninOptions} />, { duration: 8000 });
+    if (greetPending.current) {
+      setTimeout(show, 4600); // greeting lasts 4s — pop the cash-in card right after
+      greetPending.current = false;
+    } else {
+      show();
+    }
   };
   // Round 136: coin wallet shown in the header (and My Face) — updates after wins, rewards, purchases
   const [wallet, setWallet] = useState(null); // {coins, guest}
@@ -2603,12 +2612,15 @@ function Home() {
 
   // Round 138: +5 coins once per day for visiting — signed-in players only (Round 151).
   // A guest sees the "sign in to cash in" popup once per day instead.
+  const cashInShown = useRef(false); // Round 153: one popup per page load (StrictMode runs effects twice)
   useEffect(() => {
     const token = (() => { try { return localStorage.getItem("sl_guest_token") || ""; } catch (e) { return ""; } })();
     if (!user) {
       let done = "";
       try { done = localStorage.getItem("sl_daily_cashin") || ""; } catch (e) {}
       if (done === new Date().toDateString()) return;
+      if (cashInShown.current) return; // second StrictMode run — the first fetch is already in flight
+      cashInShown.current = true;
       fetch(`${API}/daily-visit${token ? `?token=${encodeURIComponent(token)}` : ""}`, { method: "POST", credentials: "include" })
         .then((r) => (r.ok ? r.json() : null))
         .then((d) => {
@@ -2656,7 +2668,13 @@ function Home() {
     const name = user ? (user.name_chosen ? user.name : String(user.name || "").split(" ")[0] || "Snake") : (guestIdentity && guestIdentity.name);
     if (!name) return; // wait until we know who they are
     try { localStorage.setItem("sl_greeted", "1"); } catch {}
-    toast(`Hello, ${name}! 👋`, { duration: 4000 });
+    greetPending.current = true; // Round 153: hold the cash-in popup until this fades
+    toast(`Hello, ${name}! 👋`, {
+      duration: 4000,
+      onDismiss: () => { greetPending.current = false; },
+      onAutoClose: () => { greetPending.current = false; },
+    });
+    setTimeout(() => { greetPending.current = false; }, 4600);
   }, [user, guestIdentity]);
 
   const handleWsMessage = useCallback((e, ws) => {
@@ -2738,6 +2756,9 @@ function Home() {
       toast.success(`🪙 ${msg.coins} coins you won as a guest are now in your account!`, { duration: 6000 });
     } else if (msg.type === "you_are") {
       setGuestIdentity({ name: msg.name, avatar: msg.avatar });
+      // Round 153: the server tells us our authoritative online key right away —
+      // use it to hide our own challenge row without waiting for the summary poll.
+      if (typeof msg.your_key === "string" && msg.your_key) setYourKey(msg.your_key);
     }
   }, []);
 
@@ -2750,7 +2771,9 @@ function Home() {
       setWsLive(true);
       let country = "🌍";
       try { country = localStorage.getItem("slw-country") || "🌍"; } catch {}
-      ws.send(JSON.stringify({ type: "hello", country }));
+      // Round 153: send our localStorage guest token so the server keys us identically
+      // to the frontend's own key from the very first online list (no self-challenge).
+      ws.send(JSON.stringify({ type: "hello", country, token: getGuestToken() }));
     };
     ws.onmessage = (e) => handleWsMessage(e, ws);
     ws.onerror = () => { setWsLive(false); };

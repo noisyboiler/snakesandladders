@@ -881,3 +881,9 @@ User asked: "can github state that it is "Python and React" rather than "Javascr
 - Only switch each part once its secrets are set; until then keep the current behaviour so the live site never breaks.
 - Email and AI: report which Emergent-only pieces remain (e.g. email sending) and what would replace them; don't switch those without the owner's decision.
 - Update the README (and run-local scripts' .env templates) with the new variables (names only), Tigris and Google OAuth setup steps, and remove Emergent-only steps that no longer apply.
+
+## Round 153 (user request, verbatim)
+"add github badges for different code used and infrastructure"
+"add youtube api key"
+- README top: add shields.io badges for all code/tools actually used (e.g. Python, FastAPI, Uvicorn, JavaScript, React, Create React App/CRACO, Tailwind CSS, shadcn/ui, Node/Yarn, MongoDB, WebSockets) and infrastructure/services actually used (e.g. Tigris object storage, Google OAuth, YouTube Data API / embeds, Wikimedia Commons photos, Emergent hosting/deploy, Emergent-managed email, custom domain snakesandladders.world). Group them in two labelled rows: "Code" and "Infrastructure". Only include things really in the project (check the code). Keep the existing badges and description.
+- YouTube key: the owner is re-entering YOUTUBE_API_KEY. After it's saved, restart and re-test the admin video lookup on the YouTube Data API v3 path; if Google still returns "Permission denied / API not enabled", report the exact message.

@@ -1,9 +1,29 @@
 # 🐍🪜 Snakes & Ladders World
 
+**Code**
+
 ![Python](https://img.shields.io/badge/Python-3776AB?logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
+![Uvicorn](https://img.shields.io/badge/Uvicorn-499848?logo=gunicorn&logoColor=white)
+![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?logo=javascript&logoColor=black)
 ![React](https://img.shields.io/badge/React-61DAFB?logo=react&logoColor=black)
+![Create React App](https://img.shields.io/badge/Create_React_App-09D3AC?logo=createreactapp&logoColor=white)
+![CRACO](https://img.shields.io/badge/CRACO-7B42BC?logo=react&logoColor=white)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-06B6D4?logo=tailwindcss&logoColor=white)
+![shadcn/ui](https://img.shields.io/badge/shadcn%2Fui-000000?logo=shadcnui&logoColor=white)
+![Node.js](https://img.shields.io/badge/Node.js-339933?logo=nodedotjs&logoColor=white)
+![Yarn](https://img.shields.io/badge/Yarn-2C8EBB?logo=yarn&logoColor=white)
 ![MongoDB](https://img.shields.io/badge/MongoDB-47A248?logo=mongodb&logoColor=white)
+![WebSockets](https://img.shields.io/badge/WebSockets-010101?logo=socketdotio&logoColor=white)
+
+**Infrastructure**
+
+![Tigris](https://img.shields.io/badge/Tigris_Object_Storage-FF6B35?logo=amazons3&logoColor=white)
+![Google OAuth](https://img.shields.io/badge/Google_OAuth-4285F4?logo=google&logoColor=white)
+![YouTube Data API](https://img.shields.io/badge/YouTube_Data_API-FF0000?logo=youtube&logoColor=white)
+![Wikimedia Commons](https://img.shields.io/badge/Wikimedia_Commons-006699?logo=wikimediafoundation&logoColor=white)
+![Emergent Hosting](https://img.shields.io/badge/Emergent_Hosting_&_Managed_Email-111111?logo=vercel&logoColor=white)
+![snakesandladders.world](https://img.shields.io/badge/snakesandladders.world-2EA44F?logo=globe&logoColor=white)
 
 **Snakes & Ladders — Uniting the World. Python (FastAPI) backend + React frontend + MongoDB.**
 

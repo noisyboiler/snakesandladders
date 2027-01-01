@@ -136,7 +136,7 @@ export function OnlinePanel({
           <div className="font-display font-bold text-xs" data-testid="guest-identity-name">
             You're playing as {guestIdentity ? <>{guestIdentity.avatar} <span className="text-slate-900">{guestIdentity.name}</span></> : "a mystery guest!"}
           </div>
-          <p className="text-[10px] font-semibold text-slate-600 mt-0.5 mb-2">Join free to keep your coins, pick your own name and climb the leaderboard!</p>
+          <p className="text-[10px] font-semibold text-slate-600 mt-0.5 mb-2">Join free to collect coins, pick your own name and climb the leaderboard!</p>
           <button data-testid="online-signin-button" onClick={onGoogle} className="toy-btn w-full bg-emerald-400 px-4 py-2.5 font-display font-bold text-sm hover:bg-slate-900 hover:text-white">
             Join or Sign in — it's free!
           </button>
