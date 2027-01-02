@@ -29,6 +29,8 @@ export function OnlinePanel({
   liveGames = [],
   onWatch,
   guestIdentity = null,
+  meKey = null, // Round 150: authoritative "you" key from the server
+  onChallengeWimp = null, // Round 173: email a friend a challenge
 }) {
   const onlineDot = (
     <span className="relative flex h-2.5 w-2.5 shrink-0">
@@ -37,11 +39,11 @@ export function OnlinePanel({
     </span>
   );
 
-  // Round 93: my own row in the shared list — signed-in by user_id, guests by their
-  // stable browser token (the backend keys guests "guest-<token>").
+  // Round 93 + 150: my own row in the shared list. Prefer the server's authoritative key
+  // (works for signed-in and every guest), else fall back to the locally-built guest key.
   let guestTok = null;
   try { guestTok = localStorage.getItem("sl_guest_token"); } catch (e) {}
-  const myKey = user ? user.user_id : guestTok ? `guest-${guestTok}` : null;
+  const myKey = meKey || (user ? user.user_id : guestTok ? `guest-${guestTok}` : null);
   const isMeRow = (u) => !!myKey && u.key === myKey;
 
   // Round 69: a friendly note when the live game connection can't be made, so players
@@ -98,9 +100,12 @@ export function OnlinePanel({
           ) : (
             others.map((u, i) => {
               const selected = selectedExplorers.includes(u.key);
+              // Round 159/160: guests appear in the list but can't be ticked or challenged —
+              // they must sign in to play online.
+              const locked = !!u.guest;
               return (
                 <div key={u.key || i} className={`flex items-center gap-2 border-2 px-2 py-1.5 ${u.busy ? "border-slate-900/15 bg-rose-50" : selected ? "border-slate-900 bg-emerald-100" : "border-slate-900/20 bg-slate-50"}`} data-testid={`online-player-${i}`}>
-                  {!u.busy ? (
+                  {!u.busy && !locked ? (
                     <button data-testid={`select-explorer-${i}`} onClick={() => toggleExplorer(u)} aria-label={`Pick ${u.name}`} className={`w-5 h-5 shrink-0 border-2 border-slate-900 flex items-center justify-center font-bold text-xs ${selected ? "bg-emerald-400" : "bg-white hover:bg-emerald-100"}`}>{selected ? "✓" : ""}</button>
                   ) : <span className="w-5 shrink-0" />}
                   {u.busy ? (
@@ -109,10 +114,10 @@ export function OnlinePanel({
                     <span className="text-lg shrink-0">{String(u.avatar || "🦊").startsWith("http") ? "🧭" : u.avatar}</span>
                   )}
                   <div className="flex-1 min-w-0">
-                    <div className="font-display font-bold text-xs truncate">{u.name}</div>
-                    <div className="text-[10px] font-semibold text-slate-500">{flagOf(u.country)}{u.guest ? "guest" : ""}{u.busy ? " · in a game" : ""}</div>
+                    <div className="font-display font-bold text-xs truncate flex items-center gap-1">{u.name}{locked && <span className="text-[8px] font-extrabold bg-slate-200 text-slate-600 px-1 py-px rounded" data-testid={`guest-tag-${i}`}>GUEST</span>}</div>
+                    <div className="text-[10px] font-semibold text-slate-500">{locked ? "Guests must sign in to play online" : <>{flagOf(u.country)}{u.busy ? " · in a game" : ""}</>}</div>
                   </div>
-                  {!u.busy && (
+                  {!u.busy && !locked && (
                     <button data-testid={`challenge-button-${i}`} onClick={() => openChallengePicker(u)} disabled={challenging === u.key} className="toy-btn bg-emerald-400 px-2 py-1 font-display font-bold text-[10px] hover:bg-slate-900 hover:text-white shrink-0">
                       {challenging === u.key ? "..." : "⚔️"}
                     </button>
@@ -135,7 +140,7 @@ export function OnlinePanel({
           <div className="font-display font-bold text-xs" data-testid="guest-identity-name">
             You're playing as {guestIdentity ? <>{guestIdentity.avatar} <span className="text-slate-900">{guestIdentity.name}</span></> : "a mystery guest!"}
           </div>
-          <p className="text-[10px] font-semibold text-slate-600 mt-0.5 mb-2">Join free to keep your coins, pick your own name and climb the leaderboard!</p>
+          <p className="text-[10px] font-semibold text-slate-600 mt-0.5 mb-2">Join free to collect coins, pick your own name and climb the leaderboard!</p>
           <button data-testid="online-signin-button" onClick={onGoogle} className="toy-btn w-full bg-emerald-400 px-4 py-2.5 font-display font-bold text-sm hover:bg-slate-900 hover:text-white">
             Join or Sign in — it's free!
           </button>
@@ -153,6 +158,12 @@ export function OnlinePanel({
       </div>
       {liveNote}
       <div className="mb-2"><CountryFlags countries={onlineCountries} testid="online-countries" /></div>
+
+      {user && onChallengeWimp && (
+        <button data-testid="challenge-wimp-button" onClick={onChallengeWimp} className="w-full mb-3 toy-btn rounded-xl bg-rose-400 border-2 border-slate-900 px-3 py-2 font-display font-bold text-sm hover:bg-slate-900 hover:text-white flex items-center justify-center gap-2">
+          🐍 Challenge Wimp!
+        </button>
+      )}
 
       {friendCode && (
         <div className="mb-3" data-testid="friend-code-section">
@@ -189,9 +200,11 @@ export function OnlinePanel({
             // Round 93: own-row check works for signed-in (user_id) and guests (browser token key)
             const isMe = isMeRow(u);
             const selected = selectedExplorers.includes(u.key);
+            // Round 159/160: guests can't be ticked or challenged — sign-in needed to play online.
+            const locked = !!u.guest;
             return (
               <div key={u.key || i} className={`flex items-center gap-2 border-2 px-2 py-1.5 ${u.busy ? "border-slate-900/15 bg-slate-100 opacity-60" : selected ? "border-slate-900 bg-emerald-100" : "border-slate-900/20 bg-slate-50"}`} data-testid={`online-player-${i}`}>
-                {!isMe && !u.busy ? (
+                {!isMe && !u.busy && !locked ? (
                   <button data-testid={`select-explorer-${i}`} onClick={() => toggleExplorer(u)} aria-label={`Pick ${u.name}`} className={`w-5 h-5 shrink-0 border-2 border-slate-900 flex items-center justify-center font-bold text-xs ${selected ? "bg-emerald-400" : "bg-white hover:bg-emerald-100"}`}>{selected ? "✓" : ""}</button>
                 ) : <span className="w-5 shrink-0" />}
                 {u.busy ? (
@@ -200,10 +213,10 @@ export function OnlinePanel({
                   <span className="text-lg shrink-0">{String(u.avatar || "🦊").startsWith("http") ? "🧭" : u.avatar}</span>
                 )}
                 <div className="flex-1 min-w-0">
-                  <div className="font-display font-bold text-xs truncate">{u.name}{isMe ? " (You)" : ""}</div>
-                  <div className="text-[10px] font-semibold text-slate-500" data-testid={`online-status-${i}`}>{flagOf(u.country)}{u.guest ? "guest" : ""}{u.busy ? " · in a game" : ""}</div>
+                  <div className="font-display font-bold text-xs truncate flex items-center gap-1">{u.name}{isMe ? " (You)" : ""}{locked && <span className="text-[8px] font-extrabold bg-slate-200 text-slate-600 px-1 py-px rounded" data-testid={`guest-tag-${i}`}>GUEST</span>}</div>
+                  <div className="text-[10px] font-semibold text-slate-500" data-testid={`online-status-${i}`}>{locked ? "Guests must sign in to play online" : <>{flagOf(u.country)}{u.busy ? " · in a game" : ""}</>}</div>
                 </div>
-                {!isMe && !u.busy && (
+                {!isMe && !u.busy && !locked && (
                   <button data-testid={`challenge-button-${i}`} onClick={() => openChallengePicker(u)} disabled={challenging === u.key} className="toy-btn bg-emerald-400 px-2 py-1 font-display font-bold text-[10px] hover:bg-slate-900 hover:text-white shrink-0">
                     {challenging === u.key ? "..." : "⚔️"}
                   </button>

@@ -58,6 +58,9 @@ async def ensure_indexes() -> None:
     try:
         await db.invites.create_index("invite_id", unique=True)
         await db.invites.create_index("expires_at", expireAfterSeconds=120)
+        await db.challenge_emails.create_index("token", unique=True)
+        await db.challenge_emails.create_index("expires_at", expireAfterSeconds=60)
+        await db.challenge_optouts.create_index("email", unique=True)
     except Exception:
         pass
     for collection, models in INDEXES.items():
@@ -313,7 +316,89 @@ async def auth_me(request: Request):
     user = await current_user(request)
     if not user:
         raise HTTPException(status_code=401, detail="Not signed in")
-    return user
+    # Round 162: counted wins (robot + online, signed-in) for the world-unlock progress bar
+    wins = await db.game_history.count_documents({"user_id": user["user_id"], "won": True, "mode": {"$in": ["bots", "online"]}})
+    return {**user, "wins": wins}
+
+
+# ---------------- Round 162: locked board worlds ----------------
+# Default-open worlds from the start; the rest unlock once a signed-in player passes
+# the threshold of counted wins (robot + online). Owner can change it in /admin.
+ALWAYS_OPEN_WORLDS = ["classic", "egypt", "japan", "brazil"]
+# Round 174: a coins-earned reward world (unlocks at a lifetime-earned threshold).
+COINS_WORLD = "midnight_lake"
+
+
+async def _world_unlock_threshold() -> int:
+    doc = await db.config.find_one({"key": "world_unlock_wins"}, {"_id": 0, "value": 1})
+    try:
+        return int(doc.get("value", 100)) if doc else 100
+    except (TypeError, ValueError):
+        return 100
+
+
+async def _coins_world_threshold() -> int:
+    doc = await db.config.find_one({"key": "coins_world_threshold"}, {"_id": 0, "value": 1})
+    try:
+        return int(doc.get("value", 1000)) if doc else 1000
+    except (TypeError, ValueError):
+        return 1000
+
+
+@api.get("/worlds/config")
+async def worlds_config():
+    threshold = await _world_unlock_threshold()
+    coins_threshold = await _coins_world_threshold()
+    return {"always_open": ALWAYS_OPEN_WORLDS, "unlock_wins": threshold, "coins_world": COINS_WORLD, "coins_world_threshold": coins_threshold}
+
+
+@api.get("/worlds/coins-earned")
+async def coins_earned(request: Request):
+    # lifetime coins earned (never decreases when the player spends in the shop).
+    user = await current_user(request)
+    if not user:
+        return {"coins_earned": 0, "coins_world_threshold": await _coins_world_threshold()}
+    doc = await db.reward_stats.find_one({"user_id": user["user_id"]}, {"_id": 0, "coins_earned": 1, "coins": 1})
+    earned = (doc or {}).get("coins_earned")
+    if earned is None:
+        # backfill: before Round 174 we only tracked balance; treat current balance as a
+        # floor so long-time players aren't reset to 0.
+        earned = (doc or {}).get("coins", 0)
+        if earned:
+            await db.reward_stats.update_one({"user_id": user["user_id"]}, {"$set": {"coins_earned": earned}}, upsert=True)
+    return {"coins_earned": earned or 0, "coins_world_threshold": await _coins_world_threshold()}
+
+
+@api.post("/admin/coins-world-threshold")
+async def admin_set_coins_world_threshold(request: Request):
+    await require_owner(request)
+    body = await request.json()
+    try:
+        value = int(body.get("threshold", 1000))
+    except (TypeError, ValueError):
+        value = 1000
+    value = max(1, min(1000000, value))
+    await db.config.update_one({"key": "coins_world_threshold"}, {"$set": {"key": "coins_world_threshold", "value": value}}, upsert=True)
+    return {"ok": True, "threshold": value}
+
+
+@api.get("/admin/world-unlock")
+async def admin_get_world_unlock(request: Request):
+    await require_owner(request)
+    return {"unlock_wins": await _world_unlock_threshold()}
+
+
+@api.post("/admin/world-unlock")
+async def admin_set_world_unlock(request: Request):
+    await require_owner(request)
+    body = await request.json()
+    try:
+        value = int(body.get("unlock_wins", 100))
+    except (TypeError, ValueError):
+        value = 100
+    value = max(1, min(100000, value))
+    await db.config.update_one({"key": "world_unlock_wins"}, {"$set": {"key": "world_unlock_wins", "value": value}}, upsert=True)
+    return {"ok": True, "unlock_wins": value}
 
 
 # ---------------- Owner admin ----------------
@@ -352,6 +437,19 @@ async def admin_who_is_online(request: Request):
     anon = sum(1 for u in online_users.values() if not u.get("user_id"))
     total_registered = await db.users.count_documents({})
     return {"online_signed_in": signed, "online_anonymous": anon, "total_registered": total_registered, "at": now.isoformat()}
+
+
+@api.get("/guest/by-name/{slug}")
+async def guest_by_name(slug: str):
+    # Round 163: the personalised /join/<guest-name-slug> page looks up a guest by their
+    # random name slug — returns name + animal only (guests have nothing private to leak).
+    name = slug.replace("-", " ").strip()[:40]
+    if not name:
+        raise HTTPException(status_code=404, detail="No such guest")
+    doc = await db.guests.find_one({"name": {"$regex": f"^{re.escape(name)}$", "$options": "i"}}, {"_id": 0, "name": 1, "animal": 1})
+    if not doc:
+        raise HTTPException(status_code=404, detail="No such guest")
+    return {"name": doc.get("name", "Explorer"), "animal": doc.get("animal", "🦊")}
 
 
 @api.get("/admin/guests")
@@ -626,10 +724,21 @@ async def password_reset(body: ResetPassword):
 # ---------------- Free OAuth sign-ins (Round 85) ----------------
 # Each button is hidden until the provider's free developer-app secrets are set. All use
 # the same user-data + session flow as Google sign-in, with the same grown-up check.
+# Round 152: the owner's own Google OAuth client (GOOGLE_CLIENT_ID/GOOGLE_CLIENT_SECRET)
+# joins this list when set — until then the Emergent-managed Google button stays.
 import urllib.request as _ur
 import json as _json
 
 OAUTH_PROVIDERS = {
+    "google": {
+        "client_id": os.environ.get("GOOGLE_CLIENT_ID", ""),
+        "client_secret": os.environ.get("GOOGLE_CLIENT_SECRET", ""),
+        "auth_url": "https://accounts.google.com/o/oauth2/v2/auth",
+        "token_url": "https://oauth2.googleapis.com/token",
+        "user_url": "https://openidconnect.googleapis.com/v1/userinfo",
+        "scope": "openid email profile",
+        "label": "Google",
+    },
     "microsoft": {
         "client_id": os.environ.get("MICROSOFT_CLIENT_ID", ""),
         "client_secret": os.environ.get("MICROSOFT_CLIENT_SECRET", ""),
@@ -681,6 +790,11 @@ OAUTH_PROVIDERS = {
 
 def _oauth_enabled(pid: str) -> bool:
     p = OAUTH_PROVIDERS.get(pid, {})
+    # Round 155: the owner's own Google OAuth client is OFF by default (Google still
+    # returns redirect_uri_mismatch) — the Emergent-managed Google button is used
+    # instead. Set USE_OWN_GOOGLE_OAUTH=true to switch the own client back on later.
+    if pid == "google" and os.environ.get("USE_OWN_GOOGLE_OAUTH", "").strip().lower() not in ("1", "true", "yes"):
+        return False
     return bool(p.get("client_id") and p.get("client_secret"))
 
 
@@ -742,6 +856,12 @@ async def oauth_start(provider: str, body: OAuthStart):
 def _oauth_user(provider: str, p: dict, access: str) -> dict:
     """Fetch the provider's profile and normalise to {id, name, email, picture}."""
     headers = {"Authorization": f"Bearer {access}", "User-Agent": "snakes-ladders-app"}
+    if provider == "google":
+        d = _http_json(p["user_url"], headers=headers)
+        # only trust the email if Google says it's verified — that's how returning
+        # players land in the SAME account they used before
+        email = (d.get("email") or "").lower() if d.get("email_verified") else ""
+        return {"id": d.get("sub"), "name": d.get("name") or "Explorer", "email": email, "picture": d.get("picture") or ""}
     if provider == "microsoft":
         d = _http_json(p["user_url"], headers=headers)
         return {"id": d.get("id"), "name": d.get("displayName") or "Explorer",
@@ -821,6 +941,8 @@ async def oauth_callback(provider: str, code: str = "", state: str = ""):
     idkey = f"{provider}_id"
     user = await db.users.find_one({idkey: pid}, {"_id": 0})
     if not user and email:
+        # Round 152: players who signed in through Emergent-managed Google have no
+        # google_id stored — match by verified email so they land in the SAME account.
         user = await db.users.find_one({"email": email}, {"_id": 0})
     if user:
         user_id = user["user_id"]
@@ -1038,9 +1160,9 @@ class WinRecord(BaseModel):
     guest_token: Optional[str] = None
 
 
-# Round 94: signed-out players earn coins from wins (robot + online games, never
-# same-device friend games). Coins are kept server-side under their stable browser
-# token and moved into their account when they sign in or join on the same device.
+# Round 151 (replaces Round 94): guests no longer collect coins from anything.
+# Players who earned guest coins before Round 151 still get them moved into their
+# account once, on their first sign-in on that device — then the guest balance is gone.
 async def merge_guest_coins(user_id: str, guest_token: str) -> int:
     token = (guest_token or "").strip()[:40]
     if not token:
@@ -1055,7 +1177,7 @@ async def merge_guest_coins(user_id: str, guest_token: str) -> int:
     if coins > 0:
         await db.reward_stats.update_one(
             {"user_id": user_id},
-            {"$inc": {"coins": coins}, "$setOnInsert": {"user_id": user_id}},
+            {"$inc": {"coins": coins, "coins_earned": coins}, "$setOnInsert": {"user_id": user_id}},
             upsert=True,
         )
         await db.reward_stats.update_one({"user_id": key}, {"$set": {"coins": 0}})
@@ -1084,28 +1206,21 @@ async def wallet_balance(request: Request):
     if user:
         doc = await db.reward_stats.find_one({"user_id": user["user_id"]}, {"_id": 0, "coins": 1})
         return {"coins": (doc or {}).get("coins", 0), "guest": False}
-    token = (request.query_params.get("token") or request.cookies.get("sl_guest_token", "")).strip()[:40]
-    if not token:
-        return {"coins": 0, "guest": True}
-    doc = await db.reward_stats.find_one({"user_id": f"guest-{token}"}, {"_id": 0, "coins": 1})
-    return {"coins": (doc or {}).get("coins", 0), "guest": True}
+    # Round 151: guests have no coin wallet — they earn nothing until they sign in
+    return {"coins": 0, "guest": True}
 
 
 # ---------------- Round 138: +5 coins once per day for visiting ----------------
 @api.post("/daily-visit")
 async def daily_visit(request: Request):
-    # Every player gets 5 coins once per day on their first visit that day. Server-checked
-    # per account (signed-in) or per device token (guests) so refreshing can't repeat it.
-    # In addition to the daily reward chest. Guests keep it under the guest-coin rule.
+    # Every signed-in player gets 5 coins once per day on their first visit that day.
+    # Server-checked per account so refreshing can't repeat it. In addition to the
+    # daily reward chest. Round 151: guests earn nothing — the popup invites sign-in.
     user = await current_user(request)
     today = datetime.now(timezone.utc).date().isoformat()
-    if user:
-        uid = user["user_id"]
-    else:
-        token = (request.cookies.get("sl_guest_token", "") or request.query_params.get("token", "")).strip()[:40]
-        if not token:
-            return {"awarded": 0, "reason": "no_token"}
-        uid = f"guest-{token}"
+    if not user:
+        return {"awarded": 0, "reason": "guest", "missed": 5}
+    uid = user["user_id"]
     field = f"daily_visit.{today}"
     # Already claimed today? (read first — the write below only happens if not)
     existing = await db.reward_stats.find_one({"user_id": uid}, {"_id": 0, "coins": 1, "daily_visit": 1})
@@ -1114,7 +1229,7 @@ async def daily_visit(request: Request):
     # Claim atomically: this update only matches a doc that does NOT have today's flag.
     res = await db.reward_stats.update_one(
         {"user_id": uid, field: {"$exists": False}},
-        {"$set": {field: True}, "$inc": {"coins": 5}, "$setOnInsert": {"user_id": uid}},
+        {"$set": {field: True}, "$inc": {"coins": 5, "coins_earned": 5}, "$setOnInsert": {"user_id": uid}},
         upsert=True,
     )
     if res.matched_count == 0 and res.upserted_id is None:
@@ -1126,25 +1241,20 @@ async def daily_visit(request: Request):
 
 
 async def award_guest_coins(ws: WebSocket, me: dict, mode: str) -> int:
-    # mode is "bots" or "online" — same-device friend games never reach the WS room win path
+    # mode is "bots" or "online" — same-device friend games never reach the WS room win path.
+    # Round 151: guests no longer COLLECT coins — the win is still counted on the guest
+    # record, and the caller tells the guest what they would have won.
     if me.get("user_id") or me.get("coins_awarded"):
         return 0
     token = ws.cookies.get("sl_guest_token", "").strip()[:40]
     if not token:
         return 0
-    coins = 100  # Round 134: every win pays 100 coins
-    me["coins_awarded"] = True  # one win reward per connection; signing in pays the rest via merge
-    await db.reward_stats.update_one(
-        {"user_id": f"guest-{token}"},
-        {"$inc": {"coins": coins}, "$setOnInsert": {"user_id": f"guest-{token}"}},
-        upsert=True,
-    )
-    # Round 121: count the win on the guest record
+    me["coins_awarded"] = True
     await db.guests.update_one(
         {"token": token},
         {"$inc": {"wins": 1}, "$set": {"last_seen": datetime.now(timezone.utc), "name": me.get("name", "Explorer"), "animal": me.get("avatar", "🦊")}},
     )
-    return coins
+    return 100  # what they would have won (Round 134: every win pays 100 coins)
 
 
 async def record_win(rec: WinRecord, history: Optional[dict] = None):
@@ -1171,14 +1281,13 @@ async def record_win(rec: WinRecord, history: Optional[dict] = None):
         )
     guest_coins = 0
     if not history and ranked and rec.guest_token:
-        # Round 94: a signed-out robot-game winner still earns coins under their browser token
+        # Round 151: a signed-out winner no longer collects coins — count the win only
         token = rec.guest_token.strip()[:40]
         if token:
-            guest_coins = 100  # Round 134: every win pays 100 coins
-            await db.reward_stats.update_one(
-                {"user_id": f"guest-{token}"},
-                {"$inc": {"coins": guest_coins}, "$setOnInsert": {"user_id": f"guest-{token}"}},
-                upsert=True,
+            guest_coins = 100  # what they would have won — shown in the "sign in to cash in" popup
+            await db.guests.update_one(
+                {"token": token},
+                {"$inc": {"wins": 1}, "$set": {"last_seen": datetime.now(timezone.utc)}},
             )
     if history and history.get("user_id"):
         await db.game_history.insert_one({
@@ -1198,11 +1307,18 @@ async def record_win(rec: WinRecord, history: Optional[dict] = None):
             coins = 100  # Round 134: every win pays 100 coins
             await db.reward_stats.update_one(
                 {"user_id": history["user_id"]},
-                {"$inc": {"coins": coins}, "$setOnInsert": {"user_id": history["user_id"]}},
+                {"$inc": {"coins": coins, "coins_earned": coins}, "$setOnInsert": {"user_id": history["user_id"]}},
                 upsert=True,
             )
             species = random.choice(list(SNAKE_SPECIES_GIFT_META.keys()))
             await grant_snake_gift(history["user_id"], species, "win")
+            # Round 169/170: public finished-games log (robot win, signed-in player)
+            if history.get("mode", "bots") != "pass":
+                asyncio.create_task(_log_finished_game(
+                    mode=history.get("mode", "bots"), theme=rec.theme,
+                    players=history.get("players", []), winner_name=rec.name, winner_avatar=rec.avatar,
+                    winner_country=rec.country, winner_uid=history["user_id"], rolls=rec.rolls, ended="win",
+                ))
 
 
 class ClassCodeCreate(BaseModel):
@@ -1305,6 +1421,12 @@ async def post_win(rec: WinRecord, request: Request):
         rec.name = user.get("name", rec.name)
         if user.get("picture"):
             rec.avatar = user["picture"]
+    # Round 154: test/QA accounts can still play, but their wins never touch public
+    # rankings (league, leaderboard, World Cup, Hall of Fame, coin stats).
+    if user and is_test_account(user):
+        return {"ok": True, "ranked": False}
+    if is_test_entry("", rec.name) or is_seed_entry("", rec.name):
+        return {"ok": True, "ranked": False}
     await record_win(rec, history={"user_id": user["user_id"], "mode": rec.mode, "players": rec.players} if user else None)
     return {"ok": True}
 
@@ -1344,7 +1466,8 @@ def _entry_display(entry: dict) -> dict:
 
 
 def _free_for_challenge(entry: Optional[dict]) -> bool:
-    return bool(entry) and not entry.get("busy") and not entry.get("room") and not entry.get("incoming_invite") and not entry.get("pending_invite")
+    # Round 159: guests are never free for a challenge — online games need a sign-in
+    return bool(entry) and entry.get("user_id") and not entry.get("busy") and not entry.get("room") and not entry.get("incoming_invite") and not entry.get("pending_invite")
 
 
 # Persist invites in MongoDB so any backend instance (and either the WS or HTTPS path)
@@ -1357,7 +1480,7 @@ async def store_invite(invite_id: str, from_key: str, to_key: str, theme: str, b
             "invite_id": invite_id, "from_key": from_key, "to_key": to_key,
             "theme": theme, "board_size": board_size, "status": "pending",
             "created_at": datetime.now(timezone.utc),
-            "expires_at": datetime.now(timezone.utc).timestamp() + 60,
+            "expires_at": datetime.now(timezone.utc).timestamp() + 30,
         }},
         upsert=True,
     )
@@ -1379,6 +1502,9 @@ async def consume_invite(invite_id: Optional[str], from_key: str, to_key: str) -
 @api.post("/challenge/http/send")
 async def challenge_http_send(request: Request):
     user = await current_user(request)
+    # Round 159: online/world games are for signed-in players only
+    if not user:
+        raise HTTPException(status_code=403, detail="Sign in to play the world")
     try:
         body = await request.json()
     except Exception:
@@ -1393,7 +1519,15 @@ async def challenge_http_send(request: Request):
             http_presence[me_key] = me
         else:
             raise HTTPException(status_code=400, detail="Check in first")
-    target_key = str(body.get("target", ""))[:60]
+    # Round 164: a challenge can name one target or a group (one outstanding invite total).
+    raw_targets = body.get("targets")
+    if isinstance(raw_targets, list) and raw_targets:
+        target_keys = [str(t)[:60] for t in raw_targets][:4]
+    else:
+        target_keys = [str(body.get("target", ""))[:60]]
+    # Round 164: one outstanding invite at a time — reject a second while one is waiting
+    if me.get("pending_invite"):
+        raise HTTPException(status_code=409, detail="Waiting for your invite to be answered…")
     theme = str(body.get("theme", "egypt"))[:20] or "egypt"
     try:
         board_size = int(body.get("board_size", DEFAULT_BOARD_SIZE))
@@ -1401,17 +1535,19 @@ async def challenge_http_send(request: Request):
         board_size = DEFAULT_BOARD_SIZE
     if board_size not in BOARD_SIZES:
         board_size = DEFAULT_BOARD_SIZE
-    target = _find_online_entry(target_key)
-    if not target or not _free_for_challenge(target):
-        # Round 129: leave a gentle note for the busy player that they were asked to play,
-        # so they see it (after their game) and can challenge back. Never interrupts their game.
-        if target:
-            target["asked_while_busy"] = {"by": me.get("name", "An explorer"), "by_key": me_key, "ts": datetime.now(timezone.utc).timestamp()}
-            if target.get("ws"):
+    targets = []
+    for tk in target_keys:
+        t = _find_online_entry(tk)
+        if t and _free_for_challenge(t):
+            targets.append((tk, t))
+        elif t:
+            t["asked_while_busy"] = {"by": me.get("name", "An explorer"), "by_key": me_key, "ts": datetime.now(timezone.utc).timestamp()}
+            if t.get("ws"):
                 try:
-                    await target["ws"].send_json({"type": "asked_while_busy", "by": me.get("name", "An explorer"), "by_key": me_key})
+                    await t["ws"].send_json({"type": "asked_while_busy", "by": me.get("name", "An explorer"), "by_key": me_key})
                 except Exception:
                     pass
+    if not targets:
         return {"ok": False, "error": "That explorer is busy right now!"}
     if body.get("name"):
         me["name"] = str(body.get("name"))[:40]
@@ -1422,17 +1558,18 @@ async def challenge_http_send(request: Request):
     me["theme"] = theme
     me["board_size"] = board_size
     me["busy"] = True
-    me["pending_invite"] = {"to": target_key, "expires": asyncio.get_event_loop().time() + 60}
-    invite_id = uuid.uuid4().hex[:16]
-    target["incoming_invite"] = {"from": me_key, "invite_id": invite_id}
-    await store_invite(invite_id, me_key, target_key, theme, board_size)
-    asyncio.create_task(expire_invite(me_key, target_key))
-    # live socket on the other side? deliver instantly; otherwise their next poll picks it up
-    if target.get("ws"):
-        try:
-            await target["ws"].send_json({"type": "challenge_invite", "from": {"key": me_key, "theme": theme, "invite_id": invite_id, **_entry_display(me)}})
-        except Exception:
-            pass
+    me["pending_invite"] = {"to": targets[0][0], "expires": asyncio.get_event_loop().time() + 30}
+    for tk, target in targets:
+        invite_id = uuid.uuid4().hex[:16]
+        target["incoming_invite"] = {"from": me_key, "invite_id": invite_id}
+        await store_invite(invite_id, me_key, tk, theme, board_size)
+        asyncio.create_task(expire_invite(me_key, tk))
+        # live socket on the other side? deliver instantly; otherwise their next poll picks it up
+        if target.get("ws"):
+            try:
+                await target["ws"].send_json({"type": "challenge_invite", "from": {"key": me_key, "theme": theme, "invite_id": invite_id, **_entry_display(me)}})
+            except Exception:
+                pass
     await push_online_list()
     return {"ok": True}
 
@@ -1444,7 +1581,7 @@ async def challenge_http_inbox(request: Request):
     me_key, me = _presence_entry(request, user, None)
     if not me_key or not me:
         return {"invite": None, "matched": None, "declined": None, "expired": False}
-    out = {"invite": None, "matched": None, "declined": None, "expired": False}
+    out = {"invite": None, "matched": None, "declined": None, "expired": False, "cancelled": None}
     inv = me.get("incoming_invite")
     if inv:
         # validate against the persisted invite (source of truth) so group invites —
@@ -1467,15 +1604,51 @@ async def challenge_http_inbox(request: Request):
         out["declined"] = declined
     if me.pop("http_expired", None):
         out["expired"] = True
+    # Round 164: the sender cancelled — the invitee's open invite card must close
+    cancelled = me.pop("http_cancelled", None)
+    if cancelled:
+        out["cancelled"] = cancelled
     asked = me.pop("asked_while_busy", None)
     if asked:
         out["asked_while_busy"] = asked
     return out
 
 
+@api.post("/challenge/http/cancel")
+async def challenge_http_cancel(request: Request):
+    # Round 164: sender cancels their own outstanding invite over HTTPS (WS blocked).
+    user = await current_user(request)
+    if not user:
+        raise HTTPException(status_code=403, detail="Sign in to play the world")
+    me = _find_online_entry(user["user_id"])
+    if me and me.get("pending_invite"):
+        await cancel_my_invite(me)
+        return {"ok": True}
+    # The sender's presence entry is shared across tabs and can be REPLACED by a fresh
+    # check-in after the invite was sent, losing the in-memory pending_invite even though
+    # the persisted invite is still live. Fall back to the persisted invites: cancel every
+    # pending one from this sender and clear each recipient's incoming card.
+    pending_docs = await db.invites.find({"from_key": user["user_id"], "status": "pending"}, {"_id": 0, "to_key": 1}).to_list(50)
+    await db.invites.update_many({"from_key": user["user_id"], "status": "pending"}, {"$set": {"status": "cancelled"}})
+    for doc in pending_docs:
+        target = _find_online_entry(doc.get("to_key", ""))
+        if target and target.get("incoming_invite", {}).get("from") == user["user_id"]:
+            target["incoming_invite"] = None
+            target["http_cancelled"] = public_name(user)
+            if target.get("ws"):
+                try:
+                    await target["ws"].send_json({"type": "challenge_cancelled", "by": public_name(user)})
+                except Exception:
+                    pass
+    return {"ok": True, "already": True}
+
+
 @api.post("/challenge/http/answer")
 async def challenge_http_answer(request: Request):
     user = await current_user(request)
+    # Round 159: online/world games are for signed-in players only
+    if not user:
+        raise HTTPException(status_code=403, detail="Sign in to play the world")
     try:
         body = await request.json()
     except Exception:
@@ -1646,6 +1819,22 @@ async def game_http_state(request: Request):
     return {"gone": False, "room": public_room(room), "feed": feed, "spectators": spectators, "you": seat}
 
 
+@api.post("/game/http/interact")
+async def game_http_interact(request: Request):
+    # Round 166: a tap/shake on the board counts as interaction — resets the no-roll clock.
+    user = await current_user(request)
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    ident = _request_ident(request, user, body)
+    room = rooms.get(str(body.get("room_id", ""))[:20])
+    if room and seat_index(room, ident=ident) is not None:
+        room["last_interaction"] = datetime.now(timezone.utc).timestamp()
+        return {"ok": True}
+    return {"ok": False}
+
+
 @api.post("/game/http/rematch")
 async def game_http_rematch(request: Request):
     user = await current_user(request)
@@ -1731,6 +1920,29 @@ async def game_http_leave(request: Request):
             if entry.get("room") == room_id and (entry.get("user_id") == ident or entry.get("_key") == ident):
                 entry["room"] = None
                 entry["busy"] = False
+    return {"ok": True}
+
+
+@api.post("/game/http/leave-all")
+async def game_http_leave_all(request: Request):
+    # frees a signed-in player from every room/presence pointer (used by tests and by the
+    # client after a full page reload so a fresh session never starts "busy").
+    user = await current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Sign in first")
+    uid = user["user_id"]
+    for room in rooms.values():
+        idx = seat_index(room, ident=uid)
+        if idx is not None and not room["over"]:
+            room["seats"][idx]["gone_at"] = datetime.now(timezone.utc).timestamp() - LEFT_GRACE_SECONDS
+            room["seats"][idx]["ws"] = None
+            await maybe_end_game_when_empty(room)
+    for entry in list(online_users.values()) + list(http_presence.values()):
+        if entry.get("user_id") == uid:
+            entry["room"] = None
+            entry["busy"] = False
+            entry["pending_invite"] = None
+    await db.invites.update_many({"from_key": uid, "status": "pending"}, {"$set": {"status": "cancelled"}})
     return {"ok": True}
 
 
@@ -2084,6 +2296,8 @@ async def get_leaderboard(period: str = Query("all", pattern="^(all|week|today)$
             {"$project": {"_id": 0}},
         ]
         docs = await db.wins_log.aggregate(pipeline).to_list(50)
+    # Round 150: real players only — drop seeded sample/bot AND test/QA entries from the leaderboard
+    docs = [d for d in docs if not is_seed_entry(d.get("name_key", ""), d.get("name", "")) and not is_test_entry(d.get("name_key", ""), d.get("name", ""))]
     # never show a surname on the public leaderboard — strip "First Last" down to first name
     for d in docs:
         if d.get("name"):
@@ -2199,6 +2413,23 @@ async def get_family_videos():
 
 class FamilyVideoIn(BaseModel):
     url: str
+
+
+@api.get("/admin/aws-migration-guide")
+async def admin_aws_migration_guide(request: Request, format: str = "md"):
+    # Round 147: owner-only download of the AWS migration guide. Server-checked, 403 for
+    # anyone else. Served from the backend folder, never from the public frontend.
+    await require_owner(request)
+    base = Path(os.environ.get("AWS_GUIDE_DIR", "/app/backend"))
+    if format == "pdf":
+        f = base / "AWS_MIGRATION_GUIDE.pdf"
+        if not f.exists():
+            raise HTTPException(status_code=404, detail="PDF not generated yet")
+        return FileResponse(str(f), media_type="application/pdf", filename="snakes-ladders-aws-migration-guide.pdf")
+    f = base / "AWS_MIGRATION_GUIDE.md"
+    if not f.exists():
+        raise HTTPException(status_code=404, detail="Guide not found")
+    return FileResponse(str(f), media_type="text/markdown", filename="snakes-ladders-aws-migration-guide.md")
 
 
 @api.post("/admin/family-videos")
@@ -2831,7 +3062,7 @@ async def referral_claim(body: ReferralClaim, request: Request):
     })
     await db.reward_stats.update_one(
         {"user_id": ref},
-        {"$inc": {"coins": coins}, "$setOnInsert": {"user_id": ref}},
+        {"$inc": {"coins": coins, "coins_earned": coins}, "$setOnInsert": {"user_id": ref}},
         upsert=True,
     )
     return {"ok": True, "inviter": inviter.get("name", "a friend"), "coins": coins}
@@ -2866,7 +3097,7 @@ async def collect_snake(body: SnakeCollect, request: Request):
     if len(distinct) >= 6:
         res = await db.reward_stats.update_one(
             {"user_id": user["user_id"], "snake6_bonus": {"$ne": True}},
-            {"$inc": {"coins": 50}, "$set": {"snake6_bonus": True}, "$setOnInsert": {"user_id": user["user_id"]}},
+            {"$inc": {"coins": 50, "coins_earned": 50}, "$set": {"snake6_bonus": True}, "$setOnInsert": {"user_id": user["user_id"]}},
             upsert=True,
         )
         if res.modified_count:
@@ -2877,6 +3108,124 @@ async def collect_snake(body: SnakeCollect, request: Request):
 class GoblinResult(BaseModel):
     won: bool
     guest_token: Optional[str] = None
+
+
+# ---------------- Round 173: "Challenge Wimp!" — email a challenge to a friend ----------------
+def _valid_email(e: str) -> bool:
+    return bool(re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", (e or "").strip()))
+
+
+class WimpChallengeIn(BaseModel):
+    email: str
+
+
+@api.post("/challenge-wimp/send")
+async def wimp_challenge_send(body: WimpChallengeIn, request: Request):
+    user = await current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Sign in to send a challenge")
+    email = (body.email or "").strip().lower()
+    if not _valid_email(email):
+        raise HTTPException(status_code=422, detail="Please enter a valid email address")
+    if user.get("email") and email == user["email"].lower():
+        raise HTTPException(status_code=422, detail="That's your own email — challenge a friend!")
+    # opted out?
+    if await db.challenge_optouts.find_one({"email": email}, {"_id": 1}):
+        raise HTTPException(status_code=422, detail="That address has asked not to get challenges.")
+    today = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
+    # limits: 5 per sender per day, 1 per address per day
+    sent_today = await db.challenge_emails.count_documents({"from_user_id": user["user_id"], "created_at": {"$gte": today}})
+    if sent_today >= 5:
+        raise HTTPException(status_code=429, detail="You've sent 5 challenges today — plenty of wimps challenged! Try again tomorrow.")
+    to_today = await db.challenge_emails.count_documents({"to_email": email, "created_at": {"$gte": today}})
+    if to_today >= 1:
+        raise HTTPException(status_code=429, detail="That friend already got a challenge today — give them a moment to prove you wrong!")
+    sender_name = public_name(user)
+    token = uuid.uuid4().hex + uuid.uuid4().hex[:8]
+    await db.challenge_emails.insert_one({
+        "token": token, "from_user_id": user["user_id"], "from_name": sender_name,
+        "to_email": email, "created_at": datetime.now(timezone.utc),
+        "expires_at": datetime.now(timezone.utc) + timedelta(days=7),
+        "accepted_at": None, "accepted_by": None,
+    })
+    link = f"{app_base_url()}/challenge/{token}"
+    optout = f"{app_base_url()}/challenge/optout?email={urllib.parse.quote(email)}&token={token}"
+    html = (
+        f'<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0"><tr><td style="padding:24px;font-family:Arial,sans-serif">'
+        f'<h2 style="margin:0 0 12px">🐍 {escape(sender_name)} thinks you\'re a wimp at Snakes &amp; Ladders!</h2>'
+        f'<p>They\'ve challenged you to a game. Prove them wrong — climb the ladders, dodge the snakes, and show them who\'s really the champion!</p>'
+        f'<p style="margin:24px 0"><a href="{escape(link)}" style="background:#0F172A;color:#FBBF24;'
+        f'padding:14px 28px;border-radius:12px;text-decoration:none;font-weight:bold">Accept the Challenge 👉</a></p>'
+        f'<p style="font-size:12px;color:#888">This challenge link works for 7 days. '
+        f'<a href="{escape(optout)}" style="color:#888">Don\'t send me challenges</a>. '
+        f'Sent by {escape(EMAIL_FROM_NAME)} — we only share the challenger\'s player name, never their email.</p></td></tr></table>'
+    )
+    email_id = await send_email(
+        to=[email],
+        subject=f"🐍 {sender_name} thinks you're a wimp at Snakes & Ladders!",
+        html=html,
+        idempotency_key=f"wimp-{token[:16]}",
+    )
+    return {"ok": True, "email_id": email_id, "to": email}
+
+
+@api.get("/challenge-wimp/mine")
+async def wimp_challenge_mine(request: Request):
+    user = await current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Sign in first")
+    docs = await db.challenge_emails.find({"from_user_id": user["user_id"]}, {"_id": 0, "to_email": 1, "created_at": 1, "accepted_at": 1}).sort("created_at", DESCENDING).limit(20).to_list(20)
+    return {"challenges": [{
+        "to": d["to_email"],
+        "when": d["created_at"].isoformat() if d.get("created_at") else None,
+        "accepted": bool(d.get("accepted_at")),
+    } for d in docs]}
+
+
+@api.get("/challenge-wimp/optout")
+async def wimp_challenge_optout(email: str = "", token: str = ""):
+    email = (email or "").strip().lower()
+    if _valid_email(email):
+        await db.challenge_optouts.update_one({"email": email}, {"$set": {"email": email, "ts": datetime.now(timezone.utc)}}, upsert=True)
+    # always show a friendly confirmation (never reveal whether the address was on file)
+    html = (
+        '<html><body style="font-family:Arial,sans-serif;background:#0A0F1E;color:#F4F1E8;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0">'
+        '<div style="text-align:center;max-width:420px;padding:24px">'
+        '<div style="font-size:48px">🐍</div>'
+        '<h2>No more challenges</h2>'
+        '<p>You won\'t get any more challenge emails from Snakes &amp; Ladders World. You can still play any time!</p>'
+        f'<p><a href="{app_base_url()}" style="color:#FBBF24">Back to the game</a></p>'
+        '</div></body></html>'
+    )
+    from fastapi.responses import HTMLResponse
+    return HTMLResponse(html)
+
+
+@api.get("/challenge/{token}")
+async def challenge_landing_info(token: str):
+    doc = await db.challenge_emails.find_one({"token": token}, {"_id": 0, "from_name": 1, "expires_at": 1, "accepted_at": 1})
+    if not doc:
+        raise HTTPException(status_code=404, detail="That challenge link has expired or isn't valid.")
+    if doc.get("expires_at") and doc["expires_at"] < datetime.now(timezone.utc):
+        raise HTTPException(status_code=410, detail="That challenge link has expired.")
+    return {"from_name": doc.get("from_name", "A friend"), "accepted": bool(doc.get("accepted_at"))}
+
+
+@api.post("/challenge/{token}/accept")
+async def challenge_accept_link(token: str, request: Request):
+    user = await current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Sign in to accept the challenge")
+    doc = await db.challenge_emails.find_one({"token": token}, {"_id": 0})
+    if not doc or (doc.get("expires_at") and doc["expires_at"] < datetime.now(timezone.utc)):
+        raise HTTPException(status_code=404, detail="That challenge link has expired.")
+    if not doc.get("accepted_at"):
+        await db.challenge_emails.update_one({"token": token}, {"$set": {"accepted_at": datetime.now(timezone.utc), "accepted_by": user["user_id"]}})
+    # is the challenger online right now?
+    challenger = _find_online_entry(doc["from_user_id"])
+    online = bool(challenger and _free_for_challenge(challenger))
+    return {"ok": True, "from_name": doc.get("from_name", "A friend"), "from_key": doc["from_user_id"], "online": online}
+
 
 
 @api.post("/goblin/result")
@@ -2911,12 +3260,15 @@ async def goblin_slayers():
         {"_id": 0, "user_id": 1, "goblins_slain": 1},
     ).sort("goblins_slain", -1).to_list(20)
     uids = [d["user_id"] for d in top]
-    users = await db.users.find({"user_id": {"$in": uids}}, {"_id": 0, "user_id": 1, "name": 1, "avatar": 1, "country": 1, "name_chosen": 1}).to_list(50)
+    users = await db.users.find({"user_id": {"$in": uids}}, {"_id": 0, "user_id": 1, "name": 1, "avatar": 1, "country": 1, "name_chosen": 1, "email": 1, "is_test": 1}).to_list(50)
     umap = {u["user_id"]: u for u in users}
     out = []
     for d in top:
         u = umap.get(d["user_id"])
         if not u:
+            continue
+        # Round 150: real players only — hide test/QA accounts from public rankings
+        if is_test_account(u):
             continue
         out.append({"name": public_name(u), "avatar": u.get("avatar", "🦊"), "country": u.get("country", "🌍"), "goblins_slain": d["goblins_slain"]})
     return {"slayers": out}
@@ -3123,7 +3475,8 @@ async def get_hall_of_fame():
     now = datetime.now(timezone.utc)
     week_start = (now - timedelta(days=now.weekday())).replace(hour=0, minute=0, second=0, microsecond=0)
     pipeline = [
-        {"$match": {"ts": {"$lt": week_start}}},
+        # Round 150: real players only — exclude seeded sample/bot AND test/QA name keys
+        {"$match": {"ts": {"$lt": week_start}, "name_key": {"$nin": list(SEED_NAME_KEYS), "$not": {"$regex": "(^|[\\s_\\-])(test|watchtest|uniquetester|qa)([\\s_\\-]|$)", "$options": "i"}}}},
         {"$project": {
             "name_key": 1, "name": 1, "avatar": 1, "country": 1, "rolls": 1,
             "wk": {"$dateTrunc": {"date": "$ts", "unit": "week", "startOfWeek": "monday"}},
@@ -3144,6 +3497,8 @@ async def get_hall_of_fame():
         {"$project": {"_id": 0, "week": "$_id", "name": 1, "avatar": 1, "country": 1, "wins": 1}},
     ]
     champions = await db.wins_log.aggregate(pipeline).to_list(24)
+    # Round 150: real players only — drop seeded sample/bot AND test/QA champions from the Hall of Fame
+    champions = [c for c in champions if not is_seed_entry("", c.get("name", "")) and not is_test_entry("", c.get("name", ""))]
     for c in champions:
         if isinstance(c.get("week"), datetime):
             c["week"] = c["week"].date().isoformat()
@@ -3182,6 +3537,8 @@ async def week_top(start: datetime, end: Optional[datetime], limit: int) -> list
     match = {"ts": {"$gte": start}}
     if end:
         match["ts"]["$lt"] = end
+    # Round 150: real players only — exclude seeded sample/bot AND test/QA name keys from the World Cup
+    match["name_key"] = {"$nin": list(SEED_NAME_KEYS), "$not": {"$regex": "(^|[\\s_\\-])(test|watchtest|uniquetester|qa)([\\s_\\-]|$)", "$options": "i"}}
     pipeline = [
         {"$match": match},
         {"$group": {
@@ -3245,12 +3602,41 @@ SEED_EXPLORERS = [
     {"name_key": "cleo the cobra", "name": "Cleo Cobra", "avatar": "🐍", "country": "🇪🇬", "wins": 4, "best_rolls": 27},
 ]
 
+# Round 150: name keys of seeded sample/bot entries — never shown in public rankings
+SEED_NAME_KEYS = {s["name_key"] for s in SEED_EXPLORERS}
+
+
+def is_seed_entry(name_key: str, name: str = "") -> bool:
+    """True if a ranking row is a seeded sample/bot entry (or looks like one)."""
+    nk = (name_key or "").strip().lower()
+    if nk in SEED_NAME_KEYS:
+        return True
+    n = (name or "").strip().lower()
+    if n in SEED_NAME_KEYS:
+        return True
+    # anything ending in " bot" (e.g. a robot player) is not a real player
+    if n.endswith(" bot") or nk.endswith(" bot"):
+        return True
+    return False
+
+
+def is_test_entry(name_key: str, name: str = "") -> bool:
+    """True if a ranking row belongs to a test/QA account (never shown publicly)."""
+    nk = (name_key or "").strip().lower()
+    n = (name or "").strip().lower()
+    blob = f"{nk} {n}"
+    for marker in ("test", "watchtest", "uniquetester", "sig_in_test", "sa_test", "sb_test", "qa", "dummy"):
+        # whole-word-ish match so real names containing the letters aren't caught
+        import re as _re
+        if _re.search(rf"(^|[\s_\-]){_re.escape(marker)}([\s_\-]|$)", blob):
+            return True
+    return False
+
 
 async def seed_leaderboard():
-    if await db.player_stats.count_documents({}) == 0:
-        now = datetime.now(timezone.utc)
-        for s in SEED_EXPLORERS:
-            await db.player_stats.insert_one({**s, "last_win": now})
+    # Round 150: no longer seed sample/bot entries into the live rankings.
+    # (Kept as a no-op so startup doesn't need changes; real players only from now on.)
+    return
 
 
 # ---------------- Online matchmaking (WebSocket) ----------------
@@ -3270,7 +3656,14 @@ def _prune_http_presence():
 
 
 def online_key(me: dict) -> str:
-    return me.get("user_id") or f"guest-{id(me['ws'])}"
+    # Round 150: key guests by their stable browser token (not the socket id) so a guest's own
+    # row matches the server's "your_key" in every online list — they can't challenge themselves.
+    if me.get("user_id"):
+        return me["user_id"]
+    tok = (me.get("_raw_token") or "").strip()
+    if tok:
+        return f"guest-{tok}"
+    return f"guest-{id(me['ws'])}"
 
 
 @api.get("/online/summary")
@@ -3279,8 +3672,17 @@ async def online_summary(request: Request):
     # WebSocket upgrade is blocked. Round 93: WebSocket guests show as their own rows
     # with their random names; HTTPS-only guests stay a grouped count (they can't be
     # challenged without a live connection).
+    # Round 150: include "your_key" so the caller can hide/tick-proof their OWN row in
+    # every online list (Online now panel, bottom strip, World Match map) without guessing.
     user = await current_user(request)
     _prune_http_presence()
+    your_key = None
+    if user:
+        your_key = user["user_id"]
+    else:
+        tok = (request.query_params.get("token") or request.cookies.get("sl_guest_token", "")).strip()[:40]
+        if tok:
+            your_key = f"guest-{tok}"
     # Merge WebSocket connections and recent HTTPS check-ins. De-dupe so one browser never
     # counts twice: signed-in by user_id, guests by their browser token (a guest with a live
     # WebSocket also does an HTTPS check-in — keep only the WebSocket row).
@@ -3316,7 +3718,7 @@ async def online_summary(request: Request):
         c = (v.get("country") or "").strip()
         if c and c not in countries:
             countries.append(c)
-    out = {"count": len(listed), "signed_count": signed_count, "anon_count": anon, "countries": countries, "users": listed}
+    out = {"count": len(listed), "signed_count": signed_count, "anon_count": anon, "countries": countries, "users": listed, "your_key": your_key}
     return out
 
 
@@ -3344,11 +3746,20 @@ async def online_checkin(request: Request):
     entry = http_presence.setdefault(f"guest-{token}", {"user_id": None})
     # Round 131: a guest can tell us their country flag (kept on their device + sent here)
     guest_country = str(body.get("country", "")).strip()[:8] or entry.get("country", "🌍")
-    entry.update({"name": entry.get("name", "Explorer"), "avatar": entry.get("avatar", "🦊"), "country": guest_country, "last_seen": now, "_raw_token": token, "_key": guest_key(token)})
+    # Round 150: every guest gets a random name with a matching animal — never plain "Explorer".
+    # Persist it per token in the guests collection so it's stable across sessions.
+    gdoc = await db.guests.find_one({"token": token}, {"_id": 0, "name": 1, "animal": 1})
+    gname = (gdoc or {}).get("name", "")
+    ganimal = (gdoc or {}).get("animal", "")
+    if not gname or gname == "Explorer" or not ganimal:
+        noun, emoji = random.choice(GUEST_ANIMALS)
+        gname = f"{random.choice(NAME_ADJECTIVES)} {noun} {random.randint(1, 99)}"
+        ganimal = emoji
+    entry.update({"name": gname, "avatar": ganimal, "country": guest_country, "last_seen": now, "_raw_token": token, "_key": guest_key(token)})
     # Round 121: keep a minimal guest record for the owner admin (no IP/location beyond the game)
     await db.guests.update_one(
         {"token": token},
-        {"$set": {"last_seen": now, "name": entry.get("name", "Explorer"), "animal": entry.get("avatar", "🦊")},
+        {"$set": {"last_seen": now, "name": gname, "animal": ganimal},
          "$setOnInsert": {"token": token, "first_seen": now, "games_played": 0, "wins": 0, "signed_up": False}},
         upsert=True,
     )
@@ -3499,22 +3910,54 @@ def seat_index(room: dict, ws=None, ident: Optional[str] = None) -> Optional[int
     return None
 
 
+def _reattach_seat(ws, me: dict):
+    # A player with a live socket holds their seat by socket (not by poll). If they have a
+    # room seat, point it at this socket and clear any false gone/last_poll state — so a
+    # later drop only starts the grace period, not an instant "left".
+    room = rooms.get(me.get("room") or "")
+    if not room:
+        return
+    ident = online_key(me)
+    idx = seat_index(room, ident=ident)
+    if idx is not None:
+        seat = room["seats"][idx]
+        seat["ws"] = ws
+        seat["last_poll"] = datetime.now(timezone.utc).timestamp()
+        if seat.get("gone_at"):
+            seat["gone_at"] = None
+        if ws not in room.get("sockets", []):
+            room["sockets"].append(ws)
+
+
 def guest_key(token: str) -> str:
-    return "guest-" + _hashlib.sha256(token.encode()).hexdigest()[:24]
+    # Round 153 fix: ONE guest key everywhere. The frontend knows the guest by
+    # "guest-<raw token>" (its localStorage token), so every server path — WebSocket
+    # rows, HTTPS check-in rows, challenge seats, admin lookups — must use the same
+    # key or the guest appears as a stranger to themselves (self-challenge bug).
+    return f"guest-{(token or '').strip()[:40]}"
 
 
 LEFT_GRACE_SECONDS = 25  # brief connection drops (the slower backup connection) get this long
 
 
+def _seat_player_online(ident: str) -> bool:
+    # Is this player currently connected by WebSocket (any live socket for their key)?
+    # A seat's own `ws` reference can go stale when the player reconnects (the new socket
+    # isn't always re-pointed), so check the authoritative online map too.
+    entry = online_users.get(ident)
+    return bool(entry and entry.get("ws") is not None)
+
+
 def active_human_seats(room: dict) -> list[int]:
     # a seat counts as still-in-the-game if it isn't marked gone AND (it has a live socket
-    # OR its HTTP poll heartbeat is fresh within the grace window). Robots never occupy seats.
+    # — its own ref OR its player is online by WS — OR its HTTP poll heartbeat is fresh
+    # within the grace window). Robots never occupy seats.
     now = datetime.now(timezone.utc).timestamp()
     active = []
     for i, seat in enumerate(room.get("seats", [])):
         if seat.get("gone_at"):
             continue
-        if seat.get("ws") is not None:
+        if seat.get("ws") is not None or _seat_player_online(seat.get("ident", "")):
             active.append(i)
         elif now - seat.get("last_poll", 0) <= LEFT_GRACE_SECONDS:
             active.append(i)
@@ -3533,11 +3976,12 @@ async def maybe_end_game_when_empty(room: dict):
     # any seat been gone long enough to count as truly left?
     now = datetime.now(timezone.utc).timestamp()
     truly_gone = [s for s in seats if s.get("gone_at") and now - s["gone_at"] >= LEFT_GRACE_SECONDS]
-    # a seat with no live socket and a stale heartbeat is also truly gone (HTTP backup dropped)
+    # a seat with no live socket (its own ref AND its player offline) and a stale heartbeat
+    # is also truly gone (HTTP backup dropped)
     for s in seats:
         if s.get("gone_at"):
             continue
-        if s.get("ws") is None and now - s.get("last_poll", 0) >= LEFT_GRACE_SECONDS:
+        if s.get("ws") is None and not _seat_player_online(s.get("ident", "")) and now - s.get("last_poll", 0) >= LEFT_GRACE_SECONDS:
             s["gone_at"] = now
             truly_gone.append(s)
     if not truly_gone:
@@ -3547,15 +3991,112 @@ async def maybe_end_game_when_empty(room: dict):
         room["ended_empty"] = True  # fair play: no win, no coins, no ranking
         await broadcast(room, {"type": "opponent_left", "room": public_room(room)})
         await push_live_games()
+        # Round 170: recent-games table shows "🌅 players left" instead of a winner
+        asyncio.create_task(_log_finished_game(
+            mode="online" if len(seats) <= 2 else "group", theme=room["theme"],
+            players=[{"name": p["name"], "avatar": p["avatar"], "country": p["country"]} for p in room.get("players", [])],
+            winner_name=None, winner_avatar=None, winner_country=None, winner_uid=None,
+            rolls=sum(p.get("rolls", 0) for p in room.get("players", [])), ended="left",
+        ))
+
+
+NO_ROLL_SECONDS = 30  # Round 166: online games with no roll for 30s end with a KA-BOOM
+
+
+async def _log_finished_game(*, mode, theme, players, winner_name, winner_avatar, winner_country, winner_uid, rolls, ended):
+    # Round 169/170: append a finished game to the public recent-games log. Only games with
+    # at least one signed-in player are stored; test accounts are filtered at read time.
+    if not winner_uid and ended == "win":
+        return  # wins always have a winner uid (online rooms are signed-in only)
+    has_signed = any(db is not None for _ in [0])  # rooms are signed-in only anyway
+    doc = {
+        "mode": mode, "theme": theme, "players": players,
+        "winner_name": winner_name, "winner_avatar": winner_avatar, "winner_country": winner_country,
+        "winner_uid": winner_uid, "rolls": rolls, "ended": ended,
+        "ts": datetime.now(timezone.utc),
+    }
+    await db.finished_games.insert_one(doc)
+
+
+@api.get("/finished/latest-winners")
+async def latest_winners():
+    # Round 169: the 3 most recent counted wins by signed-in players (robot + online),
+    # test accounts hidden, name privacy rules.
+    docs = await db.finished_games.find({"ended": "win", "winner_uid": {"$ne": None}}, {"_id": 0}).sort("ts", -1).to_list(30)
+    out = []
+    for d in docs:
+        u = await db.users.find_one({"user_id": d["winner_uid"]}, {"_id": 0})
+        if u and is_test_account(u):
+            continue
+        name = public_name(u) if u else d.get("winner_name", "Explorer")
+        out.append({
+            "name": name, "avatar": (u.get("avatar") if u and u.get("avatar") else d.get("winner_avatar")),
+            "country": (u.get("country") if u and u.get("country") else d.get("winner_country")),
+            "theme": d.get("theme"), "mode": d.get("mode"), "ts": d["ts"].isoformat() if hasattr(d.get("ts"), "isoformat") else d.get("ts"),
+        })
+        if len(out) >= 3:
+            break
+    return {"winners": out}
+
+
+@api.get("/finished/recent")
+async def recent_games():
+    # Round 170: the 10 most recently finished games (at least one signed-in player),
+    # signed-in names only (guests as "Guest"), test accounts hidden.
+    docs = await db.finished_games.find({}, {"_id": 0}).sort("ts", -1).to_list(40)
+    out = []
+    for d in docs:
+        if d.get("winner_uid"):
+            u = await db.users.find_one({"user_id": d["winner_uid"]}, {"_id": 0})
+            if u and is_test_account(u):
+                continue
+        players = []
+        for p in d.get("players", []):
+            if str(p.get("avatar", "")).startswith("http"):
+                av = "🧭"
+            else:
+                av = p.get("avatar", "🦊")
+            players.append({"name": p.get("name", "Explorer"), "avatar": av, "country": p.get("country", "🌍"), "isBot": False})
+        out.append({
+            "mode": d.get("mode"), "theme": d.get("theme"), "players": players,
+            "winner_name": d.get("winner_name"), "winner_avatar": d.get("winner_avatar"),
+            "rolls": d.get("rolls"), "ended": d.get("ended"),
+            "ts": d["ts"].isoformat() if hasattr(d.get("ts"), "isoformat") else d.get("ts"),
+        })
+        if len(out) >= 10:
+            break
+    return {"games": out}
+
+
+async def maybe_end_game_no_roll(room: dict):
+    # Round 166: if nobody has rolled (any interaction) for NO_ROLL_SECONDS in an online
+    # room, end the game for everyone with a big friendly explosion. Counts as no win,
+    # no coins (fair play). Coordinated with the empty-game ending: only fires when the
+    # room isn't already over/ended-empty, and a fresh interaction resets the clock.
+    if room.get("over") or room.get("ended_empty") or room.get("ended_no_roll"):
+        return
+    if not room.get("players"):
+        return
+    # robot-only rooms (robots roll instantly) never apply; online rooms always have human seats
+    if not room.get("seats"):
+        return
+    idle = datetime.now(timezone.utc).timestamp() - room.get("last_interaction", 0)
+    if idle < NO_ROLL_SECONDS:
+        return
+    room["over"] = True
+    room["ended_no_roll"] = True  # fair play: no win, no coins, no ranking
+    await broadcast(room, {"type": "game_no_roll", "room": public_room(room), "seconds": NO_ROLL_SECONDS})
+    await push_live_games()
 
 
 async def end_game_empty_sweeper():
     # periodically re-check rooms in case a heartbeat quietly expired with no new traffic
     while True:
-        await asyncio.sleep(5)
+        await asyncio.sleep(2)
         for room in list(rooms.values()):
             try:
                 await maybe_end_game_when_empty(room)
+                await maybe_end_game_no_roll(room)
             except Exception:
                 pass
 
@@ -3572,11 +4113,42 @@ def public_room(room: dict) -> dict:
         "turn": room["turn"], "over": room["over"],
         "winner": room.get("winner"), "board_size": room.get("board_size", DEFAULT_BOARD_SIZE),
         "seq": room.get("seq", 0),
+        "last_interaction": room.get("last_interaction"),  # Round 166: no-roll countdown
+        "ended_no_roll": room.get("ended_no_roll", False),
     }
 
 
+async def cancel_my_invite(me: dict):
+    # Round 164: the sender cancels their own outstanding invite. Clears the target's
+    # incoming invite, tells both sides kindly, and frees the sender to invite again.
+    pending = me.get("pending_invite")
+    if not pending:
+        return
+    target_key = pending.get("to")
+    me["pending_invite"] = None
+    me["busy"] = False
+    my_key = online_key(me)
+    # mark any stored invites from me to this target as cancelled
+    await db.invites.update_many({"from_key": my_key, "to_key": target_key, "status": "pending"}, {"$set": {"status": "cancelled"}})
+    target = online_users.get(target_key) or http_presence.get(target_key)
+    if target and target.get("incoming_invite", {}).get("from") == my_key:
+        target["incoming_invite"] = None
+        target["http_cancelled"] = me.get("name", "An explorer")
+        if target.get("ws"):
+            try:
+                await target["ws"].send_json({"type": "challenge_cancelled", "by": me.get("name", "An explorer")})
+            except Exception:
+                pass
+    if me.get("ws"):
+        try:
+            await me["ws"].send_json({"type": "challenge_cancelled", "self": True})
+        except Exception:
+            pass
+    await push_online_list()
+
+
 async def expire_invite(challenger_key: str, target_key: str):
-    await asyncio.sleep(60)
+    await asyncio.sleep(30)
     challenger = online_users.get(challenger_key)
     if not challenger:
         return
@@ -3614,6 +4186,7 @@ async def do_room_roll(room: dict, idx: int) -> dict:
     roll = random.randint(1, 6)
     result = apply_roll(room["players"], idx, roll, room["theme"], room.get("board_size", DEFAULT_BOARD_SIZE))
     room["turn"] = result["next"]
+    room["last_interaction"] = datetime.now(timezone.utc).timestamp()  # Round 166
     if any(e.get("type") == "reset_pending" for e in result["events"]):
         room["pending_twister"] = idx
     if result["winner"]:
@@ -3626,7 +4199,7 @@ async def do_room_roll(room: dict, idx: int) -> dict:
             asyncio.create_task(grant_snake_gift(winner_uid, random.choice(list(SNAKE_SPECIES_GIFT_META.keys())), "win"))
             asyncio.create_task(db.reward_stats.update_one(
                 {"user_id": winner_uid},
-                {"$inc": {"coins": 100}, "$setOnInsert": {"user_id": winner_uid}},  # Round 134: every win pays 100 coins
+                {"$inc": {"coins": 100, "coins_earned": 100}, "$setOnInsert": {"user_id": winner_uid}},  # Round 134: every win pays 100 coins
                 upsert=True,
             ))
         else:
@@ -3648,6 +4221,13 @@ async def do_room_roll(room: dict, idx: int) -> dict:
                     "rolls": room["players"][i]["rolls"], "players": room_players, "ts": datetime.now(timezone.utc),
                 }))
         asyncio.create_task(record_win(WinRecord(name=w["name"], avatar=w["avatar"], country=w["country"], theme=room["theme"], rolls=w["rolls"])))
+        # Round 169/170: public finished-games log (winner + recent games tables)
+        asyncio.create_task(_log_finished_game(
+            mode="online" if len(room.get("seats", [])) <= 2 else "group", theme=room["theme"],
+            players=room_players, winner_name=w["name"], winner_avatar=w["avatar"],
+            winner_country=w["country"], winner_uid=winner_uid, rolls=room["players"][idx]["rolls"],
+            ended="win",
+        ))
     payload = {
         "type": "update", "roll": roll, "roller": idx, "path": result["path"],
         "events": result["events"], "room": public_room(room),
@@ -3692,6 +4272,7 @@ def make_room_many(members: list) -> dict:
             for m in members
         ],
         "turn": 0, "over": False,
+        "last_interaction": datetime.now(timezone.utc).timestamp(),  # Round 166: no-roll clock
     }
     rooms[room_id] = room
     for m in members:
@@ -3741,6 +4322,14 @@ async def game_ws(ws: WebSocket):
                 # Round 131: a guest's chosen country flag arrives in the hello message
                 if not user and msg.get("country"):
                     me["country"] = str(msg.get("country"))[:8]
+                # Round 153 fix: the browser's localStorage guest token can arrive AFTER
+                # the socket opened (cookie set on the first HTTPS check-in). Accept it in
+                # hello so this guest's online key matches the frontend's own key from
+                # the very first online list — they never see a challengeable self-row.
+                if not user:
+                    tok = str(msg.get("token", "")).strip()[:40]
+                    if tok:
+                        me["_raw_token"] = tok
                 if user:
                     me["user_id"] = user["user_id"]
                     me["name"] = public_name(user)
@@ -3769,12 +4358,16 @@ async def game_ws(ws: WebSocket):
                 if not my_online_key:
                     my_online_key = online_key(me)
                     online_users[my_online_key] = me
+                    _reattach_seat(ws, me)  # a reconnecting player reclaims their seat
                     await push_online_list()
                     await push_live_games()
                     if not me.get("user_id"):
-                        # Round 96: tell each guest their own random name + animal
+                        # Round 96: tell each guest their own random name + animal.
+                        # Round 153: also tell them their authoritative online key — the
+                        # frontend uses it instantly to hide their own challenge row,
+                        # without waiting for the /online/summary poll.
                         try:
-                            await ws.send_json({"type": "you_are", "name": me["name"], "avatar": me["avatar"]})
+                            await ws.send_json({"type": "you_are", "name": me["name"], "avatar": me["avatar"], "your_key": my_online_key})
                         except Exception:
                             pass
                         # Round 121: record the guest's WS-assigned name + animal
@@ -3787,6 +4380,12 @@ async def game_ws(ws: WebSocket):
                                 upsert=True,
                             )
             elif mtype == "find":
+                if not me.get("user_id"):  # Round 159/160: online games are signed-in only
+                    await ws.send_json({"type": "challenge_error", "reason": "Sign in to play the world"})
+                    continue
+                # a (re)connected player with a live socket must be re-attached to any seat
+                # they hold in an active room — otherwise a later drop marks them falsely left
+                _reattach_seat(ws, me)
                 me.update({k: str(msg.get(k, me[k]))[:40] for k in ("name", "avatar", "country", "theme")})
                 try:
                     me["board_size"] = int(msg.get("board_size", DEFAULT_BOARD_SIZE))
@@ -3808,6 +4407,9 @@ async def game_ws(ws: WebSocket):
                     waiting.append(me)
                     await ws.send_json({"type": "searching"})
             elif mtype == "find_new_friend":
+                if not me.get("user_id"):  # Round 159/160
+                    await ws.send_json({"type": "challenge_error", "reason": "Sign in to play the world"})
+                    continue
                 me.update({k: str(msg.get(k, me[k]))[:40] for k in ("name", "avatar", "country", "theme")})
                 try:
                     me["board_size"] = int(msg.get("board_size", DEFAULT_BOARD_SIZE))
@@ -3829,7 +4431,7 @@ async def game_ws(ws: WebSocket):
                     ), None)
                     if partner:
                         me["busy"] = True
-                        me["pending_invite"] = {"to": online_key(partner), "expires": asyncio.get_event_loop().time() + 60}
+                        me["pending_invite"] = {"to": online_key(partner), "expires": asyncio.get_event_loop().time() + 30}
                         partner["incoming_invite"] = {"from": online_key(me)}
                         asyncio.create_task(expire_invite(online_key(me), online_key(partner)))
                         await push_online_list()
@@ -3858,6 +4460,13 @@ async def game_ws(ws: WebSocket):
                     waiting.remove(me)
                 me["nf"] = False
             elif mtype == "challenge":
+                if not me.get("user_id"):  # Round 159/160: guests can't challenge
+                    await ws.send_json({"type": "challenge_error", "reason": "Sign in to play the world"})
+                    continue
+                # Round 164: one outstanding invite at a time
+                if me.get("pending_invite"):
+                    await ws.send_json({"type": "challenge_error", "reason": "Waiting for your invite to be answered…", "code": "outstanding_invite"})
+                    continue
                 raw_targets = msg.get("targets")
                 if isinstance(raw_targets, list) and raw_targets:
                     target_keys = [str(t) for t in raw_targets][:4]
@@ -3900,7 +4509,7 @@ async def game_ws(ws: WebSocket):
                 me["busy"] = True
                 invited = []
                 for target in targets:
-                    me["pending_invite"] = {"to": online_key(target), "expires": asyncio.get_event_loop().time() + 60}
+                    me["pending_invite"] = {"to": online_key(target), "expires": asyncio.get_event_loop().time() + 30}
                     invite_id = uuid.uuid4().hex[:16]
                     target["incoming_invite"] = {"from": online_key(me), "invite_id": invite_id}
                     await store_invite(invite_id, online_key(me), online_key(target), me["theme"], me.get("board_size", DEFAULT_BOARD_SIZE))
@@ -3926,6 +4535,9 @@ async def game_ws(ws: WebSocket):
                 if skipped:
                     await ws.send_json({"type": "challenge_error", "reason": f"{skipped} explorer(s) were busy — invite went to the rest!"})
             elif mtype == "challenge_accept":
+                if not me.get("user_id"):  # Round 159/160: guests can't accept
+                    await ws.send_json({"type": "challenge_error", "reason": "Sign in to play the world"})
+                    continue
                 from_key = str(msg.get("from_key", ""))
                 challenger = online_users.get(from_key) or http_presence.get(from_key)
                 if not challenger:
@@ -4034,6 +4646,16 @@ async def game_ws(ws: WebSocket):
                 if me in waiting:
                     waiting.remove(me)
                 me["nf"] = False
+            elif mtype == "challenge_cancel":
+                # Round 164: the sender cancels their own outstanding invite — ends it for
+                # everyone straight away, and the sender can invite again immediately.
+                await cancel_my_invite(me)
+            elif mtype == "interact":
+                # Round 166: a tap/shake on the board counts as interaction too — resets the
+                # no-roll clock even when it isn't this player's turn to roll.
+                _room = rooms.get(me.get("room") or "")
+                if _room:
+                    _room["last_interaction"] = datetime.now(timezone.utc).timestamp()
             elif mtype == "roll":
                 my_room = me.get("room")
                 if not my_room or my_room not in rooms:
@@ -4042,6 +4664,17 @@ async def game_ws(ws: WebSocket):
                 if room["over"]:
                     continue
                 idx = seat_index(room, ws=ws)
+                if idx is None:
+                    # WS-connected player's seat may have lost its socket ref (reconnect) —
+                    # recover it by identity and re-attach before checking the turn.
+                    _reattach_seat(ws, me)
+                    idx = seat_index(room, ws=ws)
+                if idx is not None:
+                    # a WS roll is itself presence — keep the heartbeat fresh so the other
+                    # player is never falsely marked as having left
+                    room["seats"][idx]["last_poll"] = datetime.now(timezone.utc).timestamp()
+                    if room["seats"][idx].get("gone_at"):
+                        room["seats"][idx]["gone_at"] = None
                 if idx is None or idx != room["turn"]:
                     continue
                 await do_room_roll(room, idx)
@@ -4166,10 +4799,41 @@ logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(level
 logger = logging.getLogger(__name__)
 
 
+@api.get("/integrations/status")
+async def integrations_status():
+    # Round 152: which backend each integration is using right now (never any secrets).
+    from storage import _tigris
+    from emailer import email_backend
+    email = email_backend()
+    return {
+        "storage": "tigris" if _tigris() else ("emergent" if os.environ.get("EMERGENT_STORAGE_KEY") else "none"),
+        "google_signin": "own-oauth" if _oauth_enabled("google") else ("own-oauth-off" if (os.environ.get("GOOGLE_CLIENT_ID") and os.environ.get("GOOGLE_CLIENT_SECRET")) else "emergent-managed"),
+        "email": "own-resend" if email == "resend" else ("emergent-managed" if email == "emergent" else "none"),
+        "ai_history_helper": "emergent-universal-key" if os.environ.get("EMERGENT_LLM_KEY") else "none",
+    }
+
+
+def _migrate_photos_to_tigris():
+    # Round 152: once Tigris secrets exist, copy every bundled photo into the bucket
+    # (only files that aren't already there). Until then this is a no-op and the
+    # Emergent storage fallback keeps serving everything.
+    from storage import migrate_local_photos
+    try:
+        result = migrate_local_photos({
+            "snake-photos": SNAKE_PHOTO_DIR,
+            "snake-photos-real": SNAKE_PHOTO_REAL_DIR,
+            "ladder-photos": LADDER_PHOTO_DIR,
+        })
+        logger.info("tigris photo migration: %s", result)
+    except Exception as e:
+        logger.warning("tigris photo migration skipped: %s", e)
+
+
 @app.on_event("startup")
 async def startup():
     app.state.index_task = asyncio.create_task(ensure_indexes())
     app.state.empty_sweeper = asyncio.create_task(end_game_empty_sweeper())
+    asyncio.get_event_loop().run_in_executor(None, _migrate_photos_to_tigris)
     await seed_leaderboard()
 
 

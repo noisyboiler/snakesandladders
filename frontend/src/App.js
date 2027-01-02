@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { BrowserRouter, Routes, Route, useLocation, useNavigate } from "react-router-dom";
+import { BrowserRouter, Routes, Route, useLocation, useNavigate, useParams } from "react-router-dom";
 import Lenis from "lenis";
 import { motion, AnimatePresence } from "framer-motion";
 import { Toaster, toast } from "sonner";
@@ -10,7 +10,7 @@ import { WorldMapPicker } from "./components/WorldMapPicker";
 import { BoardSvg } from "./components/BoardSvg";
 import { DiceShaker } from "./components/DiceShaker";
 import { DiceFace } from "./components/DiceFace";
-import { MysteryModal, WinnerDialog, CoinCelebration } from "./components/Overlays";
+import { MysteryModal, WinnerDialog, CoinCelebration, GuestCashInToast } from "./components/Overlays";
 import { Goblin } from "./components/Goblin";
 import { Leaderboard } from "./components/Leaderboard";
 import { WorldCup } from "./components/WorldCup";
@@ -44,7 +44,7 @@ import { THEMES, TOKENS, BOT_NAMES, BOARD_SIZES, COUNTRIES, applyRoll, delay, th
 import { Link } from "react-router-dom";
 import { sfx, setMuted, isMuted } from "./sounds";
 import { useDarkMode } from "./useDarkMode";
-import { Globe, Users, Bot, Sparkles, Play, X, Mail, Maximize, Minimize, Minus, Plus, Lock, Keyboard } from "lucide-react";
+import { Globe, Users, Bot, Sparkles, Play, X, Mail, Maximize, Minimize, Minus, Plus, Lock, Keyboard, Eye, Mic, MicOff } from "lucide-react";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
@@ -69,7 +69,8 @@ function readDecorations() {
 }
 
 function InviteCountdown() {
-  const [left, setLeft] = useState(60);
+  // Round 164: invites wait 30 seconds (was 60)
+  const [left, setLeft] = useState(30);
   useEffect(() => {
     const id = setInterval(() => setLeft((s) => Math.max(0, s - 1)), 1000);
     return () => clearInterval(id);
@@ -78,9 +79,32 @@ function InviteCountdown() {
     <div className="mb-5" data-testid="invite-countdown">
       <div className="text-xs font-bold uppercase tracking-widest on-bright-soft mb-1.5">Answer within {left}s</div>
       <div className="h-3 rounded-full border-[3px] border-slate-900 bg-white overflow-hidden">
-        <div className="h-full bg-emerald-400 transition-all duration-1000" style={{ width: `${(left / 60) * 100}%` }} />
+        <div className="h-full bg-emerald-400 transition-all duration-1000" style={{ width: `${(left / 30) * 100}%` }} />
       </div>
     </div>
+  );
+}
+
+// Round 164: the sender's waiting card — clear countdown, "Cancel invite" button. While
+// this is up, all challenge controls are disabled (one outstanding invite at a time).
+function WaitingInviteCard({ name, left, onCancel }) {
+  return (
+    <motion.div
+      className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 w-[min(92vw,22rem)]"
+      initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 20 }}
+      data-testid="waiting-invite-card"
+    >
+      <div className="bg-white border-[3px] border-slate-900 rounded-2xl p-4 shadow-[0_6px_0_0_rgba(15,23,42,0.9)] text-center">
+        <div className="font-display font-bold text-sm mb-1 on-bright">Waiting for {name}…</div>
+        <div className="text-xs font-bold text-slate-500 mb-2" data-testid="waiting-countdown">{left}s</div>
+        <div className="h-2 rounded-full border-2 border-slate-900 bg-white overflow-hidden mb-3">
+          <div className="h-full bg-amber-300 transition-all duration-1000" style={{ width: `${(left / 30) * 100}%` }} />
+        </div>
+        <button data-testid="cancel-invite-button" onClick={onCancel} className="toy-btn rounded-xl bg-white border-2 border-slate-900 px-4 py-2 font-display font-bold text-xs hover:bg-rose-500 hover:text-white">
+          Cancel invite
+        </button>
+      </div>
+    </motion.div>
   );
 }
 
@@ -136,6 +160,10 @@ function setInviteStore(inv) {
   __inviteStore = inv;
   __inviteSubs.forEach((fn) => { try { fn(inv); } catch (e) {} });
 }
+// Never read WebSocket.OPEN directly: on networks where the constructor is stripped the
+// whole app crashed the moment any readyState check ran (invitee lost the invite card).
+function wsIsOpen(ws) { return !!ws && ws.readyState === 1; }
+function wsGone(ws) { return !ws || ws.readyState > 1; }
 function startChallengeInboxPoller(handlers) {
   __inboxHandlers = handlers; // rebind on every mount — before the early return
   if (__inboxTimer) return;
@@ -149,6 +177,7 @@ function startChallengeInboxPoller(handlers) {
         if (!h) { if (d.invite) __pendingInvite = d.invite; return; }
         if (d.invite && !h.getInvite()) h.setInvite(d.invite);
         if (d.declined) { h.clearChallenging(); toast.info(`${d.declined} can't play right now.`); }
+        if (d.cancelled && h.getInvite && h.getInvite()) { h.setInvite(null); setInviteStore(null); toast.info(`${d.cancelled} cancelled their invite.`); }
         if (d.expired) { h.clearChallenging(); if (h.getInvite()) { h.setInvite(null); setInviteStore(null); toast.info("The game invite timed out."); } }
         if (d.matched) { h.clearChallenging(); if (h.startHttpGame) h.startHttpGame(d.matched); }
         if (d.asked_while_busy) {
@@ -224,25 +253,52 @@ function GoblinSlayers() {
   );
 }
 
-// Round 111: just above the footer, the player's name big and bold with a brave line
-function BraveNameBanner({ user, guestIdentity }) {
+// Round 111: just above the footer, the player's name big and bold with a brave line.
+// Round 163: also lists every guest online right now, each linking to their /join page.
+function guestSlug(name) {
+  return (name || "").trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+}
+
+function BraveNameBanner({ user, guestIdentity, onlineUsers = [] }) {
   const name = user
     ? (() => { try { return localStorage.getItem("slw-player-name") || user.name; } catch (e) { return user.name; } })()
     : guestIdentity?.name;
-  if (!name) return null;
+  const guests = onlineUsers.filter((u) => u.guest);
   const lines = [
     "THE WORLD AWAITS YOUR ROLL!",
     "THE BOARD IS CALLING YOUR NAME!",
     "FORTUNE FAVOURS THE BRAVE ROLLER!",
     "CLIMB HIGH, BRAVE EXPLORER!",
   ];
-  const line = lines[(name.length + (user ? 1 : 0)) % lines.length];
+  if (!name && !guests.length) return null;
+  const line = name ? lines[(name.length + (user ? 1 : 0)) % lines.length] : null;
   return (
     <section className="max-w-7xl mx-auto px-4 sm:px-6 pb-10 text-center" data-testid="brave-name-banner">
-      <div className="font-display font-extrabold text-3xl sm:text-4xl lg:text-5xl tracking-tight">
-        <span className="text-rose-500">{name.toUpperCase()}</span>
-        <span className="text-slate-900"> — {line}</span>
-      </div>
+      {name && (
+        <div className="font-display font-extrabold text-3xl sm:text-4xl lg:text-5xl tracking-tight mb-4">
+          <span className="text-rose-500">{name.toUpperCase()}</span>
+          <span className="text-slate-900"> — {line}</span>
+        </div>
+      )}
+      {guests.length > 0 && (
+        <div data-testid="calling-guests-list">
+          <div className="text-[11px] font-bold uppercase tracking-[0.25em] text-slate-500 mb-3">The board is calling your name!</div>
+          <ul className="flex flex-wrap justify-center gap-2">
+            {guests.map((g, i) => (
+              <li key={g.key || i}>
+                <Link
+                  to={`/join/${guestSlug(g.name)}`}
+                  data-testid={`join-guest-${i}`}
+                  className="inline-flex items-center gap-1.5 rounded-full border-2 border-slate-900 bg-amber-100 px-3 py-1.5 font-display font-bold text-xs text-slate-900 hover:bg-slate-900 hover:text-amber-300 transition-colors"
+                >
+                  <span>{String(g.avatar || "🦊").startsWith("http") ? "🧭" : g.avatar}</span>
+                  <span>{g.name}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </section>
   );
 }
@@ -417,7 +473,7 @@ function MiniBoard() {
   );
 }
 
-function Hero({ onPlay, onQuickStart, onWorldStart }) {
+function Hero({ onPlay, onQuickStart, onWorldStart, onWatchGame, watchableGames = 0 }) {
   return (
     <section className="relative overflow-hidden bg-[#FFFDF7] checker-bg" data-testid="hero-section">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-6 pb-16 sm:pt-8 sm:pb-24 grid lg:grid-cols-2 gap-10 items-center relative">
@@ -464,6 +520,13 @@ function Hero({ onPlay, onQuickStart, onWorldStart }) {
             <button data-testid="quick-start-button" onClick={onQuickStart} className="toy-btn rounded-2xl bg-emerald-400 px-7 py-4 font-display font-bold text-lg hover:bg-slate-900 hover:text-white flex items-center gap-2">
               <Bot size={20} /> Instant Game!
             </button>
+            {/* Round 175: Watch a Game only appears when a live game is on that the player
+                isn't in; the other buttons close the gap when it's hidden */}
+            {watchableGames > 0 && (
+              <button data-testid="watch-game-button" onClick={onWatchGame} className="toy-btn rounded-2xl bg-sky-400 px-7 py-4 font-display font-bold text-lg hover:bg-slate-900 hover:text-white flex items-center gap-2">
+                <Eye size={20} /> Watch a Game
+              </button>
+            )}
           </motion.div>
           <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.1 }} className="mt-3 text-sm font-bold text-slate-500 flex items-center gap-1.5" data-testid="spacebar-hint">
             <Keyboard size={16} className="shrink-0" /> start a game. spacebar or a solid shake rolls the dice. good luck!
@@ -498,11 +561,255 @@ function Hero({ onPlay, onQuickStart, onWorldStart }) {
 }
 
 // ---------------- Setup ----------------
-function Setup({ user, onGoogle, onStart, onOnline, onlineState, onCancelSearch, onMagicRequest, onlineUsers = [], onChallengePlayers, onPasswordAuth, requireGrownup, onPlayRobots, onOpenMap }) {
+function Setup({ user, onGoogle, onStart, onOnline, onlineState, onCancelSearch, onMagicRequest, onlineUsers = [], onChallengePlayers, onPasswordAuth, requireGrownup, onPlayRobots, onOpenMap, onGuestLock }) {
   const [theme, setTheme] = useState("egypt");
   const [mode, setMode] = useState(null); // null until picked | bots | pass | online
   const [count, setCount] = useState(2);
   const [boardLen, setBoardLen] = useState(100);
+  const [picked, setPicked] = useState([]); // Round 72: online players chosen for World Match
+  const togglePick = (key) => setPicked((p) => (p.includes(key) ? p.filter((k) => k !== key) : [...p, key]));
+  const freePlayers = onlineUsers.filter((u) => u.key !== user?.user_id && !u.busy);
+  // Round 162 + 174: locked worlds — wins-based worlds AND the coins-earned reward world
+  const [worldCfg, setWorldCfg] = useState({ always_open: ["classic", "egypt", "japan", "brazil"], unlock_wins: 100, coins_world: "midnight_lake", coins_world_threshold: 1000 });
+  const [coinsEarned, setCoinsEarned] = useState(0);
+  useEffect(() => {
+    fetch(`${API}/worlds/config`).then((r) => (r.ok ? r.json() : null)).then((d) => d && setWorldCfg((c) => ({ ...c, ...d }))).catch(() => {});
+  }, []);
+  useEffect(() => {
+    if (!user) { setCoinsEarned(0); return; }
+    fetch(`${API}/worlds/coins-earned`, { credentials: "include" }).then((r) => (r.ok ? r.json() : null)).then((d) => d && setCoinsEarned(d.coins_earned || 0)).catch(() => {});
+  }, [user]);
+  const wins = (user && typeof user.wins === "number") ? user.wins : 0;
+  const coinsWorldKey = worldCfg.coins_world || "midnight_lake";
+  const coinsWorldUnlocked = !!user && coinsEarned >= (worldCfg.coins_world_threshold || 1000);
+  const baseUnlocked = user
+    ? (wins > worldCfg.unlock_wins ? Object.keys(THEMES) : worldCfg.always_open)
+    : worldCfg.always_open; // guests see the non-default worlds locked too (with the sign-in teaser)
+  const unlockedThemes = coinsWorldUnlocked && !baseUnlocked.includes(coinsWorldKey) ? [...baseUnlocked, coinsWorldKey] : baseUnlocked;
+
+  return (
+    <section id="play" className="max-w-7xl mx-auto px-4 sm:px-6 py-16" data-testid="setup-section">
+      <motion.div initial={{ opacity: 0, y: 30 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-80px" }} transition={{ duration: 0.6 }}>
+        {!user && <div className="text-xs font-bold uppercase tracking-[0.25em] text-slate-500 mb-2">Step 1 · Sign in</div>}
+        {!user && <h2 className="font-display font-extrabold text-2xl sm:text-3xl lg:text-4xl tracking-tight mb-2">Join the World Expedition</h2>}
+        {!user && (
+          <p className="font-semibold text-slate-600 text-sm mb-6 max-w-2xl" data-testid="join-expedition-note">
+            To play others, we need just the most basic of your private details. Read our{" "}
+            <Link to="/fair-play" data-testid="note-terms-link" className="font-bold text-emerald-700 underline hover:text-slate-900">terms</Link>,{" "}
+            <Link to="/privacy" data-testid="note-privacy-link" className="font-bold text-emerald-700 underline hover:text-slate-900">privacy</Link>{" "}
+            and <Link to="/values" data-testid="note-values-link" className="font-bold text-emerald-700 underline hover:text-slate-900">values</Link>{" "}
+            to understand better. <Link to="/contact" data-testid="note-contact-link" className="font-bold text-emerald-700 underline hover:text-slate-900">Contact us</Link> too.
+            Thank you if you choose to join the fun. You can{" "}
+            <button data-testid="note-play-robots-button" onClick={onPlayRobots} className="font-bold text-emerald-700 underline hover:text-slate-900">play robots</button>{" "}
+            if you prefer to stay anonymous; no hard feelings.
+          </p>
+        )}
+        {!user && <div className="mb-12"><SigninCards user={user} onGoogle={onGoogle} onMagicRequest={onMagicRequest} onPasswordAuth={onPasswordAuth} requireGrownup={requireGrownup} /></div>}
+        {/* Round 83: a small, calm note about why there's no Meta sign-in (our choice/opinion) */}
+        {!user && (
+          <p className="text-xs font-medium text-slate-500 -mt-8 mb-12 max-w-2xl" data-testid="no-meta-note">
+            <span className="font-bold text-slate-600">Why no Facebook or Instagram sign-in?</span>{" "}
+            We've chosen not to offer Meta sign-in because we disagree with how Meta's fees and taxes treat artists and creators.{" "}
+            <Link to="/values" data-testid="values-link" className="font-bold text-emerald-700 underline hover:text-slate-900">Read our values →</Link>
+          </p>
+        )}
+        <div className="text-xs font-bold uppercase tracking-[0.25em] text-slate-500 mb-2">{user ? "Step 1 · Pick your world" : "Step 2 · Pick your world"}</div>
+        <h2 className="font-display font-extrabold text-2xl sm:text-3xl lg:text-4xl tracking-tight mb-6">Choose a Board Theme</h2>
+        <div className="mb-12">
+          <ThemePicker
+            value={theme}
+            isGuest={!user}
+            unlockedThemes={unlockedThemes}
+            unlockWins={worldCfg.unlock_wins}
+            wins={wins}
+            coinsWorld={coinsWorldKey}
+            coinsWorldThreshold={worldCfg.coins_world_threshold || 1000}
+            coinsEarned={coinsEarned}
+            onLockedTap={(t) => {
+              if (!user) { onGuestLock && onGuestLock(`${t.name}`); return; }
+              if (t.key === coinsWorldKey) {
+                toast.info(`🔒 ${t.name} unlocks at ${worldCfg.coins_world_threshold || 1000} coins earned — you have ${coinsEarned}! Keep playing!`, { duration: 5000 });
+                return;
+              }
+              toast.info(`🔒 ${t.name} unlocks at more than ${worldCfg.unlock_wins} wins — you have ${wins}! Keep climbing!`, { duration: 5000 });
+            }}
+            onChange={(t) => {
+              setTheme(t);
+              setTimeout(() => {
+                document.querySelector('[data-testid="player-mode-select"]')?.scrollIntoView({ behavior: "smooth", block: "center" });
+              }, 150);
+            }}
+          />
+        </div>
+
+        <div className="text-xs font-bold uppercase tracking-[0.25em] text-slate-500 mb-2">{user ? "Step 2 · Who's playing?" : "Step 3 · Who's playing?"}</div>
+        <h2 className="font-display font-extrabold text-2xl sm:text-3xl lg:text-4xl tracking-tight mb-6">Game Mode</h2>
+        <div className="grid sm:grid-cols-3 gap-4 mb-8" data-testid="player-mode-select">
+          {[
+            { key: "bots", icon: <Bot size={26} />, title: "vs Robot Players", desc: "Play with 1-9 computer robots — not real humans" },
+            { key: "pass", icon: <Users size={26} />, title: "Play with Friends on This Device", desc: "2-10 players on this device" },
+            { key: "online", icon: <Globe size={26} />, title: "World Match", desc: "Live match with real human beings somewhere on Earth" },
+          ].map((m) => (
+            <button
+              key={m.key}
+              data-testid={`mode-${m.key}`}
+              onClick={() => {
+                sfx.click();
+                // Round 160 (+ adjustment): robots and same-device friend games are open to
+                // guests — only World Match (online) needs sign-in.
+                if (!user && m.key === "online") { onGuestLock && onGuestLock("World Match"); return; }
+                setMode(m.key);
+                if (m.key === "online" && onOpenMap) onOpenMap();
+              }}
+              className={`toy-card rounded-2xl p-5 text-left ${mode === m.key ? "bg-emerald-400 ring-4 ring-slate-900 shadow-[0_0_0_3px_rgba(52,211,153,0.5)]" : "bg-white"}`}
+              data-selected={mode === m.key ? "true" : undefined}
+            >
+              <div className="w-11 h-11 rounded-xl border-[3px] border-slate-900 bg-sky-200 flex items-center justify-center mb-3">{m.icon}</div>
+              <div className="font-display font-bold text-lg">{m.title}</div>
+              <div className="text-sm text-slate-600 font-medium">{m.desc}</div>
+            </button>
+          ))}
+        </div>
+
+        {mode === "bots" && user && (
+          <div className="mb-8" data-testid="robot-count-select">
+            <div className="font-display font-bold mb-3">How many robots?</div>
+            <div className="flex gap-2 flex-wrap">
+              {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => (
+                <button
+                  key={n}
+                  data-testid={`robot-count-${n}`}
+                  onClick={() => { sfx.click(); setCount(n + 1); }}
+                  className={`toy-btn rounded-xl w-14 h-14 font-display font-bold text-xl ${count === n + 1 ? "bg-emerald-400 text-slate-900 ring-4 ring-slate-900 scale-110 shadow-[0_0_0_3px_rgba(52,211,153,0.5)]" : "bg-white hover:bg-amber-300"}`}
+                  data-selected={count === n + 1 ? "true" : undefined}
+                >
+                  {n}
+                </button>
+              ))}
+            </div>
+            <p className="text-xs font-semibold text-slate-500 mt-2">You + the robots = {count} players on the board</p>
+          </div>
+        )}
+
+        {mode === "pass" && ( /* Round 160 adjustment: guests can pick the player count for same-device friend games */
+          <div className="mb-8" data-testid="player-count-select">
+            <div className="font-display font-bold mb-3">How many players?</div>
+            <div className="flex gap-2 flex-wrap">
+              {[2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => (
+                <button
+                  key={n}
+                  data-testid={`player-count-${n}`}
+                  onClick={() => { sfx.click(); setCount(n); }}
+                  className={`toy-btn rounded-xl w-14 h-14 font-display font-bold text-xl ${count === n ? "bg-emerald-400 text-slate-900 ring-4 ring-slate-900 scale-110 shadow-[0_0_0_3px_rgba(52,211,153,0.5)]" : "bg-white hover:bg-amber-300"}`}
+                  data-selected={count === n ? "true" : undefined}
+                >
+                  {n}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {mode && user && (
+          <div className="mb-8" data-testid="board-length-select">
+            <div className="font-display font-bold mb-3">How many squares on the board?</div>
+            <div className="flex gap-2 flex-wrap">
+              {BOARD_SIZES.map((n) => (
+                <button
+                  key={n}
+                  data-testid={`board-length-${n}`}
+                  onClick={() => { sfx.click(); setBoardLen(n); }}
+                  className={`toy-btn rounded-xl w-14 h-14 font-display font-bold text-lg ${boardLen === n ? "bg-emerald-400 text-slate-900 ring-4 ring-slate-900 scale-110 shadow-[0_0_0_3px_rgba(52,211,153,0.5)]" : "bg-white hover:bg-amber-300"}`}
+                  data-selected={boardLen === n ? "true" : undefined}
+                >
+                  {n}
+                </button>
+              ))}
+            </div>
+            <p className="text-xs font-semibold text-slate-500 mt-2" data-testid="board-length-hint">
+              {boardLen === 100 ? "The classic full race to square 100!" : `A shorter race to square ${boardLen} — great for quick games!`}
+            </p>
+          </div>
+        )}
+
+        {mode === "online" && user && onlineState !== "searching" && (
+          <div className="mb-6 border-[3px] border-slate-900 bg-white p-4" data-testid="online-player-picker">
+            <div className="text-xs font-bold uppercase tracking-[0.25em] text-slate-500 mb-2">Pick who to play with</div>
+            <p className="text-sm font-semibold text-slate-600 mb-3">Choose anyone online who isn't in a game — one or several — or use a random match below.</p>
+            {freePlayers.length === 0 ? (
+              <p className="font-semibold text-slate-500 text-sm" data-testid="no-free-players">No free explorers online right now — try a random match!</p>
+            ) : (
+              <div className="space-y-1.5 max-h-[220px] overflow-y-auto mb-3" data-testid="online-picker-list">
+                {onlineUsers.filter((u) => u.key !== user?.user_id).map((u, i) => {
+                  const isPicked = picked.includes(u.key);
+                  const locked = !!u.guest; // Round 159/160: guests can't be picked — sign-in to play online
+                  return (
+                    <div key={u.key || i} className={`flex items-center gap-2 border-2 px-2.5 py-1.5 ${u.busy ? "border-slate-900/15 bg-slate-100 opacity-60" : isPicked ? "border-slate-900 bg-emerald-100" : "border-slate-900/20 bg-slate-50"}`} data-testid={`picker-player-${i}`}>
+                      {!u.busy && !locked ? (
+                        <button data-testid={`picker-select-${i}`} onClick={() => togglePick(u.key)} aria-label={`Pick ${u.name}`} className={`w-5 h-5 shrink-0 border-2 border-slate-900 flex items-center justify-center font-bold text-xs ${isPicked ? "bg-emerald-400" : "bg-white hover:bg-emerald-100"}`}>{isPicked ? "✓" : ""}</button>
+                      ) : <span className="w-5 shrink-0" />}
+                      <span className="text-lg shrink-0">{String(u.avatar || "🦊").startsWith("http") ? "🧭" : u.avatar}</span>
+                      <div className="flex-1 min-w-0">
+                        <div className="font-display font-bold text-sm truncate flex items-center gap-1">{u.name}{locked && <span className="text-[8px] font-extrabold bg-slate-200 text-slate-600 px-1 py-px rounded" data-testid={`guest-tag-${i}`}>GUEST</span>}</div>
+                        <div className="text-[10px] font-semibold text-slate-500">{locked ? "Guests must sign in to play online" : <>{flagOf(u.country)}{u.busy ? " · 🎮 in a game" : ""}</>}</div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+            {picked.length > 0 && (
+              <button data-testid="start-with-picked-button" onClick={() => onChallengePlayers(theme, picked, boardLen)} className="toy-btn w-full bg-slate-900 text-amber-300 px-6 py-3 font-display font-bold hover:bg-emerald-500 hover:text-white">
+                ⚔️ Start game with {picked.length} explorer{picked.length === 1 ? "" : "s"}!
+              </button>
+            )}
+          </div>
+        )}
+
+        {onlineState === "searching" ? (
+          <div className="flex items-center gap-4 flex-wrap" data-testid="online-searching">
+            <div className="toy-card rounded-2xl bg-sky-100 px-6 py-4 flex items-center gap-3">
+              <div className="spin-slow"><Globe size={22} /></div>
+              <span className="font-display font-bold">Searching the world for a rival explorer...</span>
+            </div>
+            <button data-testid="cancel-search-button" onClick={onCancelSearch} className="toy-btn rounded-xl bg-white px-4 py-3 font-display font-bold hover:bg-rose-500 hover:text-white flex items-center gap-2">
+              <X size={18} /> Cancel
+            </button>
+          </div>
+        ) : (
+          <div className="flex flex-wrap gap-3">
+            <button
+              data-testid="start-game-button"
+              onClick={() => {
+                if (!mode) { toast.error("Pick a game mode first — robots, play with friends, or world match!"); return; }
+                // Round 160 (+ adjustment): guests can play robots (instant) and same-device
+                // friend games; only online World Match needs sign-in.
+                if (!user && mode === "online") { onGuestLock && onGuestLock("World Match"); return; }
+                if (!user && mode === "bots") { onPlayRobots(); return; } // guest: instant robot game, no custom options
+                mode === "online" ? onOnline(theme, user, false, boardLen) : onStart(theme, mode, count, boardLen);
+              }}
+              className="toy-btn rounded-2xl bg-emerald-400 px-8 py-4 font-display font-bold text-xl hover:bg-slate-900 hover:text-white flex items-center justify-center gap-2 w-full"
+            >
+              <Sparkles size={22} /> {mode === "online" ? "Find a World Rival" : "Start Game!"}
+            </button>
+            {mode === "online" && (
+              <button
+                data-testid="new-friend-match-button"
+                onClick={() => onOnline(theme, user, true, boardLen)}
+                className="toy-btn rounded-2xl bg-violet-400 px-8 py-4 font-display font-bold text-xl hover:bg-slate-900 hover:text-white flex items-center gap-2"
+              >
+                🌍 New Friend Match
+              </button>
+            )}
+          </div>
+        )}
+      </motion.div>
+    </section>
+  );
+}
+
+// ---------------- Sign-in cards (shared by the setup section and the guest lock popup) ----------------
+function SigninCards({ user, onGoogle, onMagicRequest, onPasswordAuth, requireGrownup }) {
   const [magicEmail, setMagicEmail] = useState("");
   const [pwMode, setPwMode] = useState("signin"); // signin | signup
   const [pwName, setPwName] = useState("");
@@ -512,9 +819,9 @@ function Setup({ user, onGoogle, onStart, onOnline, onlineState, onCancelSearch,
   const [forgotSent, setForgotSent] = useState(false);
   const [oauthProviders, setOauthProviders] = useState([]);
   useEffect(() => {
-    // Round 85: free OAuth sign-ins appear only when their secrets are set.
     fetch(`${API}/auth/oauth/providers`).then((r) => (r.ok ? r.json() : null)).then((d) => d && setOauthProviders(d.providers || [])).catch(() => {});
   }, []);
+  const googleOAuthReady = oauthProviders.includes("google");
 
   const onForgot = async () => {
     if (!pwEmail.includes("@")) { toast.error("Enter your email above first, then tap Forgot password"); return; }
@@ -530,9 +837,6 @@ function Setup({ user, onGoogle, onStart, onOnline, onlineState, onCancelSearch,
       toast.error("Couldn't send the reset link — try again!");
     }
   };
-  const [picked, setPicked] = useState([]); // Round 72: online players chosen for World Match
-  const togglePick = (key) => setPicked((p) => (p.includes(key) ? p.filter((k) => k !== key) : [...p, key]));
-  const freePlayers = onlineUsers.filter((u) => u.key !== user?.user_id && !u.busy);
   const [magicSending, setMagicSending] = useState(false);
   const [magicSent, setMagicSent] = useState(false);
 
@@ -556,7 +860,6 @@ function Setup({ user, onGoogle, onStart, onOnline, onlineState, onCancelSearch,
     setPwBusy(false);
   };
 
-  // ---- Round 85: free OAuth helpers ----
   const OAUTH_META = {
     microsoft: { label: "Microsoft", bg: "bg-[#2F2F2F]", icon: "⊞" },
     discord: { label: "Discord", bg: "bg-[#5865F2]", icon: "◉" },
@@ -566,7 +869,7 @@ function Setup({ user, onGoogle, onStart, onOnline, onlineState, onCancelSearch,
   };
 
   const oauthSignin = async (pid) => {
-    if (requireGrownup && !requireGrownup()) return; // same grown-up check as other sign-ins
+    if (requireGrownup && !requireGrownup()) return;
     sfx.click();
     const redirectUri = `${window.location.origin}/auth/oauth/callback/${pid}`;
     const res = await fetch(`${API}/auth/oauth/${pid}/start`, {
@@ -582,26 +885,9 @@ function Setup({ user, onGoogle, onStart, onOnline, onlineState, onCancelSearch,
   };
 
   return (
-    <section id="play" className="max-w-7xl mx-auto px-4 sm:px-6 py-16" data-testid="setup-section">
-      <motion.div initial={{ opacity: 0, y: 30 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-80px" }} transition={{ duration: 0.6 }}>
-        {!user && <div className="text-xs font-bold uppercase tracking-[0.25em] text-slate-500 mb-2">Step 1 · Sign in</div>}
-        {!user && <h2 className="font-display font-extrabold text-2xl sm:text-3xl lg:text-4xl tracking-tight mb-2">Join the World Expedition</h2>}
-        {!user && (
-          <p className="font-semibold text-slate-600 text-sm mb-6 max-w-2xl" data-testid="join-expedition-note">
-            To play others, we need just the most basic of your private details. Read our{" "}
-            <Link to="/fair-play" data-testid="note-terms-link" className="font-bold text-emerald-700 underline hover:text-slate-900">terms</Link>,{" "}
-            <Link to="/privacy" data-testid="note-privacy-link" className="font-bold text-emerald-700 underline hover:text-slate-900">privacy</Link>{" "}
-            and <Link to="/values" data-testid="note-values-link" className="font-bold text-emerald-700 underline hover:text-slate-900">values</Link>{" "}
-            to understand better. <Link to="/contact" data-testid="note-contact-link" className="font-bold text-emerald-700 underline hover:text-slate-900">Contact us</Link> too.
-            Thank you if you choose to join the fun. You can{" "}
-            <button data-testid="note-play-robots-button" onClick={onPlayRobots} className="font-bold text-emerald-700 underline hover:text-slate-900">play robots</button>{" "}
-            if you prefer to stay anonymous; no hard feelings.
-          </p>
-        )}
-        {!user && (
-        <>
+    <>
         <div className="grid sm:grid-cols-2 gap-4 mb-4">
-          {oauthProviders.map((pid) => (
+          {oauthProviders.filter((pid) => pid !== "google").map((pid) => (
             <button key={pid} data-testid={`oauth-${pid}-button`} onClick={() => oauthSignin(pid)} className="toy-card rounded-2xl bg-white p-5 text-left flex items-center gap-4">
               <div className={`w-11 h-11 rounded-xl border-[3px] border-slate-900 ${OAUTH_META[pid]?.bg || "bg-slate-700"} flex items-center justify-center text-white font-extrabold text-lg shrink-0`}>{OAUTH_META[pid]?.icon || "•"}</div>
               <div>
@@ -612,7 +898,7 @@ function Setup({ user, onGoogle, onStart, onOnline, onlineState, onCancelSearch,
           ))}
         </div>
         <div className="grid sm:grid-cols-2 gap-4 mb-4">
-          <button data-testid="google-signin-button" onClick={onGoogle} className="toy-card rounded-2xl bg-white p-6 text-left flex items-center gap-4 w-full min-w-0">
+          <button data-testid="google-signin-button" onClick={googleOAuthReady ? () => oauthSignin("google") : onGoogle} className="toy-card rounded-2xl bg-white p-6 text-left flex items-center gap-4 w-full min-w-0">
             <div className="w-12 h-12 rounded-xl border-[3px] border-slate-900 bg-white flex items-center justify-center shrink-0">
               <svg width="24" height="24" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.1c-.22-.66-.35-1.36-.35-2.1s.13-1.44.35-2.1V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l3.66-2.84z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
             </div>
@@ -722,189 +1008,30 @@ function Setup({ user, onGoogle, onStart, onOnline, onlineState, onCancelSearch,
             </div>
           </div>
         </div>
-        </>
-        )}
-        {/* Round 83: a small, calm note about why there's no Meta sign-in (our choice/opinion) */}
-        {!user && (
-          <p className="text-xs font-medium text-slate-500 -mt-8 mb-12 max-w-2xl" data-testid="no-meta-note">
-            <span className="font-bold text-slate-600">Why no Facebook or Instagram sign-in?</span>{" "}
-            We've chosen not to offer Meta sign-in because we disagree with how Meta's fees and taxes treat artists and creators.{" "}
-            <Link to="/values" data-testid="values-link" className="font-bold text-emerald-700 underline hover:text-slate-900">Read our values →</Link>
-          </p>
-        )}
-        <div className="text-xs font-bold uppercase tracking-[0.25em] text-slate-500 mb-2">{user ? "Step 1 · Pick your world" : "Step 2 · Pick your world"}</div>
-        <h2 className="font-display font-extrabold text-2xl sm:text-3xl lg:text-4xl tracking-tight mb-6">Choose a Board Theme</h2>
-        <div className="mb-12">
-          <ThemePicker value={theme} onChange={(t) => {
-            setTheme(t);
-            setTimeout(() => {
-              document.querySelector('[data-testid="player-mode-select"]')?.scrollIntoView({ behavior: "smooth", block: "center" });
-            }, 150);
-          }} />
-        </div>
-
-        <div className="text-xs font-bold uppercase tracking-[0.25em] text-slate-500 mb-2">{user ? "Step 2 · Who's playing?" : "Step 3 · Who's playing?"}</div>
-        <h2 className="font-display font-extrabold text-2xl sm:text-3xl lg:text-4xl tracking-tight mb-6">Game Mode</h2>
-        <div className="grid sm:grid-cols-3 gap-4 mb-8" data-testid="player-mode-select">
-          {[
-            { key: "bots", icon: <Bot size={26} />, title: "vs Robot Players", desc: "Play with 1-9 computer robots — not real humans" },
-            { key: "pass", icon: <Users size={26} />, title: "Play with Friends on This Device", desc: "2-10 players on this device" },
-            { key: "online", icon: <Globe size={26} />, title: "World Match", desc: "Live match with real human beings somewhere on Earth" },
-          ].map((m) => (
-            <button
-              key={m.key}
-              data-testid={`mode-${m.key}`}
-              onClick={() => { sfx.click(); setMode(m.key); if (m.key === "online" && onOpenMap) onOpenMap(); }}
-              className={`toy-card rounded-2xl p-5 text-left ${mode === m.key ? "bg-emerald-400 ring-4 ring-slate-900 shadow-[0_0_0_3px_rgba(52,211,153,0.5)]" : "bg-white"}`}
-              data-selected={mode === m.key ? "true" : undefined}
-            >
-              <div className="w-11 h-11 rounded-xl border-[3px] border-slate-900 bg-sky-200 flex items-center justify-center mb-3">{m.icon}</div>
-              <div className="font-display font-bold text-lg">{m.title}</div>
-              <div className="text-sm text-slate-600 font-medium">{m.desc}</div>
-            </button>
-          ))}
-        </div>
-
-        {mode === "bots" && (
-          <div className="mb-8" data-testid="robot-count-select">
-            <div className="font-display font-bold mb-3">How many robots?</div>
-            <div className="flex gap-2 flex-wrap">
-              {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => (
-                <button
-                  key={n}
-                  data-testid={`robot-count-${n}`}
-                  onClick={() => { sfx.click(); setCount(n + 1); }}
-                  className={`toy-btn rounded-xl w-14 h-14 font-display font-bold text-xl ${count === n + 1 ? "bg-emerald-400 text-slate-900 ring-4 ring-slate-900 scale-110 shadow-[0_0_0_3px_rgba(52,211,153,0.5)]" : "bg-white hover:bg-amber-300"}`}
-                  data-selected={count === n + 1 ? "true" : undefined}
-                >
-                  {n}
-                </button>
-              ))}
-            </div>
-            <p className="text-xs font-semibold text-slate-500 mt-2">You + the robots = {count} players on the board</p>
-          </div>
-        )}
-
-        {mode === "pass" && (
-          <div className="mb-8" data-testid="player-count-select">
-            <div className="font-display font-bold mb-3">How many players?</div>
-            <div className="flex gap-2 flex-wrap">
-              {[2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => (
-                <button
-                  key={n}
-                  data-testid={`player-count-${n}`}
-                  onClick={() => { sfx.click(); setCount(n); }}
-                  className={`toy-btn rounded-xl w-14 h-14 font-display font-bold text-xl ${count === n ? "bg-emerald-400 text-slate-900 ring-4 ring-slate-900 scale-110 shadow-[0_0_0_3px_rgba(52,211,153,0.5)]" : "bg-white hover:bg-amber-300"}`}
-                  data-selected={count === n ? "true" : undefined}
-                >
-                  {n}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {mode && (
-          <div className="mb-8" data-testid="board-length-select">
-            <div className="font-display font-bold mb-3">How many squares on the board?</div>
-            <div className="flex gap-2 flex-wrap">
-              {BOARD_SIZES.map((n) => (
-                <button
-                  key={n}
-                  data-testid={`board-length-${n}`}
-                  onClick={() => { sfx.click(); setBoardLen(n); }}
-                  className={`toy-btn rounded-xl w-14 h-14 font-display font-bold text-lg ${boardLen === n ? "bg-emerald-400 text-slate-900 ring-4 ring-slate-900 scale-110 shadow-[0_0_0_3px_rgba(52,211,153,0.5)]" : "bg-white hover:bg-amber-300"}`}
-                  data-selected={boardLen === n ? "true" : undefined}
-                >
-                  {n}
-                </button>
-              ))}
-            </div>
-            <p className="text-xs font-semibold text-slate-500 mt-2" data-testid="board-length-hint">
-              {boardLen === 100 ? "The classic full race to square 100!" : `A shorter race to square ${boardLen} — great for quick games!`}
-            </p>
-          </div>
-        )}
-
-        {mode === "online" && user && onlineState !== "searching" && (
-          <div className="mb-6 border-[3px] border-slate-900 bg-white p-4" data-testid="online-player-picker">
-            <div className="text-xs font-bold uppercase tracking-[0.25em] text-slate-500 mb-2">Pick who to play with</div>
-            <p className="text-sm font-semibold text-slate-600 mb-3">Choose anyone online who isn't in a game — one or several — or use a random match below.</p>
-            {freePlayers.length === 0 ? (
-              <p className="font-semibold text-slate-500 text-sm" data-testid="no-free-players">No free explorers online right now — try a random match!</p>
-            ) : (
-              <div className="space-y-1.5 max-h-[220px] overflow-y-auto mb-3" data-testid="online-picker-list">
-                {onlineUsers.filter((u) => u.key !== user?.user_id).map((u, i) => {
-                  const isPicked = picked.includes(u.key);
-                  return (
-                    <div key={u.key || i} className={`flex items-center gap-2 border-2 px-2.5 py-1.5 ${u.busy ? "border-slate-900/15 bg-slate-100 opacity-60" : isPicked ? "border-slate-900 bg-emerald-100" : "border-slate-900/20 bg-slate-50"}`} data-testid={`picker-player-${i}`}>
-                      {!u.busy ? (
-                        <button data-testid={`picker-select-${i}`} onClick={() => togglePick(u.key)} aria-label={`Pick ${u.name}`} className={`w-5 h-5 shrink-0 border-2 border-slate-900 flex items-center justify-center font-bold text-xs ${isPicked ? "bg-emerald-400" : "bg-white hover:bg-emerald-100"}`}>{isPicked ? "✓" : ""}</button>
-                      ) : <span className="w-5 shrink-0" />}
-                      <span className="text-lg shrink-0">{String(u.avatar || "🦊").startsWith("http") ? "🧭" : u.avatar}</span>
-                      <div className="flex-1 min-w-0">
-                        <div className="font-display font-bold text-sm truncate">{u.name}</div>
-                        <div className="text-[10px] font-semibold text-slate-500">{flagOf(u.country)}{u.busy ? " · 🎮 in a game" : ""}</div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-            {picked.length > 0 && (
-              <button data-testid="start-with-picked-button" onClick={() => onChallengePlayers(theme, picked, boardLen)} className="toy-btn w-full bg-slate-900 text-amber-300 px-6 py-3 font-display font-bold hover:bg-emerald-500 hover:text-white">
-                ⚔️ Start game with {picked.length} explorer{picked.length === 1 ? "" : "s"}!
-              </button>
-            )}
-          </div>
-        )}
-
-        {onlineState === "searching" ? (
-          <div className="flex items-center gap-4 flex-wrap" data-testid="online-searching">
-            <div className="toy-card rounded-2xl bg-sky-100 px-6 py-4 flex items-center gap-3">
-              <div className="spin-slow"><Globe size={22} /></div>
-              <span className="font-display font-bold">Searching the world for a rival explorer...</span>
-            </div>
-            <button data-testid="cancel-search-button" onClick={onCancelSearch} className="toy-btn rounded-xl bg-white px-4 py-3 font-display font-bold hover:bg-rose-500 hover:text-white flex items-center gap-2">
-              <X size={18} /> Cancel
-            </button>
-          </div>
-        ) : (
-          <div className="flex flex-wrap gap-3">
-            <button
-              data-testid="start-game-button"
-              onClick={() => {
-                if (!mode) { toast.error("Pick a game mode first — robots, play with friends, or world match!"); return; }
-                mode === "online" ? onOnline(theme, user, false, boardLen) : onStart(theme, mode, count, boardLen);
-              }}
-              className="toy-btn rounded-2xl bg-emerald-400 px-8 py-4 font-display font-bold text-xl hover:bg-slate-900 hover:text-white flex items-center justify-center gap-2 w-full"
-            >
-              <Sparkles size={22} /> {mode === "online" ? "Find a World Rival" : "Start Game!"}
-            </button>
-            {mode === "online" && (
-              <button
-                data-testid="new-friend-match-button"
-                onClick={() => onOnline(theme, user, true, boardLen)}
-                className="toy-btn rounded-2xl bg-violet-400 px-8 py-4 font-display font-bold text-xl hover:bg-slate-900 hover:text-white flex items-center gap-2"
-              >
-                🌍 New Friend Match
-              </button>
-            )}
-          </div>
-        )}
-      </motion.div>
-    </section>
+    </>
   );
 }
 
 // ---------------- Game screen ----------------
-function buildPlayers(mode, count, userName, goblin = false) {
+// Round 165: silly child-friendly names for instant-game players (humans and robots)
+const SILLY_ADJECTIVES = ["Wobbly", "Captain", "Sir", "Bouncy", "Sneaky", "Giggly", "Dizzy", "Mighty", "Zany", "Cheeky", "Fuzzy", "Jolly"];
+const SILLY_NOUNS = ["Pickle", "Noodle", "Sneezalot", "Wombat", "Penguin", "Biscuit", "Waffles", "Muffin", "Socks", "Banana", "Potato", "Doodle"];
+function sillyName(used = new Set()) {
+  for (let tries = 0; tries < 30; tries++) {
+    const n = `${SILLY_ADJECTIVES[Math.floor(Math.random() * SILLY_ADJECTIVES.length)]} ${SILLY_NOUNS[Math.floor(Math.random() * SILLY_NOUNS.length)]}`;
+    if (!used.has(n)) { used.add(n); return n; }
+  }
+  return `${SILLY_ADJECTIVES[Math.floor(Math.random() * SILLY_ADJECTIVES.length)]} ${SILLY_NOUNS[Math.floor(Math.random() * SILLY_NOUNS.length)]} ${Math.floor(Math.random() * 90) + 10}`;
+}
+
+function buildPlayers(mode, count, userName, goblin = false, sillyNames = null) {
   const players = [];
   for (let i = 0; i < count; i++) {
     const t = TOKENS[i];
     const isBot = mode === "bots" && i > 0;
     players.push({
-      name: i === 0 ? (userName || t.name) : isBot ? (goblin ? "Goblin" : BOT_NAMES[(i - 1) % BOT_NAMES.length].name) : t.name,
+      // sillyNames (instant picker) overrides robot/player names; signed-in player 0 keeps their name
+      name: sillyNames && sillyNames[i] ? sillyNames[i] : (i === 0 ? (userName || t.name) : isBot ? (goblin ? "Goblin" : BOT_NAMES[(i - 1) % BOT_NAMES.length].name) : t.name),
       avatar: isBot && goblin ? "👺" : t.avatar,
       color: t.color,
       country: isBot ? (goblin ? "👺" : BOT_NAMES[(i - 1) % BOT_NAMES.length].country) : "🌍",
@@ -980,7 +1107,7 @@ function StandingsRow({ p, rank, boardLen, isTurn, isYou, delta, compact }) {
   );
 }
 
-function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinRecorded, liveGames = [], onWatch, onPlayNow }) {
+function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinRecorded, liveGames = [], onWatch, onPlayNow, onGuestCashIn = null, onGuestLock = null }) {
   const { theme, mode } = config;
   const boardLen = config.boardSize || 100;
   const boardRows = Math.max(3, Math.ceil(boardLen / 10));
@@ -993,7 +1120,7 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
   const t = themePalette(theme);
   void darkTick;
   const [players, setPlayers] = useState(() =>
-    mode === "online" ? [] : buildPlayers(mode, config.count, user?.name, config.goblin)
+    mode === "online" ? [] : buildPlayers(mode, config.count, user?.name, config.goblin, config.sillyNames)
   );
   const prevPosRef = useRef(null); // Round 63: previous positions for rank movement
   const [rankDelta, setRankDelta] = useState([]); // Round 63: +climbed / -dropped per player
@@ -1015,6 +1142,9 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
   const [winner, setWinner] = useState(null);
   const [youIdx, setYouIdx] = useState(null);
   const [opponentLeft, setOpponentLeft] = useState(false);
+  const [noRollEnded, setNoRollEnded] = useState(false); // Round 166: game ended by the 30s no-roll clock
+  const [rollCountdown, setRollCountdown] = useState(null); // Round 166: seconds left before the no-roll ending
+  const [lastInteractionTs, setLastInteractionTs] = useState(null);
   const [reactions, setReactions] = useState([]);
   const [rematchState, setRematchState] = useState("idle"); // idle | waiting
   const [spectatorCount, setSpectatorCount] = useState(0);
@@ -1226,7 +1356,12 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
     const handler = (e) => {
       const msg = JSON.parse(e.data);
       if (msg.type === "update") {
+        if (msg.room && msg.room.last_interaction) setLastInteractionTs(msg.room.last_interaction); // Round 166
         handleRemoteUpdate(msg);
+      } else if (msg.type === "game_no_roll") {
+        setNoRollEnded(true);
+        if (msg.room && msg.room.players) setPlayers(msg.room.players.map((p, i) => ({ ...p, color: TOKENS[i].color, isBot: false, country: p.country || "🌍" })));
+        pushLog("KA-BOOM! Game over — nobody rolled for 30 seconds!");
       } else if (msg.type === "reset_applied") {
         setPlayers(msg.room.players.map((p, i) => ({ ...p, color: TOKENS[i].color, isBot: false, country: p.country || "🌍" })));
         sfx.mystery();
@@ -1289,7 +1424,7 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
   const httpDrainingRef = useRef(false);
   const handlerRef = useRef(null);
   handlerRef.current = (msg) => {
-    if (msg.type === "update") handleRemoteUpdate(msg);
+    if (msg.type === "update") { if (msg.room && msg.room.last_interaction) setLastInteractionTs(msg.room.last_interaction); handleRemoteUpdate(msg); }
     else if (msg.type === "reset_applied") {
       setPlayers(msg.room.players.map((p, i) => ({ ...p, color: TOKENS[i].color, isBot: false, country: p.country || "🌍" })));
       sfx.mystery();
@@ -1298,9 +1433,14 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
     } else if (msg.type === "opponent_left") {
       setOpponentLeft(true);
       pushLog(mode === "spectate" ? "The game ended — a player left." : "Your rival left the expedition.");
+    } else if (msg.type === "game_no_roll") {
+      // Round 166: nobody rolled for 30s — big friendly explosion for everyone
+      setNoRollEnded(true);
+      if (msg.room && msg.room.players) setPlayers(msg.room.players.map((p, i) => ({ ...p, color: TOKENS[i].color, isBot: false, country: p.country || "🌍" })));
+      pushLog("KA-BOOM! Game over — nobody rolled for 30 seconds!");
     } else if (msg.type === "rematch_start") {
       const room = msg.room;
-      setRematchState("idle"); setWinner(null); setLastRoll(null); setDiceFace(1); setOpponentLeft(false);
+      setRematchState("idle"); setWinner(null); setLastRoll(null); setDiceFace(1); setOpponentLeft(false); setNoRollEnded(false);
       setPlayers(room.players.map((p, i) => ({ ...p, color: TOKENS[i].color, isBot: false })));
       setTurn(room.turn);
       pushLog("Rematch! The board is reset. Good luck!");
@@ -1336,6 +1476,8 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
         const r = await fetch(`${API}/game/http/state?room_id=${config.room.id}&since_seq=${seenSeqRef.current}${spectate}`, { credentials: "include" });
         const d = await r.json();
         if (alive && d) {
+          if (d.room && d.room.last_interaction) setLastInteractionTs(d.room.last_interaction); // Round 166
+          if (d.room && d.room.ended_no_roll) setNoRollEnded(true); // Round 166
           if (d.gone) {
             setOpponentLeft(true);
           } else {
@@ -1353,9 +1495,23 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [config.http, config.room && config.room.id, mode, winner]);
 
+  // Round 172: fast-forward — speeds up a lone human's robot opponents (3x shorter
+  // pauses on bot turns only). Signed-in only, only when exactly one human plays robots.
+  const isLoneHumanVsBots = mode === "bots" && players.filter((p) => !p.isBot).length === 1;
+  const [ffOn, setFfOn] = useState(() => { try { return localStorage.getItem("slw-ff") === "1"; } catch (e) { return false; } });
+  const ffActive = ffOn && isLoneHumanVsBots && !!(players[turn] && players[turn].isBot);
+  const ffRef = useRef(false);
+  useEffect(() => { ffRef.current = ffOn && isLoneHumanVsBots; }, [ffOn, isLoneHumanVsBots]);
+  const dly = (ms) => delay(ffRef.current && playersRef.current[turn]?.isBot ? Math.max(30, Math.round(ms / 3)) : ms);
+  const toggleFf = () => {
+    if (!user) { sfx.click(); toast.info("Sign in to use Fast forward!", { icon: "⏩" }); return; }
+    sfx.click();
+    setFfOn((v) => { const nv = !v; try { localStorage.setItem("slw-ff", nv ? "1" : "0"); } catch (e) {} return nv; });
+  };
+
   const animatePath = async (basePlayers, idx, path) => {
     for (const cell of path) {
-      await delay(240);
+      await dly(240);
       sfx.step();
       setPlayers((ps) => ps.map((p, i) => (i === idx ? { ...p, pos: cell } : p)));
     }
@@ -1367,7 +1523,7 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
     for (let s = 1; s <= steps; s++) {
       setPlayers((ps) => ps.map((p, i) => (i === idx ? { ...p, pos: from, rungF: s / steps, rungTo: to } : p)));
       if (s % 2 === 1) sfx.step();
-      await delay(110);
+      await dly(110);
     }
     setPlayers((ps) => ps.map((p, i) => (i === idx ? { ...p, pos: to, rungF: undefined, rungTo: undefined } : p)));
   };
@@ -1387,7 +1543,7 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
             await new Promise((resolve) => { twisterResolve.current = resolve; });
           } else {
             pushLog(ev.message);
-            await delay(600);
+            await dly(600);
           }
         } else {
           const rollerP = playersRef.current[extra.roller];
@@ -1397,7 +1553,7 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
             playersRef.current[j].pos = 1;
             setPlayers((ps) => ps.map((p, i) => (i === j ? { ...p, pos: 1 } : p)));
             pushLog(`⏪ Time Twister! ${rollerP.name} sent ${playersRef.current[j].name} back to square 1!`);
-            await delay(500);
+            await dly(500);
           } else {
             setTwisterChoice({ roller: extra.roller });
             await new Promise((resolve) => { twisterResolve.current = resolve; });
@@ -1408,7 +1564,7 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
       else if (ev.type === "win") { /* win sound only from the celebration, keep silence between rolls */ }
       pushLog(ev.message);
       if ((ev.type === "snake" || ev.type === "ladder") && extra && ev.from === cursor) {
-        await delay(420);
+        await dly(420);
         await animateRungTravel(extra.roller, ev.from, ev.to);
         cursor = ev.to;
         if (ev.type === "snake") {
@@ -1417,17 +1573,17 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
             toast.success(`🐍 New snake for your Field Guide: ${hit.species.name}!`, { duration: 5000 });
           }
         }
-        await delay(180);
+        await dly(180);
       } else if (ev.type === "teleport" && extra && cursor !== null) {
-        await delay(420);
+        await dly(420);
         setPlayers((ps) => ps.map((p, i) => (i === extra.roller ? { ...p, pos: ev.to } : p)));
         cursor = ev.to;
-        await delay(250);
+        await dly(250);
       } else if (ev.type === "lucky" && extra && cursor !== null) {
         cursor = Math.min(boardLen, cursor + 3);
         setPlayers((ps) => ps.map((p, i) => (i === extra.roller ? { ...p, pos: cursor } : p)));
       } else {
-        await delay(ev.type === "snake" || ev.type === "ladder" ? 650 : 500);
+        await dly(ev.type === "snake" || ev.type === "ladder" ? 650 : 500);
       }
     }
   };
@@ -1437,7 +1593,7 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
     setRolling(true);
     setTumbling(true);
     setDiceFace(msg.roll);
-    await delay(600);
+    await dly(600);
     setTumbling(false);
     setLastRoll(msg.roll);
     await animatePath(msg.room.players, msg.roller, msg.path || []);
@@ -1500,7 +1656,7 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
     sfx.roll();
     setTumbling(true);
     const spins = [3, 1, 5, 2, 6, 4, roll];
-    for (const f of spins) { setDiceFace(f); await delay(90); }
+    for (const f of spins) { setDiceFace(f); await dly(90); }
     setTumbling(false);
     setLastRoll(roll);
 
@@ -1604,20 +1760,10 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
     }).then(() => {
       onWinRecorded();
       if (!user) {
-        // Round 94: a signed-out winner earned coins — show the new balance on the winner card
-        const t = getGuestToken();
-        if (t) {
-          fetch(`${API}/guest/coins?token=${encodeURIComponent(t)}`)
-            .then((r) => (r.ok ? r.json() : null))
-            .then((d) => {
-              if (d && d.coins > 0) {
-                setCoinsWon(d.coins);
-                toast.success(`🪙 Coins earned! Sign in later to keep them.`, { duration: 5000 });
-              }
-              window.dispatchEvent(new Event("slw-wallet-refresh")); // Round 136: guest wallet updates straight away
-            })
-            .catch(() => {});
-        }
+        // Round 151: guests no longer collect coins — show the "sign in to cash in" popup.
+        // Round 161: the cash-in popup covers the "sign in" nudge; don't stack a league
+        // teaser on top (one popup at a time) — the league teaser lives on the tables.
+        onGuestCashIn && onGuestCashIn(100);
       }
       if (user) {
         fetch(`${API}/rewards/status`, { credentials: "include" })
@@ -1673,7 +1819,7 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
     // friendly chime when it becomes YOUR turn (not for bots/rivals/spectators)
     const mine = mode === "online" ? turn === youIdx : mode === "spectate" ? false : !(players[turn]?.isBot);
     if (mine) { /* turn chime removed (Round 55): silence between rolls */ }
-    const id = setTimeout(() => setTurnOverlay(false), 2000);
+    const id = setTimeout(() => setTurnOverlay(false), ffRef.current && players[turn]?.isBot ? 700 : 2000);
     return () => clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [turn]);
@@ -1723,7 +1869,7 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
     if (mode === "online" || winner || rolling) return;
     const p = players[turn];
     if (p && p.isBot) {
-      const id = setTimeout(() => doLocalRoll(), 1100);
+      const id = setTimeout(() => doLocalRoll(), ffRef.current ? 380 : 1100);
       return () => clearTimeout(id);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1733,6 +1879,20 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
   const isSpectator = mode === "spectate";
   const isMyTurn = isSpectator ? false : (mode === "online" ? turn === youIdx && !opponentLeft : current && !current.isBot);
   const canRoll = !rolling && !winner && isMyTurn && !isSpectator;
+
+  // Round 166: visible countdown when an online game goes quiet — based on the server's
+  // last-interaction clock, reset on every roll. Any interaction counts.
+  useEffect(() => {
+    if ((mode !== "online" && mode !== "spectate") || winner || noRollEnded || opponentLeft) { setRollCountdown(null); return; }
+    if (!lastInteractionTs) { setRollCountdown(null); return; }
+    const id = setInterval(() => {
+      const idle = Math.floor(Date.now() / 1000 - lastInteractionTs);
+      const left = 30 - idle;
+      setRollCountdown(left > 0 && left <= 10 ? left : null);
+    }, 500);
+    return () => clearInterval(id);
+  }, [mode, winner, noRollEnded, opponentLeft, lastInteractionTs]);
+  const currentRollerName = players[turn] ? players[turn].name : "Someone";
   // Round 90: spacebar rolls the dice (keyboard shortcut for the player's own turn)
   useEffect(() => {
     if (!canRoll) return;
@@ -1748,6 +1908,62 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
     return () => window.removeEventListener("keydown", onKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [canRoll, mode, turn]);
+
+  // Round 168: voice rolling — say "roll" or "shake" on your own turn. Web Speech API,
+  // OFF by default, only listens during your turn, never records/stores audio. Hidden in
+  // browsers without support.
+  const [voiceOn, setVoiceOn] = useState(false);
+  const [voiceListening, setVoiceListening] = useState(false);
+  const voiceRecogRef = useRef(null);
+  const voiceSupported = typeof window !== "undefined" && !!(window.SpeechRecognition || window.webkitSpeechRecognition);
+  useEffect(() => {
+    if (!voiceOn || !voiceSupported || !canRoll) {
+      if (voiceRecogRef.current) { try { voiceRecogRef.current.stop(); } catch (e) {} voiceRecogRef.current = null; setVoiceListening(false); }
+      return;
+    }
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let rec;
+    try {
+      rec = new SR();
+      rec.continuous = true;
+      rec.interimResults = false;
+      rec.lang = "en-US";
+      rec.maxAlternatives = 3;
+      rec.onstart = () => setVoiceListening(true);
+      rec.onend = () => {
+        setVoiceListening(false);
+        voiceRecogRef.current = null;
+        // restart if still on & still our turn (recognition auto-stops after silence)
+        if (voiceOn && canRoll) {
+          setTimeout(() => { try { if (voiceOn && canRoll && !voiceRecogRef.current) { const r2 = new SR(); r2.continuous = true; r2.lang = "en-US"; r2.onresult = rec.onresult; r2.onend = rec.onend; r2.onstart = rec.onstart; r2.start(); voiceRecogRef.current = r2; } } catch (e) {} }, 300);
+        }
+      };
+      rec.onresult = (e) => {
+        const last = e.results[e.results.length - 1];
+        const text = Array.from(last).map((a) => a.transcript.toLowerCase()).join(" ");
+        if (/\b(roll|shake)\b/.test(text)) {
+          if (mode === "online") doOnlineRoll(); else doLocalRoll();
+        }
+      };
+      rec.onerror = () => setVoiceListening(false);
+      rec.start();
+      voiceRecogRef.current = rec;
+    } catch (e) { setVoiceOn(false); }
+    return () => {
+      if (rec) { try { rec.stop(); } catch (e) {} }
+      voiceRecogRef.current = null;
+      setVoiceListening(false);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [voiceOn, canRoll, mode, turn]);
+  const toggleVoice = () => {
+    if (!voiceSupported) { toast.info("Voice rolling isn't available in this browser."); return; }
+    sfx.click();
+    setVoiceOn((v) => {
+      if (!v) toast.success("🎤 Voice rolling on! Say \"roll\" or \"shake\" on your turn. Some browsers send speech to their provider to recognise it.", { duration: 6000 });
+      return !v;
+    });
+  };
   // Round 64/70: tell the player the ideal roll before they roll. Show it from the very
   // start of their turn (before they touch the dice), right next to the dice, and keep it
   // until they roll. Dice stay fair and random — this only advises.
@@ -1765,6 +1981,41 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
           Leave Game
         </button>
       </div>
+
+      {/* Round 172: fast-forward for a lone human vs robots. Signed-in only; guests get a
+          faded button that opens the sign-in pop-up. Hidden with 2+ humans / online / watching. */}
+      {isLoneHumanVsBots && !isSpectator && !winner && (
+        <div className="mb-4 flex items-center justify-center" data-testid="fast-forward-control">
+          <button
+            data-testid="fast-forward-toggle"
+            onClick={() => { if (!user) { onGuestLock && onGuestLock("Fast forward"); return; } toggleFf(); }}
+            aria-pressed={ffOn}
+            className={`toy-btn rounded-xl px-4 py-2.5 font-display font-bold text-sm flex items-center gap-2 border-2 border-slate-900 ${user ? (ffOn ? "bg-amber-400 hover:bg-slate-900 hover:text-white" : "bg-white hover:bg-amber-100") : "bg-white opacity-60"}`}
+          >
+            ⏩ Fast forward {user ? (ffOn ? "ON" : "OFF") : ""}
+          </button>
+        </div>
+      )}
+
+      {/* Round 168: voice rolling toggle (own turn only, OFF by default). Hidden if unsupported. */}
+      {voiceSupported && !isSpectator && !winner && (
+        <div className="mb-4 flex items-center justify-center gap-2" data-testid="voice-roll-control">
+          <button
+            data-testid="voice-roll-toggle"
+            onClick={toggleVoice}
+            aria-pressed={voiceOn}
+            className={`toy-btn rounded-xl px-4 py-2.5 font-display font-bold text-sm flex items-center gap-2 border-2 border-slate-900 ${voiceOn ? "bg-emerald-400 hover:bg-slate-900 hover:text-white" : "bg-white hover:bg-emerald-100"}`}
+          >
+            {voiceOn ? <Mic size={16} /> : <MicOff size={16} />} 🎤 Voice rolling {voiceOn ? "ON" : "OFF"}
+          </button>
+          {voiceListening && (
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-rose-600" data-testid="voice-listening-indicator" aria-live="polite">
+              <span className="relative flex h-2.5 w-2.5"><span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span><span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-rose-500"></span></span>
+              listening — say "roll" or "shake"
+            </span>
+          )}
+        </div>
+      )}
 
       {/* Round 88/89: a kind note for watchers when the game ends. Biggest button = play now; watch-another is the smaller secondary option */}
       {isSpectator && winner && (
@@ -1786,6 +2037,38 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
             <button data-testid="spectator-home-button" onClick={onExit} className="rounded-xl px-3 py-1.5 font-display font-bold text-xs text-slate-500 underline hover:text-slate-900">Back home</button>
           </div>
         </div>
+      )}
+
+      {/* Round 166: visible countdown when the current roller hasn't rolled in a while */}
+      {rollCountdown !== null && !winner && !noRollEnded && (
+        <div className="mb-4 rounded-xl border-[3px] border-slate-900 bg-amber-200 px-4 py-2 text-center" data-testid="no-roll-countdown">
+          <span className="font-display font-bold text-sm on-bright">⏳ {currentRollerName}, roll in {rollCountdown}… {rollCountdown - 1 > 0 ? rollCountdown - 1 : ""}</span>
+        </div>
+      )}
+
+      {/* Round 166: KA-BOOM! — the 30-second no-roll ending for all players + watchers */}
+      {noRollEnded && (
+        <motion.div
+          className="mb-6 rounded-3xl border-[3px] border-slate-900 bg-gradient-to-br from-orange-400 via-rose-400 to-amber-300 px-6 py-8 text-center overflow-hidden relative"
+          data-testid="no-roll-explosion"
+          initial={{ scale: 0.3, opacity: 0, rotate: -8 }}
+          animate={{ scale: 1, opacity: 1, rotate: 0 }}
+          transition={{ type: "spring", stiffness: 300, damping: 15 }}
+        >
+          <motion.div animate={{ scale: [1, 1.2, 1], rotate: [0, 5, -5, 0] }} transition={{ repeat: Infinity, duration: 1.2 }} className="text-7xl mb-3" aria-hidden="true">💥</motion.div>
+          <div className="font-display font-extrabold text-4xl sm:text-5xl mb-2 text-white drop-shadow-[0_3px_0_rgba(15,23,42,0.9)] tracking-tight">KA-BOOM!</div>
+          <p className="font-display font-bold text-lg text-slate-900 mb-5" data-testid="no-roll-message">Game over — nobody rolled for 30 seconds!</p>
+          <div className="flex flex-wrap justify-center gap-3">
+            {!isSpectator && (
+              <button data-testid="no-roll-play-now" onClick={onPlayNow} className="toy-btn rounded-2xl bg-white border-[3px] border-slate-900 px-7 py-4 font-display font-extrabold text-lg hover:bg-slate-900 hover:text-white">
+                🎲 Play Now!
+              </button>
+            )}
+            <button data-testid="no-roll-home" onClick={onExit} className="toy-btn rounded-2xl bg-slate-900 text-white border-[3px] border-slate-900 px-7 py-4 font-display font-bold text-lg hover:bg-white hover:text-slate-900">
+              Back home
+            </button>
+          </div>
+        </motion.div>
       )}
 
       {/* Round 128: everyone else left — end the game kindly for the last player (and watchers) */}
@@ -2323,7 +2606,7 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
         themeKey={theme}
         rematchLabel={mode === "online" ? (rematchState === "waiting" ? "Waiting for rival..." : "Rematch!") : mode === "spectate" ? "Back to Home" : "Play Again"}
         coinsWon={mode !== "spectate" ? coinsWon : 0}
-        guestNote={!user && coinsWon > 0 ? "Sign in on this device to keep these coins!" : null}
+        guestNote={!user && coinsWon > 0 ? "Sign in to cash in!" : null}
         onPlayAgain={() => { if (mode === "online") { requestRematch(); } else if (mode === "spectate") { onExit(); } else { winSent.current = false; replayDone.current = false; winnerPosRef.current = null; coinBaseline.current += coinsWon; setCoinsWon(0); setCoinMilestone(0); setLocalRolls({}); setPlayers(buildPlayers(mode, config.count, user?.name, config.goblin)); setTurn(0); setWinner(null); setLastRoll(null); setDiceFace(1); setLog(["New game begins!"]); } }}
         onHome={onExit}
       />
@@ -2334,6 +2617,20 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
 // ---------------- Home (orchestrates) ----------------
 // ---------------- Round 124: every player online right now (last thing on the page) ----------------
 // renders an emoji avatar or an uploaded image avatar (anything starting with http or /)
+// Round 169/170: "2 min ago" relative time
+function timeAgo(iso) {
+  if (!iso) return "";
+  const then = new Date(iso).getTime();
+  const s = Math.max(0, Math.floor((Date.now() - then) / 1000));
+  if (s < 60) return "just now";
+  const m = Math.floor(s / 60);
+  if (m < 60) return `${m} min ago`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h} hr ago`;
+  const d = Math.floor(h / 24);
+  return `${d} day${d === 1 ? "" : "s"} ago`;
+}
+
 function LeagueAvatar({ avatar }) {
   const a = String(avatar || "🦊");
   const [err, setErr] = useState(false);
@@ -2359,9 +2656,10 @@ function OnlinePlayersList({ onlineUsers = [], meKey, selected = [], onToggle, o
             const busy = u.busy || u.room;
             const mine = u.key === meKey;
             const picked = selected.includes(u.key);
+            const locked = !!u.guest; // Round 159/160: guests can't be ticked — sign-in to play online
             return (
               <li key={u.key || i} data-testid={`online-player-${i}`} className={`flex items-center gap-2 rounded-full border px-3 py-1.5 ${picked ? "border-emerald-400 bg-emerald-900/60" : "border-slate-700 bg-slate-800"}`}>
-                {!busy && !mine && (
+                {!busy && !mine && !locked && (
                   <input
                     type="checkbox"
                     data-testid={`online-tick-${i}`}
@@ -2373,7 +2671,11 @@ function OnlinePlayersList({ onlineUsers = [], meKey, selected = [], onToggle, o
                 )}
                 <span className="text-base leading-none">{String(u.avatar || "🦊").startsWith("http") ? "🧭" : u.avatar}</span>
                 <span className="text-xs font-semibold text-slate-200 max-w-[140px] truncate">{u.name}</span>
-                <span className="text-xs leading-none">{flagOf(u.country)}</span>
+                {locked ? (
+                  <span className="text-[9px] font-extrabold bg-slate-700 text-slate-400 px-1 py-px rounded" data-testid={`guest-tag-${i}`} title="Guests must sign in to play online">GUEST</span>
+                ) : (
+                  <span className="text-xs leading-none">{flagOf(u.country)}</span>
+                )}
                 {busy && <span className="text-xs leading-none" title="In a game — can't be ticked">🐍</span>}
               </li>
             );
@@ -2390,7 +2692,111 @@ function OnlinePlayersList({ onlineUsers = [], meKey, selected = [], onToggle, o
 }
 
 // ---------------- Round 132: coin league — signed-up players ranked by coins ----------------
-function CoinLeagueTable() {
+// Round 169: the 3 most recent winners
+function LatestWinners() {
+  const [winners, setWinners] = useState([]);
+  useEffect(() => {
+    let alive = true;
+    const load = () => {
+      fetch(`${API}/finished/latest-winners`, { credentials: "include" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => { if (alive && d && Array.isArray(d.winners)) setWinners(d.winners); })
+        .catch(() => {});
+    };
+    load();
+    const t = setInterval(load, 30000);
+    return () => { alive = false; clearInterval(t); };
+  }, []);
+  return (
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 mt-8" data-testid="latest-winners">
+      <div className="text-[11px] font-bold uppercase tracking-[0.25em] text-slate-500 mb-3">🏆 Latest winners</div>
+      {winners.length === 0 ? (
+        <p className="text-sm font-semibold text-slate-400 py-4" data-testid="latest-winners-empty">No winners yet — be the first to win!</p>
+      ) : (
+        <div className="grid sm:grid-cols-3 gap-3">
+          {winners.map((w, i) => (
+            <div key={i} className="rounded-xl border-2 border-slate-700 bg-slate-800/60 px-4 py-3 flex items-center gap-3" data-testid={`latest-winner-${i}`}>
+              <span className="text-3xl">{String(w.avatar || "🦊").startsWith("http") ? "🧭" : w.avatar}</span>
+              <div className="flex-1 min-w-0">
+                <div className="font-display font-bold text-sm text-slate-100 truncate flex items-center gap-1.5">🏆 {w.name}</div>
+                <div className="text-[11px] font-semibold text-slate-400 truncate">
+                  {flagOf(w.country)} {THEMES[w.theme] ? THEMES[w.theme].name : w.theme} · {w.mode === "online" ? "Online" : "Robots"}
+                </div>
+                <div className="text-[10px] font-semibold text-emerald-400">{timeAgo(w.ts)}</div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// Round 170: the 10 most recently finished games
+function RecentGames() {
+  const [games, setGames] = useState([]);
+  useEffect(() => {
+    let alive = true;
+    const load = () => {
+      fetch(`${API}/finished/recent`, { credentials: "include" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => { if (alive && d && Array.isArray(d.games)) setGames(d.games); })
+        .catch(() => {});
+    };
+    load();
+    const t = setInterval(load, 30000);
+    return () => { alive = false; clearInterval(t); };
+  }, []);
+  return (
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 mt-8" data-testid="recent-games">
+      <div className="text-[11px] font-bold uppercase tracking-[0.25em] text-slate-500 mb-3">🎲 Recent games</div>
+      {games.length === 0 ? (
+        <p className="text-sm font-semibold text-slate-400 py-4" data-testid="recent-games-empty">No games finished yet — start one!</p>
+      ) : (
+        <div className="rounded-xl border border-slate-700 overflow-x-auto">
+          <div className="max-h-80 overflow-y-auto">
+            <table className="w-full text-left text-sm min-w-[640px]">
+              <thead className="bg-slate-800 text-slate-300 text-[11px] uppercase tracking-wider sticky top-0">
+                <tr>
+                  <th className="px-3 py-2 font-bold">When</th>
+                  <th className="px-3 py-2 font-bold">World</th>
+                  <th className="px-3 py-2 font-bold">Type</th>
+                  <th className="px-3 py-2 font-bold">Players</th>
+                  <th className="px-3 py-2 font-bold">Winner</th>
+                  <th className="px-3 py-2 font-bold text-right">Rolls</th>
+                </tr>
+              </thead>
+              <tbody>
+                {games.map((g, i) => (
+                  <tr key={i} data-testid={`recent-game-${i}`} className={i % 2 ? "bg-slate-800/50" : "bg-transparent"}>
+                    <td className="px-3 py-2 text-xs font-semibold text-slate-400 whitespace-nowrap">{timeAgo(g.ts)}</td>
+                    <td className="px-3 py-2 text-xs font-semibold text-slate-300 whitespace-nowrap">{THEMES[g.theme] ? `${THEMES[g.theme].flag} ${THEMES[g.theme].name}` : g.theme}</td>
+                    <td className="px-3 py-2 text-xs font-semibold text-slate-300 whitespace-nowrap">{g.mode === "online" ? "Online" : g.mode === "group" ? "Group" : g.mode === "pass" ? "On one device" : "Robots"}</td>
+                    <td className="px-3 py-2">
+                      <span className="inline-flex flex-wrap gap-1">
+                        {g.players.map((p, j) => (
+                          <span key={j} className="inline-flex items-center gap-1 text-xs font-semibold text-slate-200 whitespace-nowrap">
+                            {String(p.avatar || "🦊").startsWith("http") ? "🧭" : p.avatar} {p.name}{p.isBot ? " 🤖" : ""} {flagOf(p.country)}
+                          </span>
+                        ))}
+                      </span>
+                    </td>
+                    <td className="px-3 py-2 text-xs font-bold text-amber-300 whitespace-nowrap">
+                      {g.ended === "left" ? "🌅 players left" : g.ended === "no_roll" ? "💥 ended" : (g.winner_name ? `🏆 ${String(g.winner_avatar || "").startsWith("http") ? "🧭" : g.winner_avatar} ${g.winner_name}` : "—")}
+                    </td>
+                    <td className="px-3 py-2 text-xs font-bold text-emerald-300 text-right whitespace-nowrap">{g.rolls}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function CoinLeagueTable({ isGuest = false, onJoinLeague = null }) {
   const [entries, setEntries] = useState([]);
   useEffect(() => {
     let alive = true;
@@ -2406,13 +2812,15 @@ function CoinLeagueTable() {
   }, []);
   const holders = entries.filter((e) => e.coins > 0);
   const medal = (i) => (i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : `${i + 1}`);
+  const teaser = isGuest && holders.length > 3;
+  const shown = isGuest ? holders.slice(0, 3) : holders;
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 mt-8" data-testid="coin-league">
       <div className="text-[11px] font-bold uppercase tracking-[0.25em] text-slate-500 mb-3">Coin League · richest explorers</div>
       {holders.length === 0 ? (
         <p className="text-sm font-semibold text-slate-400 py-4" data-testid="coin-league-empty">No coins yet — win a game to earn your first 100! 🪙</p>
       ) : (
-      <div className="overflow-x-auto rounded-xl border border-slate-700">
+      <div className="overflow-x-auto rounded-xl border border-slate-700 relative">
         <table className="w-full text-left text-sm max-h-72">
           <thead className="bg-slate-800 text-slate-300 text-[11px] uppercase tracking-wider sticky top-0">
             <tr>
@@ -2426,9 +2834,22 @@ function CoinLeagueTable() {
         <div className="max-h-72 overflow-y-auto">
           <table className="w-full text-left text-sm">
             <tbody>
-              {holders.map((e, i) => (
+              {shown.map((e, i) => (
                 <tr key={i} data-testid={`coin-league-row-${i}`} className={i % 2 ? "bg-slate-800/50" : "bg-transparent"}>
                   <td className="px-3 py-2 font-bold text-amber-300 w-12">{medal(i)}</td>
+                  <td className="px-3 py-2">
+                    <span className="inline-flex items-center gap-2">
+                      <LeagueAvatar avatar={e.avatar} />
+                      <span className="font-semibold text-slate-100">{e.name}</span>
+                    </span>
+                  </td>
+                  <td className="px-3 py-2 text-base leading-none">{flagOf(e.country)}</td>
+                  <td className="px-3 py-2 text-right font-bold text-amber-300">🪙 {e.coins.toLocaleString()}</td>
+                </tr>
+              ))}
+              {teaser && holders.slice(3).map((e, i) => (
+                <tr key={`t${i}`} className={i % 2 ? "bg-slate-800/50" : "bg-transparent"} style={{ filter: "blur(3px)", opacity: 0.5 }} aria-hidden="true">
+                  <td className="px-3 py-2 font-bold text-amber-300 w-12">{medal(i + 3)}</td>
                   <td className="px-3 py-2">
                     <span className="inline-flex items-center gap-2">
                       <LeagueAvatar avatar={e.avatar} />
@@ -2442,6 +2863,16 @@ function CoinLeagueTable() {
             </tbody>
           </table>
         </div>
+        {teaser && (
+          <div className="absolute inset-0 flex items-center justify-center p-4" data-testid="coin-league-teaser">
+            <div className="text-center bg-slate-900/85 rounded-2xl border-2 border-emerald-400 px-5 py-4 max-w-sm">
+              <p className="font-display font-bold text-white text-sm mb-3">🌍 Join the global league! Sign in to get your name on the table and race players around the world.</p>
+              <button data-testid="coin-league-join-button" onClick={onJoinLeague} className="toy-btn rounded-xl bg-emerald-400 text-slate-900 px-5 py-2.5 font-display font-bold text-sm hover:bg-white">
+                Join free
+              </button>
+            </div>
+          </div>
+        )}
       </div>
       )}
     </div>
@@ -2449,7 +2880,7 @@ function CoinLeagueTable() {
 }
 
 // ---------------- Round 126: league table of every registered player, ranked by wins ----------------
-function LeagueTable() {
+function LeagueTable({ isGuest = false, onJoinLeague = null }) {
   const [entries, setEntries] = useState([]);
   useEffect(() => {
     let alive = true;
@@ -2466,13 +2897,16 @@ function LeagueTable() {
   const winners = entries.filter((e) => e.wins > 0);
   // Medals/positions are earned — only players with at least one win get a rank.
   const medal = (i) => (i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : `${i + 1}`);
+  // Round 161: guests see the top 3 clearly, the rest faded, with a join call-to-action.
+  const teaser = isGuest && winners.length > 3;
+  const shown = isGuest ? winners.slice(0, 3) : winners;
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 mt-8" data-testid="footer-league">
       <div className="text-[11px] font-bold uppercase tracking-[0.25em] text-slate-500 mb-3">League · every player ranked by wins</div>
       {winners.length === 0 ? (
         <p className="text-sm font-semibold text-slate-400 py-4" data-testid="league-empty">No wins yet — be the first! 🏆</p>
       ) : (
-      <div className="overflow-x-auto rounded-xl border border-slate-700">
+      <div className="overflow-x-auto rounded-xl border border-slate-700 relative">
         <table className="w-full text-left text-sm max-h-72">
           <thead className="bg-slate-800 text-slate-300 text-[11px] uppercase tracking-wider sticky top-0">
             <tr>
@@ -2486,9 +2920,22 @@ function LeagueTable() {
         <div className="max-h-72 overflow-y-auto">
           <table className="w-full text-left text-sm">
             <tbody>
-              {winners.map((e, i) => (
+              {shown.map((e, i) => (
                 <tr key={i} data-testid={`league-row-${i}`} className={i % 2 ? "bg-slate-800/50" : "bg-transparent"}>
                   <td className="px-3 py-2 font-bold text-amber-300 w-12">{medal(i)}</td>
+                  <td className="px-3 py-2">
+                    <span className="inline-flex items-center gap-2">
+                      <LeagueAvatar avatar={e.avatar} />
+                      <span className="font-semibold text-slate-100">{e.name}</span>
+                    </span>
+                  </td>
+                  <td className="px-3 py-2 text-base leading-none">{flagOf(e.country)}</td>
+                  <td className="px-3 py-2 text-right font-bold text-emerald-300">{e.wins}</td>
+                </tr>
+              ))}
+              {teaser && winners.slice(3).map((e, i) => (
+                <tr key={`t${i}`} className={i % 2 ? "bg-slate-800/50" : "bg-transparent"} style={{ filter: "blur(3px)", opacity: 0.5 }} aria-hidden="true">
+                  <td className="px-3 py-2 font-bold text-amber-300 w-12">{medal(i + 3)}</td>
                   <td className="px-3 py-2">
                     <span className="inline-flex items-center gap-2">
                       <LeagueAvatar avatar={e.avatar} />
@@ -2502,6 +2949,16 @@ function LeagueTable() {
             </tbody>
           </table>
         </div>
+        {teaser && (
+          <div className="absolute inset-0 flex items-center justify-center p-4" data-testid="league-teaser">
+            <div className="text-center bg-slate-900/85 rounded-2xl border-2 border-emerald-400 px-5 py-4 max-w-sm">
+              <p className="font-display font-bold text-white text-sm mb-3">🌍 Join the global league! Sign in to get your name on the table and race players around the world.</p>
+              <button data-testid="league-join-button" onClick={onJoinLeague} className="toy-btn rounded-xl bg-emerald-400 text-slate-900 px-5 py-2.5 font-display font-bold text-sm hover:bg-white">
+                Join free
+              </button>
+            </div>
+          </div>
+        )}
       </div>
       )}
     </div>
@@ -2551,6 +3008,23 @@ function Home() {
   const [game, setGame] = useState(null);
   const [onlineState, setOnlineState] = useState("idle");
   const [lbKey, setLbKey] = useState(0);
+  // Round 162 + 174: worlds this player may use — wins-unlocked worlds AND the coins-earned world
+  const [worldCfg, setWorldCfg] = useState({ always_open: ["classic", "egypt", "japan", "brazil"], unlock_wins: 100, coins_world: "midnight_lake", coins_world_threshold: 1000 });
+  const [coinsEarned, setCoinsEarned] = useState(0);
+  useEffect(() => {
+    fetch(`${API}/worlds/config`).then((r) => (r.ok ? r.json() : null)).then((d) => d && setWorldCfg((c) => ({ ...c, ...d }))).catch(() => {});
+  }, []);
+  useEffect(() => {
+    if (!user) { setCoinsEarned(0); return; }
+    fetch(`${API}/worlds/coins-earned`, { credentials: "include" }).then((r) => (r.ok ? r.json() : null)).then((d) => d && setCoinsEarned(d.coins_earned || 0)).catch(() => {});
+  }, [user, lbKey]);
+  const myWins = (user && typeof user.wins === "number") ? user.wins : 0;
+  const coinsWorldKey = worldCfg.coins_world || "midnight_lake";
+  const coinsWorldUnlocked = !!user && coinsEarned >= (worldCfg.coins_world_threshold || 1000);
+  const baseUnlocked = user && myWins > worldCfg.unlock_wins ? Object.keys(THEMES) : worldCfg.always_open;
+  const unlockedThemes = coinsWorldUnlocked && !baseUnlocked.includes(coinsWorldKey) ? [...baseUnlocked, coinsWorldKey] : baseUnlocked;
+  const unlockedThemesRef = useRef(unlockedThemes);
+  useEffect(() => { unlockedThemesRef.current = unlockedThemes; }, [unlockedThemes]);
   const [view, setView] = useState("home"); // home | profile
   const [historyOpen, setHistoryOpen] = useState(false);
   const [badge, setBadge] = useState(readBadge());
@@ -2571,6 +3045,27 @@ function Home() {
   const [challenging, setChallenging] = useState(null);
   const [selectedExplorers, setSelectedExplorers] = useState([]);
   const [liveGames, setLiveGames] = useState([]);
+  // Round 164: the one outstanding invite the player has sent (blocks sending another)
+  const [outgoingInvite, setOutgoingInvite] = useState(null); // {name, sentAt}
+  const [waitLeft, setWaitLeft] = useState(30);
+  useEffect(() => {
+    if (!outgoingInvite) return;
+    setWaitLeft(30);
+    const id = setInterval(() => setWaitLeft((s) => Math.max(0, s - 1)), 1000);
+    return () => clearInterval(id);
+  }, [outgoingInvite]);
+  const cancelOutgoingInvite = () => {
+    sfx.click();
+    const ws = wsRef.current;
+    if (wsIsOpen(ws)) {
+      try { ws.send(JSON.stringify({ type: "challenge_cancel" })); } catch (e) {}
+    } else {
+      fetch(`${API}/challenge/http/cancel`, { method: "POST", credentials: "include" }).catch(() => {});
+    }
+    setOutgoingInvite(null);
+    setChallenging(null);
+    toast.info("Invite cancelled.");
+  };
   const [stampCelebration, setStampCelebration] = useState(null);
   const [friendCode, setFriendCode] = useState("");
   const [friendQuery, setFriendQuery] = useState("");
@@ -2580,9 +3075,26 @@ function Home() {
   const [mapPicked, setMapPicked] = useState([]); // Round 129: players chosen on the map
   const [stripSelected, setStripSelected] = useState([]); // Round 135: players ticked in the bottom online strip
   const stripKey = user ? user.user_id : `guest-${(() => { try { return localStorage.getItem("sl_guest_token") || ""; } catch (e) { return ""; } })()}`;
+  const [yourKey, setYourKey] = useState(null); // Round 150: our own key from the server (authoritative)
+  // Use the server-provided key when available, else fall back to the locally-built one.
+  const meKey = yourKey || stripKey;
   const [countryAsk, setCountryAsk] = useState(false); // Round 131: "Where are you playing from?"
   const [myCountry, setMyCountry] = useState(() => { try { return localStorage.getItem("slw-country") || "🌍"; } catch { return "🌍"; } });
-  const [guestCoins, setGuestCoins] = useState(0); // Round 94: coins earned while signed out
+  const [guestCoins, setGuestCoins] = useState(0); // Round 94→151: guests earn nothing now; kept only for the one-time legacy merge message
+  const openSigninOptions = () => { setView("home"); setTimeout(() => { const el = document.querySelector('[data-testid="setup-section"]'); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); }, 150); };
+  // Round 151: small popup when a guest WOULD have earned coins — sign-in link + faded shop link.
+  // Round 153: if the first-visit greeting toast is about to show (same corner), hold the
+  // popup until it has faded so the two never overlap.
+  const greetPending = useRef(false);
+  const guestCashIn = (coins) => {
+    const show = () => toast.custom((t) => <GuestCashInToast t={t} coins={coins} onSignin={openSigninOptions} />, { duration: 8000 });
+    if (greetPending.current) {
+      setTimeout(show, 4600); // greeting lasts 4s — pop the cash-in card right after
+      greetPending.current = false;
+    } else {
+      show();
+    }
+  };
   // Round 136: coin wallet shown in the header (and My Face) — updates after wins, rewards, purchases
   const [wallet, setWallet] = useState(null); // {coins, guest}
   const loadWallet = useCallback(() => {
@@ -2602,11 +3114,33 @@ function Home() {
     return () => { clearInterval(t); document.removeEventListener("visibilitychange", onVis); window.removeEventListener("slw-wallet-refresh", onRefresh); };
   }, [loadWallet]);
 
-  // Round 138: +5 coins once per day for visiting — claim on first load each day, then
-  // refresh the wallet straight away. Guests get it too (kept when they sign up).
+  // Round 138: +5 coins once per day for visiting — signed-in players only (Round 151).
+  // A guest sees the "sign in to cash in" popup once per day instead. Round 157: wait for
+  // the guest identity + greeting decision BEFORE firing, so the popup is correctly held
+  // behind the "Hello!" greeting (firing early made them overlap).
+  const [guestIdentity, setGuestIdentity] = useState(null); // Round 96: {name, avatar} this guest is playing as
+  const cashInShown = useRef(false); // Round 153: one popup per page load (StrictMode runs effects twice)
   useEffect(() => {
     const token = (() => { try { return localStorage.getItem("sl_guest_token") || ""; } catch (e) { return ""; } })();
-    fetch(`${API}/daily-visit${token && !user ? `?token=${encodeURIComponent(token)}` : ""}`, { method: "POST", credentials: "include" })
+    if (!user) {
+      if (!guestIdentity || !guestIdentity.name) return; // wait until we know the guest's name
+      let done = "";
+      try { done = localStorage.getItem("sl_daily_cashin") || ""; } catch (e) {}
+      if (done === new Date().toDateString()) return;
+      if (cashInShown.current) return; // second StrictMode run — the first fetch is already in flight
+      cashInShown.current = true;
+      fetch(`${API}/daily-visit${token ? `?token=${encodeURIComponent(token)}` : ""}`, { method: "POST", credentials: "include" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (d && d.missed) {
+            try { localStorage.setItem("sl_daily_cashin", new Date().toDateString()); } catch (e) {}
+            guestCashIn(d.missed);
+          }
+        })
+        .catch(() => {});
+      return;
+    }
+    fetch(`${API}/daily-visit`, { method: "POST", credentials: "include" })
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         if (d && d.awarded > 0) {
@@ -2616,8 +3150,7 @@ function Home() {
       })
       .catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user]);
-  const [guestIdentity, setGuestIdentity] = useState(null); // Round 96: {name, avatar} this guest is playing as
+  }, [user, guestIdentity]);
   const wsRef = useRef(null);
   const gameRef = useRef(null);
   const badgeRef = useRef(badge);
@@ -2642,7 +3175,13 @@ function Home() {
     const name = user ? (user.name_chosen ? user.name : String(user.name || "").split(" ")[0] || "Snake") : (guestIdentity && guestIdentity.name);
     if (!name) return; // wait until we know who they are
     try { localStorage.setItem("sl_greeted", "1"); } catch {}
-    toast(`Hello, ${name}! 👋`, { duration: 4000 });
+    greetPending.current = true; // Round 153: hold the cash-in popup until this fades
+    toast(`Hello, ${name}! 👋`, {
+      duration: 4000,
+      onDismiss: () => { greetPending.current = false; },
+      onAutoClose: () => { greetPending.current = false; },
+    });
+    setTimeout(() => { greetPending.current = false; }, 4600);
   }, [user, guestIdentity]);
 
   const handleWsMessage = useCallback((e, ws) => {
@@ -2695,14 +3234,24 @@ function Home() {
       setInvite(msg.from);
     } else if (msg.type === "challenge_declined") {
       setChallenging(null);
+      setOutgoingInvite(null);
       toast.info(`${msg.by} can't play right now.`);
     } else if (msg.type === "challenge_expired") {
       setChallenging(null);
+      setOutgoingInvite(null);
       setInvite((inv) => {
         if (inv) toast.info("The game invite timed out.");
         return null;
       });
-      toast.info(msg.to ? `No answer from ${msg.to} — invite cancelled.` : "The game invite timed out.");
+      toast.info(msg.to ? `No answer from ${msg.to} — invite expired.` : "The game invite expired.");
+    } else if (msg.type === "challenge_cancelled") {
+      // Round 164: an invite was cancelled — by the sender (self) or by someone inviting me
+      setInvite((inv) => {
+        if (inv && !msg.self) toast.info(`${msg.by || "The explorer"} cancelled their invite.`);
+        return null;
+      });
+      setInviteStore(null);
+      if (msg.self) { setOutgoingInvite(null); setChallenging(null); }
     } else if (msg.type === "challenge_error") {
       if (!msg.reason?.includes("invite went to the rest")) setChallenging(null);
       toast.error(msg.reason || "That explorer is busy!");
@@ -2717,26 +3266,36 @@ function Home() {
     } else if (msg.type === "searching_new_friend") {
       toast.info("Searching for a player from a new country...");
     } else if (msg.type === "guest_coins") {
-      setGuestCoins((c) => c + (msg.coins || 0));
-      toast.success(`🪙 +${msg.coins} coins! Sign in later to keep them.`, { duration: 5000 });
+      // Round 151: the guest WON but collects nothing — invite them to sign in to cash in
+      guestCashIn(msg.coins || 100);
     } else if (msg.type === "coins_merged") {
       setGuestCoins(0);
       toast.success(`🪙 ${msg.coins} coins you won as a guest are now in your account!`, { duration: 6000 });
     } else if (msg.type === "you_are") {
       setGuestIdentity({ name: msg.name, avatar: msg.avatar });
+      // Round 153: the server tells us our authoritative online key right away —
+      // use it to hide our own challenge row without waiting for the summary poll.
+      if (typeof msg.your_key === "string" && msg.your_key) setYourKey(msg.your_key);
     }
   }, []);
 
   const connectWs = useCallback(() => {
-    if (wsRef.current && wsRef.current.readyState <= WebSocket.OPEN) return wsRef.current;
+    if (wsRef.current && wsRef.current.readyState <= 1) return wsRef.current;
+    if (typeof WebSocket === "undefined") return null; // constructor stripped by a filter — polling lane only
     const proto = window.location.protocol === "https:" ? "wss" : "ws";
-    const ws = new WebSocket(`${proto}://${window.location.host}/api/ws`);
+    let ws;
+    try {
+      ws = new WebSocket(`${proto}://${window.location.host}/api/ws`);
+    } catch (e) { return null; }
+    if (!ws) return null;
     wsRef.current = ws;
     ws.onopen = () => {
       setWsLive(true);
       let country = "🌍";
       try { country = localStorage.getItem("slw-country") || "🌍"; } catch {}
-      ws.send(JSON.stringify({ type: "hello", country }));
+      // Round 153: send our localStorage guest token so the server keys us identically
+      // to the frontend's own key from the very first online list (no self-challenge).
+      ws.send(JSON.stringify({ type: "hello", country, token: getGuestToken() }));
     };
     ws.onmessage = (e) => handleWsMessage(e, ws);
     ws.onerror = () => { setWsLive(false); };
@@ -2762,7 +3321,7 @@ function Home() {
   // custom-domain hiccup) heal it within a few seconds so challenges keep working.
   useEffect(() => {
     const t = setInterval(() => {
-      if (!wsRef.current || wsRef.current.readyState > WebSocket.OPEN) connectWs();
+      if (wsGone(wsRef.current)) connectWs();
     }, 4000);
     return () => clearInterval(t);
   }, [connectWs]);
@@ -2775,7 +3334,7 @@ function Home() {
       // small delay so the WS is connected before we send the spectate request
       const t = setTimeout(() => {
         const ws = connectWs();
-        if (ws && ws.readyState === WebSocket.OPEN) {
+        if (wsIsOpen(ws)) {
           sfx.go();
           ws.send(JSON.stringify({ type: "spectate", room_id: roomId }));
         }
@@ -2798,6 +3357,8 @@ function Home() {
           if (typeof d.anon_count === "number") setAnonCount(d.anon_count);
           if (typeof d.signed_count === "number") setSignedCount(d.signed_count);
           if (Array.isArray(d.countries)) setOnlineCountries(d.countries);
+          // Round 150: the server tells us OUR key so we hide our own row from challenge lists
+          if (typeof d.your_key === "string" && d.your_key) setYourKey(d.your_key);
         })
         .catch(() => {});
     };
@@ -2828,32 +3389,28 @@ function Home() {
     return () => { alive = false; clearInterval(t); };
   }, [user]);
 
-  // Round 94: show a signed-out visitor their guest-coin balance; when they sign in,
-  // the coins move into their account (also merged live over the WebSocket).
+  // Round 94→151: coins a guest won BEFORE Round 151 still move into their account once,
+  // the first time they sign in on this device — then the guest balance is gone.
   useEffect(() => {
     const token = getGuestToken();
     if (!token) return;
-    if (user) {
-      fetch(`${API}/guest/merge-coins`, {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token }),
-      })
-        .then((r) => (r.ok ? r.json() : null))
-        .then((d) => {
-          if (d && d.merged > 0) {
-            setGuestCoins(0);
-            toast.success(`🪙 ${d.merged} coins you won as a guest are now in your account!`, { duration: 6000 });
-          }
-        })
-        .catch(() => {});
-      return;
-    }
-    fetch(`${API}/guest/coins?token=${encodeURIComponent(token)}`)
+    if (!user) return; // Round 151: guests earn no coins, so there's no guest balance to show
+    fetch(`${API}/guest/merge-coins`, {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token }),
+    })
       .then((r) => (r.ok ? r.json() : null))
-      .then((d) => { if (d && typeof d.coins === "number") setGuestCoins(d.coins); })
+      .then((d) => {
+        if (d && d.merged > 0) {
+          setGuestCoins(0);
+          toast.success(`🪙 ${d.merged} coins you won as a guest are now in your account!`, { duration: 6000 });
+          loadWallet();
+        }
+      })
       .catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user]);
 
   // Round 70: load unread message count (and refresh it periodically).
@@ -2884,6 +3441,7 @@ function Home() {
 
   const openWorldMap = () => {
     sfx.click();
+    if (!user) { setGuestLock("World Match"); return; } // Round 159/160: the world map is sign-in only
     setMapOpen(true);
     // Round 131: ask once for the player's country so the map fills with flags (skippable)
     try {
@@ -2900,7 +3458,7 @@ function Home() {
     try { document.cookie = `sl_guest_country=${flag}; path=/; max-age=31536000; SameSite=Lax`; } catch {}
     // send it over the live connection if it's up
     const ws = wsRef.current;
-    if (ws && ws.readyState === WebSocket.OPEN) {
+    if (wsIsOpen(ws)) {
       try { ws.send(JSON.stringify({ type: "hello", country: flag })); } catch {}
     }
     // and via the HTTPS check-in
@@ -2918,23 +3476,27 @@ function Home() {
   };
   const toggleMapPick = (key) => {
     sfx.click();
+    if (!user) { setGuestLock("World Match"); return; } // Round 159/160
     setMapPicked((sel) => (sel.includes(key) ? sel.filter((k) => k !== key) : sel.length >= 4 ? sel : [...sel, key]));
   };
 
   const openChallengePicker = (target) => {
     sfx.click();
+    if (!user) { setGuestLock("challenging other explorers"); return; } // Round 159/160
     setChallengeTarget(target);
   };
 
   const openGroupChallengePicker = () => {
     if (!selectedExplorers.length) return;
     sfx.click();
+    if (!user) { setGuestLock("challenging other explorers"); return; } // Round 159/160
     const picked = onlineUsers.filter((u) => selectedExplorers.includes(u.key) && !u.busy);
     setChallengeTarget({ group: true, targets: picked.map((u) => ({ key: u.key, name: u.name })), name: `${picked.length} explorers` });
   };
 
   const toggleExplorer = (u) => {
     sfx.click();
+    if (!user) { setGuestLock("challenging other explorers"); return; } // Round 159/160
     setSelectedExplorers((sel) => (sel.includes(u.key) ? sel.filter((k) => k !== u.key) : sel.length >= 4 ? sel : [...sel, u.key]));
   };
 
@@ -2942,6 +3504,7 @@ function Home() {
   // were ticked get unticked with a kind note, exactly like the world map.
   const toggleStripPick = (key) => {
     sfx.click();
+    if (!user) { setGuestLock("challenging other explorers"); return; } // Round 159/160
     setStripSelected((sel) => (sel.includes(key) ? sel.filter((k) => k !== key) : sel.length >= 4 ? sel : [...sel, key]));
   };
   useEffect(() => {
@@ -2953,6 +3516,7 @@ function Home() {
     }
   }, [onlineUsers, stripSelected]);
   const openStripChallengePicker = () => {
+    if (!user) { setGuestLock("challenging other explorers"); return; } // Round 159/160
     const picked = onlineUsers.filter((u) => stripSelected.includes(u.key) && !(u.busy || u.room));
     if (!picked.length) { toast.error("Pick at least one free explorer!"); return; }
     sfx.click();
@@ -2966,31 +3530,33 @@ function Home() {
   };
 
   const sendChallenge = (theme) => {
+    // Round 164: one outstanding invite at a time
+    if (outgoingInvite) { toast.info("Waiting for your invite to be answered…"); setChallengeTarget(null); return; }
     const ws = connectWs();
     const target = challengeTarget;
     if (!target) return;
-    const wsUp = ws && ws.readyState === WebSocket.OPEN;
+    const wsUp = wsIsOpen(ws);
     setChallengeTarget(null);
     sfx.go();
     if (target.group) {
       setChallenging(target.targets.map((t) => t.key).join(","));
+      setOutgoingInvite({ name: target.targets.map((t) => t.name).join(", "), sentAt: Date.now() });
       setSelectedExplorers([]);
       if (wsUp) {
         ws.send(JSON.stringify({ type: "challenge", targets: target.targets.map((t) => t.key), theme, board_size: 100 }));
       } else {
-        // HTTPS fallback: fan out a single invite to each picked explorer; the group
-        // forms as each accepts and joins the challenger's game
-        target.targets.forEach((t) => {
-          fetch(`${API}/challenge/http/send`, {
-            method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ target: t.key, theme, board_size: 100, ...badgeRef.current }),
-          }).catch(() => {});
-        });
+        // HTTPS fallback: one group invite to all picked explorers (Round 164 counts it as
+        // a single outstanding invite); the group forms as each accepts and joins the game
+        fetch(`${API}/challenge/http/send`, {
+          method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ targets: target.targets.map((t) => t.key), theme, board_size: 100, ...badgeRef.current }),
+        }).catch(() => {});
         toast.success(`Group invites sent to ${target.targets.length} explorers! (slower lane)`, { duration: 5000 });
       }
       return;
     }
     setChallenging(target.key);
+    setOutgoingInvite({ name: target.name, sentAt: Date.now() });
     if (wsUp) {
       ws.send(JSON.stringify({ type: "challenge", target: target.key, theme, board_size: 100 }));
       return;
@@ -3016,12 +3582,15 @@ function Home() {
 
   // Round 72: World Match — start a game with specific online players (one or several).
   const challengeOnlinePlayers = (theme, keys, boardSize = 100) => {
+    if (!user) { setGuestLock("challenging other explorers"); return; } // Round 159/160
+    if (outgoingInvite) { toast.info("Waiting for your invite to be answered…"); return; } // Round 164
     const ws = connectWs();
-    if (!ws || ws.readyState !== WebSocket.OPEN) { toast.error("Still connecting... try again!"); return; }
+    if (!wsIsOpen(ws)) { toast.error("Still connecting... try again!"); return; }
     const targets = onlineUsers.filter((u) => keys.includes(u.key)).map((u) => ({ key: u.key, name: u.name }));
     if (!targets.length) { toast.error("Pick at least one free explorer!"); return; }
     sfx.go();
     setChallenging(targets.map((t) => t.key).join(","));
+    setOutgoingInvite({ name: targets.map((t) => t.name).join(", "), sentAt: Date.now() });
     if (targets.length === 1) {
       ws.send(JSON.stringify({ type: "challenge", target: targets[0].key, theme, board_size: boardSize }));
     } else {
@@ -3031,23 +3600,24 @@ function Home() {
 
   // Round 129: send one group challenge from the map to all picked explorers (WS or HTTP).
   const challengeMapPlayers = (theme, boardSize = 100) => {
+    if (!user) { setMapOpen(false); setGuestLock("World Match"); return; } // Round 159/160
+    if (outgoingInvite) { toast.info("Waiting for your invite to be answered…"); return; } // Round 164
     const targets = onlineUsers.filter((u) => mapPicked.includes(u.key) && !u.busy);
     if (!targets.length) { toast.error("Pick at least one free explorer!"); return; }
     sfx.go();
     setMapOpen(false);
     setChallenging(targets.map((t) => t.key).join(","));
+    setOutgoingInvite({ name: targets.map((t) => t.name).join(", "), sentAt: Date.now() });
     const ws = wsRef.current;
-    if (ws && ws.readyState === WebSocket.OPEN) {
+    if (wsIsOpen(ws)) {
       if (targets.length === 1) ws.send(JSON.stringify({ type: "challenge", target: targets[0].key, theme, board_size: boardSize }));
       else ws.send(JSON.stringify({ type: "challenge", targets: targets.map((t) => t.key), theme, board_size: boardSize }));
     } else {
-      // HTTPS fallback: fan out one invite per explorer; the group forms as each accepts
-      targets.forEach((t) => {
-        fetch(`${API}/challenge/http/send`, {
-          method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ target: t.key, theme, board_size: boardSize, ...badgeRef.current }),
-        }).catch(() => {});
-      });
+      // HTTPS fallback: one group invite to all explorers (Round 164 = one outstanding invite)
+      fetch(`${API}/challenge/http/send`, {
+        method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ targets: targets.map((t) => t.key), theme, board_size: boardSize, ...badgeRef.current }),
+      }).catch(() => {});
       toast.success(`Group invites sent to ${targets.length} explorer${targets.length === 1 ? "" : "s"}! (slower lane)`, { duration: 5000 });
     }
     setMapPicked([]);
@@ -3059,13 +3629,12 @@ function Home() {
   const startSpectate = (roomId) => {
     if (!user) {
       setPendingSpectate(roomId);
-      toast.info("Sign in to watch this game live — it only takes a moment! 👀");
-      onGoogle();
+      setGuestLock("Watch Live"); // Round 160: same kind popup everywhere
       return;
     }
     const ws = connectWs();
     sfx.go();
-    if (ws && ws.readyState === WebSocket.OPEN) {
+    if (wsIsOpen(ws)) {
       ws.send(JSON.stringify({ type: "spectate", room_id: roomId }));
       return;
     }
@@ -3084,7 +3653,7 @@ function Home() {
 
   const findFriend = () => {
     const ws = connectWs();
-    if (!ws || ws.readyState !== WebSocket.OPEN) { toast.error("Still connecting... try again!"); return; }
+    if (!wsIsOpen(ws)) { toast.error("Still connecting... try again!"); return; }
     if (!friendQuery.trim()) return;
     sfx.click();
     ws.send(JSON.stringify({ type: "find_friend", code: friendQuery.trim() }));
@@ -3094,7 +3663,7 @@ function Home() {
     const ws = wsRef.current;
     if (!invite) return;
     sfx.click();
-    const wsUp = ws && ws.readyState === WebSocket.OPEN;
+    const wsUp = wsIsOpen(ws);
     if (wsUp) {
       if (accept) {
         ws.send(JSON.stringify({
@@ -3247,6 +3816,7 @@ function Home() {
   }, []);
 
   const [grownupGate, setGrownupGate] = useState(null); // null | "google" | "magic"
+  const [guestLock, setGuestLock] = useState(null); // Round 160: feature name a guest tried to use (sign-in popup)
 
   const readGrownupOk = () => {
     try {
@@ -3336,28 +3906,104 @@ function Home() {
     window.scrollTo({ top: 0, behavior: "instant" });
   };
 
-  const quickStart = (forcedTheme = null) => {
+  const quickStart = (forcedTheme = null, opts = {}) => {
     sfx.go();
-    const themeKeys = Object.keys(THEMES);
-    const theme = forcedTheme && THEMES[forcedTheme] ? forcedTheme : themeKeys[Math.floor(Math.random() * themeKeys.length)];
+    // Round 162: instant robot games only use worlds this player has unlocked
+    const allowed = unlockedThemesRef.current && unlockedThemesRef.current.length ? unlockedThemesRef.current : Object.keys(THEMES);
+    const themeKeys = Object.keys(THEMES).filter((k) => allowed.includes(k));
+    const theme = forcedTheme && THEMES[forcedTheme] && themeKeys.includes(forcedTheme) ? forcedTheme : themeKeys[Math.floor(Math.random() * themeKeys.length)];
     const mega = Math.random() < 0.2;
-    const robots = mega ? 5 + Math.floor(Math.random() * 5) : 1 + Math.floor(Math.random() * 3); // 1-3 robots, 20% mega: 5-9
+    const humans = opts.humans || 1;
+    const sillyNames = opts.sillyNames || null;
+    const robots = humans === 1 ? (mega ? 5 + Math.floor(Math.random() * 5) : 1 + Math.floor(Math.random() * 3)) : 0; // 1 human = robots; 2+ humans = same-device only
     const boardSize = BOARD_SIZES[Math.floor(Math.random() * BOARD_SIZES.length)];
-    if (mega) {
+    if (humans > 1) {
+      toast.success(`${humans} players on this device — pass it around! (no coins, just for fun)`, { icon: "👫", duration: 5000 });
+    } else if (mega) {
       sfx.win();
       toast.success(`🎉 MEGA ROBOT RACE! You vs ${robots} computer robots — not real humans!`, { icon: "🤖", duration: 6000 });
     } else {
       toast.info(`Playing against ${robots} computer robot${robots > 1 ? "s" : ""} — not real humans!`, { icon: "🤖" });
     }
     toast.info(`${THEMES[theme].flag} ${THEMES[theme].name} · ${boardSize} squares${forcedTheme ? "" : " (random board)"}!`, { icon: "🎲", duration: 5000 });
-    setGame({ theme, mode: "bots", count: robots + 1, mega, boardSize });
+    const mode = humans > 1 ? "pass" : "bots";
+    setGame({ theme, mode, count: humans + robots, mega, boardSize, sillyNames });
     window.scrollTo({ top: 0, behavior: "instant" });
+  };
+
+  // Round 167: "Watch a Game" — opens the live-games list (or the sign-in popup for guests)
+  const [watchListOpen, setWatchListOpen] = useState(false);
+  const openWatchList = () => {
+    sfx.click();
+    if (!user) { setGuestLock("Watch a Game"); return; } // watching needs sign-in
+    setWatchListOpen(true);
+  };
+  // Round 175: the Watch button only shows when a live game is on that the player isn't in.
+  // Works over the HTTPS polling fallback (liveGames refreshes every ~5s when WS is down).
+  const myRoomId = game && game.room ? game.room.id : null;
+  const watchableCount = liveGames.filter((g) => g.room_id !== myRoomId).length;
+
+  // Round 173: "Challenge Wimp!" — email a friend a challenge (signed-in only)
+  const [wimpOpen, setWimpOpen] = useState(false);
+  const [wimpEmail, setWimpEmail] = useState("");
+  const [wimpBusy, setWimpBusy] = useState(false);
+  const [wimpSent, setWimpSent] = useState(null);
+  const openWimp = () => {
+    sfx.click();
+    if (!user) { setGuestLock("Challenge Wimp!"); return; }
+    setWimpSent(null); setWimpEmail(""); setWimpOpen(true);
+  };
+  const sendWimp = async () => {
+    if (!wimpEmail.includes("@")) { toast.error("Please enter a valid email address"); return; }
+    setWimpBusy(true);
+    const r = await fetch(`${API}/challenge-wimp/send`, {
+      method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: wimpEmail }),
+    });
+    const d = await r.json().catch(() => ({}));
+    setWimpBusy(false);
+    if (!r.ok) { toast.error(d.detail || "Couldn't send the challenge — try again!"); return; }
+    setWimpSent(d.to || wimpEmail);
+    setLbKey((k) => k + 1);
+  };
+
+  // Round 165: "Instant Game!" opens a quick people picker (1-4 on this device) with silly
+  // names; robots fill the rest for a single human.
+  const [instantPicker, setInstantPicker] = useState(null); // null | {humans, names:[]}
+  const openInstantPicker = () => {
+    sfx.click();
+    const used = new Set();
+    setInstantPicker({ humans: 1, names: [user ? (user.name || sillyName(used)) : sillyName(used)] });
+  };
+  const setInstantHumans = (n) => {
+    setInstantPicker((p) => {
+      const used = new Set(p.names);
+      const names = [...p.names];
+      while (names.length < n) names.push(sillyName(used));
+      return { ...p, humans: n, names: names.slice(0, n) };
+    });
+  };
+  const rerollInstantName = (i) => {
+    setInstantPicker((p) => {
+      const used = new Set(p.names.filter((_, j) => j !== i));
+      const names = [...p.names];
+      names[i] = sillyName(used);
+      return { ...p, names };
+    });
+  };
+  const startInstantFromPicker = () => {
+    if (!instantPicker) return;
+    const p = instantPicker;
+    setInstantPicker(null);
+    quickStart(null, { humans: p.humans, sillyNames: p.names });
   };
 
   // Round 105: accept the Goblin's challenge — a robot game against Grumple himself
   const playGoblin = () => {
     sfx.go();
-    const themeKeys = Object.keys(THEMES);
+    // Round 162: Goblin games only use unlocked worlds too
+    const allowed = unlockedThemesRef.current && unlockedThemesRef.current.length ? unlockedThemesRef.current : Object.keys(THEMES);
+    const themeKeys = Object.keys(THEMES).filter((k) => allowed.includes(k));
     const theme = themeKeys[Math.floor(Math.random() * themeKeys.length)];
     toast.success("Grumple the Goblin waddles to the board! Beat him for bragging rights!", { icon: "👺", duration: 5000 });
     setGame({ theme, mode: "bots", count: 2, boardSize: 100, goblin: true });
@@ -3373,6 +4019,7 @@ function Home() {
   };
 
   const startOnline = (theme, userObj, newFriend = false, boardSize = 100) => {
+    if (!user) { setGuestLock("World Match"); return; } // Round 159/160: online games need sign-in
     sfx.go();
     const ws = connectWs();
     const sendFind = () => {
@@ -3386,7 +4033,7 @@ function Home() {
         theme,
       }));
     };
-    if (ws.readyState === WebSocket.OPEN) sendFind();
+    if (wsIsOpen(ws)) sendFind();
     else ws.addEventListener("open", sendFind, { once: true });
   };
 
@@ -3436,18 +4083,18 @@ function Home() {
 
   return (
     <div className="min-h-screen bg-[#FFFDF7]">
-      <Header user={user} muted={muted} onToggleMute={() => { const m = !muted; setMutedState(m); setMuted(m); if (!m) sfx.click(); }} onLogout={logout} onProfile={openProfile} dark={dark} onToggleDark={toggleDark} nameSlot={<NameBar user={user} onNameSaved={updateName} />} isOwner={isOwner} onAdmin={openAdmin} onlineCount={onlineUsers.length} unreadMessages={unreadMessages} onMessages={() => setShowMessages(true)} guestIdentity={guestIdentity} wallet={wallet} onSignin={() => { setView("home"); setTimeout(() => { const el = document.querySelector('[data-testid="setup-section"]'); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); }, 150); }} />
+      <Header user={user} muted={muted} onToggleMute={() => { const m = !muted; setMutedState(m); setMuted(m); if (!m) sfx.click(); }} onLogout={logout} onProfile={openProfile} dark={dark} onToggleDark={toggleDark} nameSlot={<NameBar user={user} onNameSaved={updateName} />} isOwner={isOwner} onAdmin={openAdmin} onlineCount={onlineUsers.length} unreadMessages={unreadMessages} onMessages={() => setShowMessages(true)} guestIdentity={guestIdentity} wallet={wallet} onSignin={openSigninOptions} />
       {game ? (
-        <GameScreen config={game} user={user} badge={badge} crownKey={crownKey} decorations={decorations} onExit={exitGame} onWinRecorded={() => setLbKey((k) => k + 1)} liveGames={liveGames} onWatch={startSpectate} onPlayNow={() => { cleanupWs(); setGame(null); quickStart(); }} />
+        <GameScreen config={game} user={user} badge={badge} crownKey={crownKey} decorations={decorations} onExit={exitGame} onWinRecorded={() => setLbKey((k) => k + 1)} liveGames={liveGames} onWatch={startSpectate} onPlayNow={() => { cleanupWs(); setGame(null); quickStart(); }} onGuestCashIn={guestCashIn} onGuestLock={setGuestLock} />
       ) : view === "profile" ? (
         <TrophyCase onBack={closeProfile} />
       ) : view === "shop" ? (
-        <ShopPage user={user} onBack={() => setView("home")} onSignin={() => { setView("home"); setTimeout(() => { const el = document.querySelector('[data-testid="setup-section"]'); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); }, 150); }} />
+        <ShopPage user={user} onBack={() => setView("home")} onSignin={openSigninOptions} />
       ) : (
         <>
           <div className="flex flex-col lg:flex-row items-start gap-6 max-w-7xl mx-auto px-4 sm:px-6 pt-6 sm:pt-10">
             <div className="flex-1 min-w-0 w-full">
-              <Hero onPlay={scrollToPlay} onQuickStart={() => quickStart()} onWorldStart={(themeKey) => quickStart(themeKey)} />
+              <Hero onPlay={scrollToPlay} onQuickStart={openInstantPicker} onWorldStart={(themeKey) => quickStart(themeKey)} onWatchGame={openWatchList} watchableGames={watchableCount} />
               {/* Round 76: share buttons high up where they're easy to see.
                   Round 142: the ask-to-share line just above the buttons. */}
               <div className="mt-4" data-testid="share-row-top">
@@ -3483,7 +4130,9 @@ function Home() {
                   wsLive={wsLive}
                   liveGames={liveGames}
                   onWatch={startSpectate}
+                  meKey={meKey}
                   guestIdentity={guestIdentity}
+                  onChallengeWimp={openWimp}
                 />
               )}
               {/* Round 78/79: a dice under the Online now panel; clicking starts a random robot game */}
@@ -3501,7 +4150,7 @@ function Home() {
               </button>
             </div>
           </div>
-          <Setup user={user} onGoogle={onGoogle} onStart={startLocal} onOnline={startOnline} onlineState={onlineState} onCancelSearch={cleanupWs} onMagicRequest={requestMagicLink} onlineUsers={onlineUsers} onChallengePlayers={challengeOnlinePlayers} onPasswordAuth={passwordAuth} requireGrownup={() => { if (!readGrownupOk()) { setGrownupGate("oauth"); return false; } return true; }} onPlayRobots={() => quickStart()} onOpenMap={openWorldMap} />
+          <Setup user={user} onGoogle={onGoogle} onStart={startLocal} onOnline={startOnline} onlineState={onlineState} onCancelSearch={cleanupWs} onMagicRequest={requestMagicLink} onlineUsers={onlineUsers} onChallengePlayers={challengeOnlinePlayers} onPasswordAuth={passwordAuth} requireGrownup={() => { if (!readGrownupOk()) { setGrownupGate("oauth"); return false; } return true; }} onPlayRobots={() => quickStart()} onOpenMap={openWorldMap} onGuestLock={setGuestLock} />
           {user && liveGames.length > 0 && (
             <section className="max-w-7xl mx-auto px-4 sm:px-6 pb-14" data-testid="live-games-section">
               <div className="border-[3px] border-slate-900 rounded-3xl bg-white p-6 shadow-[0_8px_0_0_rgba(15,23,42,0.9)]">
@@ -3639,7 +4288,7 @@ function Home() {
           {mapOpen && (
             <WorldMapPicker
               onlineUsers={onlineUsers}
-              meKey={user?.user_id}
+              meKey={meKey}
               picked={mapPicked}
               onToggle={toggleMapPick}
               onStartPicked={() => challengeMapPlayers("egypt")}
@@ -3695,10 +4344,10 @@ function Home() {
                   </p>
                   <InviteCountdown />
                   <div className={`flex gap-3 justify-center ${inviteBig ? "mt-2" : ""}`}>
-                    <button data-testid="invite-accept-button" onClick={() => answerInviteLive(true)} className={`toy-btn rounded-2xl bg-emerald-400 font-display font-bold hover:bg-slate-900 hover:text-white ${inviteBig ? "px-10 py-5 text-2xl" : "px-6 py-3"}`}>
+                    <button data-testid="invite-accept-button" onClick={() => answerInviteLive(true)} className={`toy-btn rounded-2xl bg-emerald-400 font-display font-bold on-bright hover:bg-slate-900 hover:text-white ${inviteBig ? "px-10 py-5 text-2xl" : "px-6 py-3"}`}>
                       Let's Play!
                     </button>
-                    <button data-testid="invite-decline-button" onClick={() => answerInviteLive(false)} className={`toy-btn rounded-2xl bg-white font-display font-bold hover:bg-rose-500 hover:text-white ${inviteBig ? "px-10 py-5 text-2xl" : "px-6 py-3"}`}>
+                    <button data-testid="invite-decline-button" onClick={() => answerInviteLive(false)} className={`toy-btn rounded-2xl bg-white font-display font-bold on-bright hover:bg-rose-500 hover:text-white ${inviteBig ? "px-10 py-5 text-2xl" : "px-6 py-3"}`}>
                       Maybe Later
                     </button>
                   </div>
@@ -3706,10 +4355,16 @@ function Home() {
               </motion.div>
             )}
           </AnimatePresence>
+          {/* Round 164: the sender's waiting card — countdown + Cancel invite */}
+          <AnimatePresence>
+            {outgoingInvite && (
+              <WaitingInviteCard name={outgoingInvite.name} left={waitLeft} onCancel={cancelOutgoingInvite} />
+            )}
+          </AnimatePresence>
           <WorldCup refreshKey={lbKey} />
           <Leaderboard refreshKey={lbKey} crownKey={crownKey} />
           <GoblinSlayers />
-          <BraveNameBanner user={user} guestIdentity={guestIdentity} />
+          <BraveNameBanner user={user} guestIdentity={guestIdentity} onlineUsers={onlineUsers} />
           <Goblin onAccept={playGoblin} disabled={!!game} />
           <footer data-testid="app-footer" className="border-t-[3px] border-slate-900 bg-slate-900 text-white py-10">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-4">
@@ -3739,9 +4394,12 @@ function Home() {
                 </div>
               </div>
             </div>
-            <LeagueTable />
+            {/* Round 169: latest winners, Round 170: recent games — near the leagues */}
+            <LatestWinners />
+            <RecentGames />
+            <LeagueTable isGuest={!user} onJoinLeague={() => setGuestLock("the global league")} />
             {/* Round 132: coin league — signed-up players ranked by coins */}
-            <CoinLeagueTable />
+            <CoinLeagueTable isGuest={!user} onJoinLeague={() => setGuestLock("the global league")} />
           </footer>
           {/* Round 127: signed-up players still chasing their first win */}
           <LoserList />
@@ -3750,7 +4408,7 @@ function Home() {
               Round 135: tick free players here and challenge them (same flow as the map) */}
           <OnlinePlayersList
             onlineUsers={onlineUsers}
-            meKey={stripKey}
+            meKey={meKey}
             selected={stripSelected}
             onToggle={toggleStripPick}
             onChallengeGroup={openStripChallengePicker}
@@ -3761,7 +4419,406 @@ function Home() {
 
         </>
       )}
+      {/* Round 160: guest lock popup — a guest tapped something that needs sign-in.
+          Kind explanation, the sign-in options inside, "Keep playing robots" + close. */}
+      <AnimatePresence>
+        {guestLock && !user && (
+          <motion.div
+            className="fixed inset-0 z-[85] flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4"
+            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+            onClick={() => setGuestLock(null)}
+            data-testid="guest-lock-modal"
+          >
+            <div className="mystery-pop bg-white border-[3px] border-slate-900 rounded-3xl p-6 max-w-lg w-full max-h-[90vh] overflow-y-auto shadow-[0_8px_0_0_rgba(15,23,42,0.9)]" onClick={(e) => e.stopPropagation()}>
+              <div className="text-5xl mb-2 text-center">🔒</div>
+              <div className="font-display font-extrabold text-2xl mb-2 text-center on-bright">Sign in for {guestLock}!</div>
+              <p className="font-semibold text-slate-600 text-sm mb-5 text-center" data-testid="guest-lock-reason">
+                Signing in keeps everyone safe — we know every online player is a real person, not a stranger hiding behind a guest name. It also lets you collect coins, pick your own name, play people around the world and climb the leaderboards. It's free and takes a moment.
+              </p>
+              <SigninCards user={user} onGoogle={onGoogle} onMagicRequest={requestMagicLink} onPasswordAuth={passwordAuth} requireGrownup={() => { if (!readGrownupOk()) { setGrownupGate("oauth"); return false; } return true; }} />
+              <div className="flex flex-col gap-2 mt-4">
+                <button
+                  data-testid="guest-lock-robots-button"
+                  onClick={() => { setGuestLock(null); quickStart(); }}
+                  className="toy-btn rounded-xl bg-amber-300 border-2 border-slate-900 px-6 py-3 font-display font-bold hover:bg-slate-900 hover:text-amber-300"
+                >
+                  🤖 Keep playing robots
+                </button>
+                <button
+                  data-testid="guest-lock-close-button"
+                  onClick={() => setGuestLock(null)}
+                  className="toy-btn rounded-xl bg-white border-2 border-slate-900 px-6 py-2.5 font-display font-bold text-sm hover:bg-rose-500 hover:text-white"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+      {/* Round 165: Instant Game people picker — how many on this device, silly names */}
+      <AnimatePresence>
+        {instantPicker && (
+          <motion.div
+            className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4"
+            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+            onClick={() => setInstantPicker(null)}
+            data-testid="instant-picker-modal"
+          >
+            <div className="mystery-pop bg-white dark:bg-slate-900 border-[3px] border-slate-900 rounded-3xl p-6 max-w-md w-full shadow-[0_8px_0_0_rgba(15,23,42,0.9)]" onClick={(e) => e.stopPropagation()}>
+              <div className="text-4xl mb-2 text-center">🎲</div>
+              <div className="font-display font-extrabold text-2xl mb-1 text-center on-bright">Instant Game!</div>
+              <p className="font-semibold text-slate-600 dark:text-slate-300 text-sm mb-4 text-center">How many people are playing on this device? Robots fill the rest!</p>
+              <div className="flex gap-2 justify-center mb-5" data-testid="instant-humans-picker">
+                {[1, 2, 3, 4].map((n) => (
+                  <button
+                    key={n}
+                    data-testid={`instant-humans-${n}`}
+                    onClick={() => { sfx.click(); setInstantHumans(n); }}
+                    className={`toy-btn rounded-xl w-14 h-14 font-display font-bold text-xl ${instantPicker.humans === n ? "bg-emerald-400 ring-4 ring-slate-900 scale-110" : "bg-white dark:bg-slate-800 hover:bg-amber-300"}`}
+                  >
+                    {n}
+                  </button>
+                ))}
+              </div>
+              <div className="space-y-2 mb-5" data-testid="instant-names-list">
+                {instantPicker.names.map((name, i) => (
+                  <div key={i} className="flex items-center gap-2 border-2 border-slate-900 rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800">
+                    <span className="text-lg">{TOKENS[i].avatar}</span>
+                    <span className="flex-1 font-display font-bold text-sm truncate on-bright">{name}{i === 0 && user ? " (You)" : ""}{instantPicker.humans === 1 && i > 0 ? " 🤖" : ""}</span>
+                    <button
+                      data-testid={`instant-reroll-${i}`}
+                      onClick={() => { sfx.click(); rerollInstantName(i); }}
+                      className="toy-btn rounded-lg bg-amber-300 border-2 border-slate-900 px-2 py-1 font-display font-bold text-xs hover:bg-slate-900 hover:text-white shrink-0"
+                      title="New silly name"
+                    >
+                      🎲 new name
+                    </button>
+                  </div>
+                ))}
+                {instantPicker.humans === 1 && (
+                  <p className="text-[11px] font-semibold text-slate-500 text-center">+ robots with silly names 🤖 (fill the board)</p>
+                )}
+              </div>
+              <div className="flex flex-col gap-2">
+                <button
+                  data-testid="instant-start-button"
+                  onClick={startInstantFromPicker}
+                  className="toy-btn rounded-xl bg-emerald-400 border-2 border-slate-900 px-6 py-3.5 font-display font-bold text-lg hover:bg-slate-900 hover:text-white w-full"
+                >
+                  🎉 Start!
+                </button>
+                <button data-testid="instant-cancel-button" onClick={() => setInstantPicker(null)} className="text-xs font-bold text-slate-500 underline hover:text-slate-900 dark:hover:text-white">cancel</button>
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+      {/* Round 167: Watch a Game — live games list, or a friendly empty state */}
+      <AnimatePresence>
+        {watchListOpen && user && (
+          <motion.div
+            className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4"
+            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+            onClick={() => setWatchListOpen(false)}
+            data-testid="watch-list-modal"
+          >
+            <div className="mystery-pop bg-white dark:bg-slate-900 border-[3px] border-slate-900 rounded-3xl p-6 max-w-md w-full shadow-[0_8px_0_0_rgba(15,23,42,0.9)]" onClick={(e) => e.stopPropagation()}>
+              <div className="flex items-center gap-2 mb-4">
+                <span className="relative flex h-3 w-3 shrink-0"><span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span><span className="relative inline-flex rounded-full h-3 w-3 bg-rose-500"></span></span>
+                <div className="font-display font-extrabold text-2xl on-bright">Watch a Game</div>
+              </div>
+              {/* Round 175: no empty state — the button only appears when a game is on */}
+              {liveGames.length > 0 && (
+                <div className="space-y-2 max-h-[320px] overflow-y-auto" data-testid="watch-list">
+                  {liveGames.map((g, i) => (
+                    <div key={g.room_id} className="flex items-center gap-2 border-2 border-slate-900/20 bg-rose-50 dark:bg-slate-800 rounded-xl px-3 py-2.5" data-testid={`watch-item-${i}`}>
+                      <div className="flex-1 min-w-0">
+                        <div className="font-display font-bold text-sm truncate on-bright">{g.players.map((p) => `${p.avatar} ${p.name}`).join(" vs ")}</div>
+                        <div className="text-[11px] font-semibold text-slate-500">👥 {g.spectators} fan{g.spectators === 1 ? "" : "s"} watching</div>
+                      </div>
+                      <button data-testid={`watch-start-${i}`} onClick={() => { setWatchListOpen(false); startSpectate(g.room_id); }} className="toy-btn bg-rose-400 border-2 border-slate-900 px-3 py-1.5 font-display font-bold text-xs hover:bg-slate-900 hover:text-white shrink-0">👀 Watch</button>
+                    </div>
+                  ))}
+                </div>
+              )}
+              <div className="text-center mt-4">
+                <button data-testid="watch-list-close" onClick={() => setWatchListOpen(false)} className="text-xs font-bold text-slate-500 underline hover:text-slate-900 dark:hover:text-white">close</button>
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
       <Toaster position="top-center" richColors />
+      {/* Round 173: Challenge Wimp — email a friend a challenge */}
+      <AnimatePresence>
+        {wimpOpen && user && (
+          <motion.div
+            className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4"
+            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+            onClick={() => setWimpOpen(false)}
+            data-testid="wimp-modal"
+          >
+            <div className="mystery-pop bg-white dark:bg-slate-900 border-[3px] border-slate-900 rounded-3xl p-6 max-w-md w-full shadow-[0_8px_0_0_rgba(15,23,42,0.9)] text-center" onClick={(e) => e.stopPropagation()}>
+              {!wimpSent ? (
+                <>
+                  <div className="text-5xl mb-3">🐍</div>
+                  <div className="font-display font-extrabold text-2xl mb-2 on-bright">Challenge Wimp!</div>
+                  <p className="font-semibold text-slate-600 dark:text-slate-300 text-sm mb-4">Send a fun challenge email to a friend — <strong>{user.name || "you"}</strong> thinks they're a wimp at Snakes &amp; Ladders! They can sign in and challenge you right back.</p>
+                  <input
+                    data-testid="wimp-email-input"
+                    type="email"
+                    value={wimpEmail}
+                    onChange={(e) => setWimpEmail(e.target.value)}
+                    placeholder="friend@example.com"
+                    className="w-full border-2 border-slate-900 rounded-xl px-3 py-2.5 font-bold text-sm bg-white text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-300 mb-4"
+                    onKeyDown={(e) => { if (e.key === "Enter") sendWimp(); }}
+                  />
+                  <div className="flex flex-col gap-2">
+                    <button data-testid="wimp-send-button" onClick={sendWimp} disabled={wimpBusy} className="toy-btn rounded-xl bg-rose-400 border-2 border-slate-900 px-6 py-3 font-display font-bold hover:bg-slate-900 hover:text-white disabled:opacity-60 w-full">
+                      {wimpBusy ? "Sending…" : "📨 Send the challenge"}
+                    </button>
+                    <button data-testid="wimp-cancel-button" onClick={() => setWimpOpen(false)} className="text-xs font-bold text-slate-500 underline hover:text-slate-900 dark:hover:text-white">cancel</button>
+                  </div>
+                  <p className="text-[10px] font-semibold text-slate-400 mt-3">Only your player name is shared — never your email. Max 5 challenges a day.</p>
+                </>
+              ) : (
+                <>
+                  <div className="text-5xl mb-3">📨</div>
+                  <div className="font-display font-extrabold text-2xl mb-2 on-bright">Challenge sent!</div>
+                  <p className="font-semibold text-slate-600 dark:text-slate-300 text-sm mb-5">Your challenge is on its way to <strong>{wimpSent}</strong>. When they accept, you'll see it right here!</p>
+                  <button data-testid="wimp-done-button" onClick={() => setWimpOpen(false)} className="toy-btn rounded-xl bg-emerald-400 border-2 border-slate-900 px-6 py-3 font-display font-bold hover:bg-slate-900 hover:text-white w-full">Done</button>
+                </>
+              )}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+// ---------------- Round 173: Challenge landing page (/challenge/<token>) ----------------
+function ChallengeLanding() {
+  const { token } = useParams();
+  const navigate = useNavigate();
+  const { user, checked } = useAuth();
+  const [info, setInfo] = useState(null);
+  const [bad, setBad] = useState(false);
+  const [accept, setAccept] = useState(null); // result of /accept
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    let meta = document.querySelector('meta[name="robots"]');
+    const prev = meta ? meta.getAttribute("content") : null;
+    if (meta) meta.setAttribute("content", "noindex, nofollow");
+    return () => { if (meta && prev !== null) meta.setAttribute("content", prev); };
+  }, []);
+
+  useEffect(() => {
+    fetch(`${API}/challenge/${token}`)
+      .then((r) => (r.ok ? r.json() : Promise.reject()))
+      .then((d) => setInfo(d))
+      .catch(() => setBad(true));
+  }, [token]);
+
+  const acceptChallenge = async () => {
+    setBusy(true);
+    const r = await fetch(`${API}/challenge/${token}/accept`, { method: "POST", credentials: "include" }).then((r) => (r.ok ? r.json() : Promise.reject())).catch(() => null);
+    setBusy(false);
+    if (!r) { toast.error("Couldn't accept — try again!"); return; }
+    setAccept(r);
+  };
+
+  // once accepted + the challenger is online, challenge them straight back (a normal live invite)
+  useEffect(() => {
+    if (!accept || !accept.online || !accept.from_key) return;
+    fetch(`${API}/challenge/http/send`, {
+      method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ target: accept.from_key, theme: "egypt", board_size: 100 }),
+    }).catch(() => {});
+  }, [accept]);
+
+  return (
+    <div className="min-h-screen bg-[#FFFDF7] dark:bg-slate-950 flex items-center justify-center p-4" data-testid="challenge-landing">
+      <div className="toy-card rounded-3xl border-[3px] border-slate-900 bg-white dark:bg-slate-900 p-6 sm:p-8 max-w-md w-full text-center shadow-[0_8px_0_0_rgba(15,23,42,0.9)]">
+        {bad ? (
+          <>
+            <div className="text-5xl mb-3">🌙</div>
+            <h2 className="font-display font-extrabold text-2xl mb-2 on-bright">That challenge has expired</h2>
+            <p className="font-semibold text-slate-600 dark:text-slate-300 text-sm mb-5">Challenge links work for 7 days. Start your own game instead!</p>
+            <button data-testid="challenge-expired-home" onClick={() => navigate("/")} className="toy-btn rounded-xl bg-amber-400 border-2 border-slate-900 px-6 py-3 font-display font-bold hover:bg-slate-900 hover:text-white">🎲 Play Snakes &amp; Ladders</button>
+          </>
+        ) : !info ? (
+          <div className="py-8 font-display font-bold text-slate-500">Loading your challenge…</div>
+        ) : !user && checked ? (
+          <>
+            <div className="text-5xl mb-3">🐍</div>
+            <h2 className="font-display font-extrabold text-2xl mb-2 on-bright">{info.from_name} thinks you're a wimp!</h2>
+            <p className="font-semibold text-slate-600 dark:text-slate-300 text-sm mb-5">Prove them wrong — sign in or create a free account to accept the challenge and play them back.</p>
+            <SigninCards user={user}
+              onGoogle={() => { window.location.href = `${API}/auth/google/start`; }}
+              onMagicRequest={async (email) => {
+                const r = await fetch(`${API}/auth/magic/request`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email }) });
+                if (r.ok) { toast.success("Magic link sent! Check your inbox!"); return true; }
+                toast.error("Couldn't send the link — try again!"); return false;
+              }}
+              onPasswordAuth={async (mode, email, password, name) => {
+                const url = mode === "signup" ? "/auth/password/signup" : "/auth/password/signin";
+                const r = await fetch(`${API}${url}`, { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "include", body: JSON.stringify({ email, password, name }) });
+                const d = await r.json().catch(() => ({}));
+                if (!r.ok) { toast.error(d.detail || "Couldn't sign in"); return; }
+                window.location.reload();
+              }}
+              requireGrownup={() => true}
+            />
+          </>
+        ) : !accept ? (
+          <>
+            <div className="text-5xl mb-3">🐍</div>
+            <h2 className="font-display font-extrabold text-2xl mb-2 on-bright">{info.from_name} thinks you're a wimp!</h2>
+            <p className="font-semibold text-slate-600 dark:text-slate-300 text-sm mb-5">Ready to prove them wrong at Snakes &amp; Ladders?</p>
+            <button data-testid="challenge-accept-button" onClick={acceptChallenge} disabled={busy} className="toy-btn rounded-xl bg-emerald-400 border-2 border-slate-900 px-8 py-4 font-display font-bold text-lg hover:bg-slate-900 hover:text-white disabled:opacity-60 w-full">
+              {busy ? "Accepting…" : "💪 Accept the Challenge"}
+            </button>
+          </>
+        ) : (
+          <>
+            <div className="text-5xl mb-3">{accept.online ? "⚔️" : "📨"}</div>
+            <h2 className="font-display font-extrabold text-2xl mb-2 on-bright">{accept.online ? "Challenge sent back!" : "Challenge accepted!"}</h2>
+            <p className="font-semibold text-slate-600 dark:text-slate-300 text-sm mb-5">
+              {accept.online
+                ? `${accept.from_name} is online — your challenge is on its way to them right now! Get ready to play.`
+                : `${accept.from_name} isn't online right now — we'll let them know you accepted! They'll see it next visit.`}
+            </p>
+            <button data-testid="challenge-go-home" onClick={() => navigate("/")} className="toy-btn rounded-xl bg-amber-400 border-2 border-slate-900 px-6 py-3 font-display font-bold hover:bg-slate-900 hover:text-white">🎲 Go to the game</button>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ---------------- Round 163: personalised join page for a guest (/join/<guest-name-slug>) ----------------
+function JoinPage() {
+  const { slug } = useParams();
+  const navigate = useNavigate();
+  const { user, checked } = useAuth();
+  const [guest, setGuest] = useState(null);
+  const [notFound, setNotFound] = useState(false);
+  const [grownupGate, setGrownupGate] = useState(null);
+  const [keepBusy, setKeepBusy] = useState(false);
+  const [keepMsg, setKeepMsg] = useState("");
+
+  const readGrownupOk = () => { try { return localStorage.getItem("slw-grownup-ok") === "1"; } catch (e) { return false; } };
+  const confirmGrownup = () => { try { localStorage.setItem("slw-grownup-ok", "1"); } catch (e) {} setGrownupGate(null); };
+
+  // Round 163: join pages must not be indexed by search engines
+  useEffect(() => {
+    let meta = document.querySelector('meta[name="robots"]');
+    const prev = meta ? meta.getAttribute("content") : null;
+    if (meta) meta.setAttribute("content", "noindex, nofollow");
+    return () => { if (meta && prev !== null) meta.setAttribute("content", prev); };
+  }, []);
+
+  useEffect(() => {
+    fetch(`${API}/guest/by-name/${encodeURIComponent(slug)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (d && d.name) setGuest(d); else setNotFound(true); })
+      .catch(() => setNotFound(true));
+  }, [slug]);
+
+  // is the visitor opening this page the SAME guest (same device token)?
+  const myGuestName = (() => { try { return JSON.parse(localStorage.getItem("sl_guest_identity") || "null")?.name || null; } catch (e) { return null; } })();
+  const isMe = guest && myGuestName && guest.name.toLowerCase() === myGuestName.toLowerCase();
+
+  const requestMagicLink = async (email) => {
+    if (!readGrownupOk()) { setGrownupGate("magic"); return "gated"; }
+    const res = await fetch(`${API}/auth/magic/request`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email }) }).catch(() => null);
+    if (res && res.ok) return true;
+    toast.error("Could not send the magic link. Try again!");
+    return false;
+  };
+  const passwordAuth = async (mode, email, password, name) => {
+    if (!readGrownupOk()) { setGrownupGate("password"); return "gated"; }
+    const res = await fetch(`${API}/auth/password/${mode}`, { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "include", body: JSON.stringify({ email, password, name: name || undefined }) }).catch(() => null);
+    if (res && res.ok) { window.location.href = "/"; return true; }
+    const err = res ? await res.json().catch(() => ({})) : {};
+    toast.error(err.detail || "That didn't work — try again!");
+    return false;
+  };
+  const onGoogle = () => {
+    if (!readGrownupOk()) { setGrownupGate("google"); return; }
+    const redirectUrl = window.location.origin + "/";
+    window.location.href = `https://auth.emergentagent.com/?redirect=${encodeURIComponent(redirectUrl)}`;
+  };
+
+  const keepName = async () => {
+    setKeepBusy(true); setKeepMsg("");
+    try {
+      const r = await fetch(`${API}/profile/update`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: guest.name, avatar: "🧭", country: "🌍" }) });
+      if (r.ok) { setKeepMsg(`You're now ${guest.name}! Welcome to the world! 🌍`); setTimeout(() => navigate("/"), 1200); }
+      else { const e = await r.json().catch(() => ({})); setKeepMsg(e.detail || "That name is taken — pick your own!"); }
+    } catch { setKeepMsg("Couldn't save that name — try again!"); }
+    setKeepBusy(false);
+  };
+
+  if (!checked || (guest === null && !notFound)) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#FFFDF7] dark:bg-slate-950">
+        <div className="spin-slow"><LogoMark size={64} /></div>
+      </div>
+    );
+  }
+
+  const displayName = guest ? guest.name : slug.replace(/-/g, " ");
+  const displayAnimal = guest ? guest.animal : "🦊";
+
+  return (
+    <div className="min-h-screen bg-[#FFFDF7] dark:bg-slate-950 flex items-center justify-center p-4" data-testid="join-page">
+      <div className="toy-card rounded-3xl border-[3px] border-slate-900 bg-white dark:bg-slate-900 p-6 sm:p-8 max-w-lg w-full shadow-[0_8px_0_0_rgba(15,23,42,0.9)]">
+        <div className="text-center mb-5">
+          <div className="text-6xl mb-2">{displayAnimal}</div>
+          <h1 className="font-display font-extrabold text-2xl sm:text-3xl tracking-tight on-bright" data-testid="join-greeting">
+            {displayName}, the board is calling your name!
+          </h1>
+          <p className="font-semibold text-slate-600 dark:text-slate-300 text-sm mt-3" data-testid="join-reason">
+            Signing in keeps everyone safe — we know every online player is a real person, not a stranger hiding behind a guest name. It also lets you collect coins, pick your own name, play people around the world and climb the leaderboards. It's free and takes a moment.
+          </p>
+        </div>
+        {user ? (
+          <div className="text-center">
+            {isMe && (
+              <button data-testid="keep-name-button" onClick={keepName} disabled={keepBusy} className="toy-btn w-full rounded-xl bg-emerald-400 border-2 border-slate-900 px-6 py-3 font-display font-bold hover:bg-slate-900 hover:text-white mb-2">
+                {keepBusy ? "..." : `Keep the name ${displayName}`}
+              </button>
+            )}
+            {keepMsg && <p className="text-sm font-bold text-emerald-700 dark:text-emerald-400 mb-2" data-testid="keep-name-msg">{keepMsg}</p>}
+            <p className="text-sm font-semibold text-slate-600 dark:text-slate-300 mb-3">You're already signed in{user.name ? ` as ${user.name}` : ""}!</p>
+            <button data-testid="join-home-button" onClick={() => navigate("/")} className="toy-btn rounded-xl bg-amber-300 border-2 border-slate-900 px-6 py-3 font-display font-bold hover:bg-slate-900 hover:text-white">Play!</button>
+          </div>
+        ) : (
+          <SigninCards user={user} onGoogle={onGoogle} onMagicRequest={requestMagicLink} onPasswordAuth={passwordAuth} requireGrownup={() => { if (!readGrownupOk()) { setGrownupGate("oauth"); return false; } return true; }} />
+        )}
+        <div className="text-center mt-4">
+          <button data-testid="join-close-button" onClick={() => navigate("/")} className="text-xs font-bold text-slate-500 underline hover:text-slate-900 dark:hover:text-white">Maybe later — back to the board</button>
+        </div>
+      </div>
+      <AnimatePresence>
+        {grownupGate && (
+          <motion.div className="fixed inset-0 z-[90] flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} data-testid="grownup-check-modal">
+            <div className="mystery-pop bg-white border-[3px] border-slate-900 rounded-3xl p-8 max-w-sm w-full text-center shadow-[0_8px_0_0_rgba(15,23,42,0.9)]">
+              <div className="text-6xl mb-3">👨‍👩‍👧</div>
+              <div className="font-display font-bold text-2xl mb-2 on-bright">Ask a Grown-Up First!</div>
+              <p className="font-semibold mb-6 on-bright-soft">Signing in saves your trophies and lets you play with kids worldwide. Please ask a parent or guardian if it's okay before continuing.</p>
+              <div className="flex flex-col gap-2.5">
+                <button data-testid="grownup-confirm-button" onClick={confirmGrownup} className="toy-btn rounded-xl bg-emerald-400 px-6 py-3 font-display font-bold hover:bg-slate-900 hover:text-white">My grown-up says yes! ✅</button>
+                <button data-testid="grownup-not-yet-button" onClick={() => setGrownupGate(null)} className="toy-btn rounded-xl bg-white px-6 py-3 font-display font-bold hover:bg-slate-900 hover:text-white">Not yet</button>
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
@@ -3896,9 +4953,11 @@ function AppRouter() {
       <Route path="/contact" element={<ContactPage />} />
       <Route path="/fair-play" element={<FairPlayPage />} />
       <Route path="/values" element={<ValuesPage />} />
+      <Route path="/join/:slug" element={<JoinPage />} />
       <Route path="/auth/magic" element={<MagicVerify />} />
       <Route path="/reset-password" element={<ResetPassword />} />
       <Route path="/auth/oauth/done" element={<OAuthDone />} />
+      <Route path="/challenge/:token" element={<ChallengeLanding />} />
       <Route path="/admin" element={<AdminPage />} />
     </Routes>
   );

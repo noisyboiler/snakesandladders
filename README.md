@@ -1,5 +1,48 @@
 # 🐍🪜 Snakes & Ladders World
 
+**Code**
+
+![Python](https://img.shields.io/badge/Python-3776AB?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
+![Uvicorn](https://img.shields.io/badge/Uvicorn-499848?logo=gunicorn&logoColor=white)
+![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?logo=javascript&logoColor=black)
+![React](https://img.shields.io/badge/React-61DAFB?logo=react&logoColor=black)
+![Create React App](https://img.shields.io/badge/Create_React_App-09D3AC?logo=createreactapp&logoColor=white)
+![CRACO](https://img.shields.io/badge/CRACO-7B42BC?logo=react&logoColor=white)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-06B6D4?logo=tailwindcss&logoColor=white)
+![shadcn/ui](https://img.shields.io/badge/shadcn%2Fui-000000?logo=shadcnui&logoColor=white)
+![Node.js](https://img.shields.io/badge/Node.js-339933?logo=nodedotjs&logoColor=white)
+![Yarn](https://img.shields.io/badge/Yarn-2C8EBB?logo=yarn&logoColor=white)
+![MongoDB](https://img.shields.io/badge/MongoDB-47A248?logo=mongodb&logoColor=white)
+![WebSockets](https://img.shields.io/badge/WebSockets-010101?logo=socketdotio&logoColor=white)
+![Motor](https://img.shields.io/badge/Motor_Async_Mongo-47A248?logo=mongodb&logoColor=white)
+![Sonner](https://img.shields.io/badge/Sonner_Toasts-000000?logo=react&logoColor=white)
+![Lucide Icons](https://img.shields.io/badge/Lucide_Icons-F56565?logo=lucide&logoColor=white)
+
+**Infrastructure**
+
+![Tigris](https://img.shields.io/badge/Tigris_Object_Storage-FF6B35?logo=amazons3&logoColor=white)
+![Resend Email](https://img.shields.io/badge/Resend_Email_(Emergent_fallback)-000000?logo=resend&logoColor=white)
+![Google OAuth](https://img.shields.io/badge/Google_OAuth_(Emergent_managed)-4285F4?logo=google&logoColor=white)
+![YouTube Data API](https://img.shields.io/badge/YouTube_Data_API-FF0000?logo=youtube&logoColor=white)
+![Wikimedia Commons](https://img.shields.io/badge/Wikimedia_Commons-006699?logo=wikimediafoundation&logoColor=white)
+![MongoDB](https://img.shields.io/badge/MongoDB-47A248?logo=mongodb&logoColor=white)
+![WebSockets + HTTPS polling](https://img.shields.io/badge/WebSockets_+_HTTPS_polling-010101?logo=socketdotio&logoColor=white)
+![Emergent Hosting](https://img.shields.io/badge/Emergent_Hosting-111111?logo=vercel&logoColor=white)
+![snakesandladders.world](https://img.shields.io/badge/snakesandladders.world-2EA44F?logo=globe&logoColor=white)
+
+**Contributors & project**
+
+[![Contributors](https://img.shields.io/github/contributors/noisyboiler/snakesandladders)](https://github.com/noisyboiler/snakesandladders/graphs/contributors)
+[![Last commit](https://img.shields.io/github/last-commit/noisyboiler/snakesandladders)](https://github.com/noisyboiler/snakesandladders/commits)
+[![Commit activity](https://img.shields.io/github/commit-activity/m/noisyboiler/snakesandladders)](https://github.com/noisyboiler/snakesandladders/commits)
+[![Repo size](https://img.shields.io/github/repo-size/noisyboiler/snakesandladders)](https://github.com/noisyboiler/snakesandladders)
+[![Open issues](https://img.shields.io/github/issues/noisyboiler/snakesandladders)](https://github.com/noisyboiler/snakesandladders/issues)
+[![Stars](https://img.shields.io/github/stars/noisyboiler/snakesandladders?style=social)](https://github.com/noisyboiler/snakesandladders/stargazers)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
+**Snakes & Ladders — Uniting the World. Python (FastAPI) backend + React frontend + MongoDB. Open source under the [MIT License](LICENSE).**
+
 The classic board game — bigger, brighter, and around the globe! Race up to 100 squares across Egypt, Japan and Brazil. Climb magic ladders, dodge slippery snakes, and shake the wobbly dice to win the Golden Trophy. Play against friendly robots, friends on the same screen, or real players around the world.
 
 ---
@@ -18,6 +61,30 @@ The classic board game — bigger, brighter, and around the globe! Race up to 10
 ## 🏠 Run it locally (on your own computer)
 
 This is written for someone exploring the code for the first time. Every step says what to type and **what success looks like**.
+
+### ⚡ Quick start with the scripts (easiest way — Mac/Linux)
+
+Don't want to do each step by hand? There's a script that does it all for you. From the project folder:
+
+```bash
+# make the scripts runnable (only needed once)
+chmod +x run-local.sh run-local.zsh stop-local.sh
+
+# start the whole game (MongoDB + backend + frontend)
+./run-local.sh        # …or, if you use zsh:  ./run-local.zsh
+```
+
+The script checks you have Python 3, Node, Yarn and MongoDB (or Docker), starts MongoDB if needed, sets up the backend and frontend, and prints the address to open (**http://localhost:3000**). Press **Ctrl+C** in that window to stop everything cleanly.
+
+To stop everything without the script window open:
+
+```bash
+./stop-local.sh
+```
+
+> The first run takes a few minutes (it installs all the dependencies). After that it starts in seconds. If anything is missing, the script tells you exactly what to install. Logs live in the `./logs` folder.
+
+**Prefer to do it yourself, or on Windows?** Follow the manual steps below.
 
 ### What you need installed first
 
@@ -91,7 +158,7 @@ EOF
 > - `DB_NAME` — the name of the database the game creates automatically.
 > - `CORS_ORIGINS` — which websites may call the backend. `*` means "allow everything", which is fine for local tinkering.
 >
-> **Optional keys** (only needed for some features — see the note at the bottom): `YOUTUBE_API_KEY`, plus Emergent-managed keys for Google sign-in, email and file storage. You can leave all of these out for local play.
+> **Optional keys** (only needed for some features — see the "Cloud services" section at the bottom): `YOUTUBE_API_KEY`, `TIGRIS_*` (owner's own file storage), `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` (owner's own Google sign-in), plus Emergent-managed keys for email and AI. **Every one is optional** — each feature only switches on when its keys exist, and the game keeps working without them.
 
 ---
 
@@ -204,17 +271,55 @@ You should now see the **Snakes & Ladders World** home page! 🏆 Click **"Insta
 
 ---
 
-## ⚠️ Features that need Emergent-managed services (won't fully work locally)
+## ☁️ Cloud services — what runs on what, and how each one switches on
 
-The game plays fully offline against **robots** and **same-screen friends** — that all works locally with nothing extra. A few "cloud" features need Emergent-hosted services and will be limited when running on your own machine:
+The game plays fully offline against **robots** and **same-screen friends** with nothing extra. Cloud features each switch on **only when their keys exist** — nothing breaks if a key is missing; that feature just quietly uses its fallback or stays hidden.
 
-| Feature | Why it needs a service |
-|---------|------------------------|
-| **Google sign-in** | Uses Emergent's managed Google OAuth — without it, use **Email & Password** or **Magic link** sign-in instead. |
-| **Magic-link & notification emails** | Sent via Emergent's managed email — locally the email won't actually send. |
-| **Online multiplayer with people on other devices** | Works on your local network (same Wi-Fi), but matching with players on the wider internet needs the hosted version. |
-| **Coin Shop photo storage** | Photos fall back to local copies; uploads to cloud storage need the storage key. |
-| **Admin YouTube title/thumbnail lookup** | Optional — set `YOUTUBE_API_KEY` in the backend `.env` to enable it. |
+### File storage — Tigris (owner's own), with automatic fallback
+
+All stored files (snake photos, ladder photos, shop photos, uploaded avatars) live in object storage.
+
+- **With Tigris keys set** (`TIGRIS_ACCESS_KEY_ID`, `TIGRIS_SECRET_ACCESS_KEY`, `TIGRIS_BUCKET`, optionally `TIGRIS_ENDPOINT` — defaults to `https://t3.storage.dev`, region `auto`): everything reads and writes from the owner's own Tigris bucket. On startup the backend automatically copies any bundled photos into the bucket (only ones not already there).
+- **Without them**: the app keeps using the previously configured Emergent object storage exactly as before — the live site never breaks.
+- Avatars are only ever served through the backend (`/api/avatars/...`) — they are never publicly listable in the bucket.
+- Check which backend is live right now: open `/api/integrations/status` on the backend URL.
+
+### Google sign-in — Emergent-managed now, owner's own OAuth behind a switch
+
+- **Right now**: the "Sign in with Google" button uses the Emergent-managed Google sign-in, because the owner's own Google client still returns `redirect_uri_mismatch` in Google Cloud Console.
+- **To switch to the owner's own client later**: fix the Authorized redirect URIs in Google Cloud Console (below), then set `USE_OWN_GOOGLE_OAUTH=true` alongside `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` and restart the backend. Players land in the **same account** either way — matched by their Google-verified email.
+- The own-OAuth code stays in place but is **off by default** (`USE_OWN_GOOGLE_OAUTH=false`), so it can be turned on without any code change.
+- The grown-up check, email magic link, and email & password sign-in are unchanged either way.
+
+**One-time setup in Google Cloud Console** (only needed when switching to your own client):
+
+1. Go to https://console.cloud.google.com → create (or pick) a project → **APIs & Services → OAuth consent screen** → External, fill in the app name, save.
+2. **Credentials → Create Credentials → OAuth client ID → Web application.**
+3. Add these **Authorized JavaScript origins**:
+   - `https://snakesandladders.world`
+   - `https://www.snakesandladders.world`
+   - the preview URL origin, e.g. `https://<your-preview-host>.preview.emergentagent.com`
+4. Add these **Authorized redirect URIs**:
+   - `https://snakesandladders.world/auth/oauth/callback/google`
+   - `https://www.snakesandladders.world/auth/oauth/callback/google`
+   - `https://<your-preview-host>.preview.emergentagent.com/auth/oauth/callback/google`
+5. Copy the **Client ID** and **Client secret** into the app's secrets as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, then restart the backend.
+
+### Email — owner's own Resend, with automatic fallback
+
+Magic-link, password-reset and notification emails are sent by:
+
+- **With `RESEND_API_KEY` and `SENDER_EMAIL` both set**: the owner's own Resend account (`SENDER_EMAIL` is the from address, shown as "Snakes & Ladders World Game <you@yourdomain>"). Verify the sending domain in Resend so mail isn't flagged.
+- **Without them**: the previous Emergent-managed email keeps sending, so nothing breaks.
+- **Automatic safety net**: if Resend ever rejects a send (e.g. an invalid key or an unverified sender domain), that email automatically falls back to the Emergent-managed service, so sign-in emails never stop while the Resend setup is fixed.
+
+### Still Emergent-managed (not switched — awaiting the owner's decision)
+
+| Feature | Current service | What would replace it |
+|---------|-----------------|------------------------|
+| **History-helper AI Q&A** | Emergent universal LLM key (`emergentintegrations`) | The owner's own OpenAI/Anthropic/Gemini API key |
+| **Admin YouTube title/thumbnail lookup** | YouTube Data API | Already the owner's own key — set `YOUTUBE_API_KEY` |
+| **Online multiplayer across the internet** | The hosted deployment | Works locally between devices on the same Wi-Fi with nothing extra |
 
 Everything else (playing, coins, the leaderboard, the shop, the family videos, robot and same-screen games) works locally out of the box.
 
@@ -232,6 +337,20 @@ Everything else (playing, coins, the leaderboard, the shop, the family videos, r
 | **Online multiplayer doesn't connect** | The game uses **WebSockets** for online play. Locally this works between devices on the same Wi-Fi — have them open `http://<your-computer's-local-IP>:3000` and make sure the frontend `.env` on those devices points to your computer's IP too (e.g. `REACT_APP_BACKEND_URL=http://192.168.1.20:8001`). |
 | **`pip install` fails** | Make sure your virtual environment is active (you see `(venv)` in the prompt) and you're using Python 3.10+. |
 | **`yarn install` fails** | Make sure you're using **Yarn** (`yarn install`), not `npm install`. |
+
+---
+
+## 👥 Contributors
+
+Thanks to everyone who has helped build Snakes & Ladders World!
+
+[![Contributors](https://contrib.rocks/image?repo=noisyboiler/snakesandladders)](https://github.com/noisyboiler/snakesandladders/graphs/contributors)
+
+---
+
+## 📄 License
+
+This project is open source under the **MIT License** — see the [LICENSE](LICENSE) file.
 
 ---
 

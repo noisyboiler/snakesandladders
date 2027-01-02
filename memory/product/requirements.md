@@ -832,3 +832,204 @@ clearly state what type of javascript project the front end project is built wit
 "put the header on to 2 rows so links do not overlap"
 - Remove passkey sign-in completely (card, "Use my passkey" / "Create a passkey" buttons and its server routes). Keep Google, email magic link and email & password (with forgot password). Players who had created a passkey can still sign in another way with the same email. Update the README if it mentions passkeys.
 - Header: lay it out in 2 rows so no links or buttons overlap at any screen width (e.g. row 1: logo, wallet, online count, sign-in/account; row 2: nav links such as Leaderboard, Shop, My Face, Pick a Unique Name, dark mode, fullscreen). The "playing as" strip stays at the very top above it. Check at 1920, 1366, 1024, 768, 390 and 360px: nothing overlaps or gets cut off, and no sideways scrolling.
+
+## Round 147 (user request, verbatim)
+"create a document for me to download that gives detailed instructions on how to migrate this project to AWS. exclude it from the git commit."
+- Write a detailed, beginner-friendly AWS migration guide for this exact project (FastAPI backend + React CRA/CRACO frontend + MongoDB), verified against the real code. Cover: AWS account and IAM basics; recommended architecture with costs roughly estimated (e.g. frontend on S3 + CloudFront, backend on App Runner or ECS Fargate or EC2 with Docker, MongoDB on MongoDB Atlas on AWS or Amazon DocumentDB with compatibility caveats); exporting and importing the existing MongoDB data (mongodump/mongorestore); Dockerfiles and build commands; environment variables/secrets (AWS Secrets Manager), names only never real values; WebSockets support (ALB / App Runner notes) plus the HTTPS polling fallback; file/object storage move to S3 (snake images, avatars); domain move for snakesandladders.world (Route 53, ACM certificates, HTTPS/HSTS, www redirect); email sending replacement (e.g. Amazon SES or Resend with own key); Google sign-in replacement (own Google OAuth client, since Emergent-managed sign-in won't work off Emergent); AI features replacement (own Gemini/OpenAI keys instead of the Emergent universal key); scaling to more than one backend instance (invites already in MongoDB); logging/monitoring (CloudWatch), backups, a step-by-step cut-over checklist with rollback, and troubleshooting. Copy-paste CLI commands (AWS CLI, Docker) throughout.
+- Deliver as a downloadable file (Markdown and also PDF if possible) that only the owner can download: add a "Download AWS migration guide" button in the owner-only /admin page (server-checked, 403 for anyone else). Do NOT put it in the public folder or anywhere public.
+- Exclude the guide files from git: add their paths to .gitignore and make sure they are not committed.
+
+## Round 148 (agreed with user: chose "a")
+User asked: "can github state that it is "Python and React" rather than "Javascript"?"
+- Add badges at the very top of /app/README.md: Python, FastAPI, React, MongoDB (e.g. shields.io badges), plus a one-line description "Snakes & Ladders — Uniting the World. Python (FastAPI) backend + React frontend + MongoDB."
+- Add a /app/.gitattributes so GitHub's language bar only counts code written for this game: mark generated, third-party and build files as linguist-generated or linguist-vendored (e.g. lock files, build/dist output, minified files, bundled vendor libraries, generated data files, large JSON data). Do NOT hide the real React source code. Keep the existing .gitignore rules (AWS guide stays excluded).
+- Report roughly how the language share should look afterwards (e.g. count lines of Python vs JavaScript in the real source).
+
+## Round 149 (user request, verbatim)
+"can you create a bash and zsh scripts to execute that will rubn this app locally?"
+- Create two scripts in the project root: run-local.sh (bash) and run-local.zsh (zsh), both executable, doing the same thing for Mac/Linux:
+  1. Check prerequisites (Python 3, Node, Yarn, MongoDB or Docker) and print friendly instructions if something is missing.
+  2. Start MongoDB if it isn't running (local mongod, or a Docker container as fallback).
+  3. Backend: create/reuse a Python virtual env, install requirements, create backend/.env from a template if missing (variable names only, placeholder values, never real secrets), start uvicorn on port 8001.
+  4. Wait until the backend answers, then frontend: yarn install if needed, create frontend/.env with REACT_APP_BACKEND_URL=http://localhost:8001 if missing, start the React dev server on port 3000.
+  5. Print clear progress messages and the URL to open; Ctrl+C stops backend and frontend cleanly (and the Docker Mongo if the script started it). Logs go to a local logs folder.
+  6. Handle ports already in use with a clear message.
+- Optionally a stop-local.sh to stop everything.
+- Add a "Quick start with scripts" section to the README (chmod +x, ./run-local.sh or ./run-local.zsh). These scripts SHOULD be committed to git (unlike the AWS guide). Test run-local.sh and run-local.zsh in the environment as far as possible (syntax check with bash -n / zsh -n and a real dry run if feasible).
+
+## Round 150 (user request, verbatim)
+"Hide Self Challenge: Stop players seeing themselves with a challenge button in the Online now list"
+"Real Leaderboard: Remove sample and test players from the main Leaderboard so only real players rank"
+- Online lists (Online now panel, bottom "Online right now" strip, World Match map): never show the current player as someone they can tick or challenge. Either leave them out of the list or show them as "You" with no checkbox and no challenge button. The online count stays correct.
+- Main Leaderboard: remove all seeded sample/bot entries (e.g. "Pharaoh Bot" style names) and test/QA accounts, so only real players rank. Apply the same to the other rankings that used seeded entries (World Cup, Hall of Fame, Top Goblin Slayers) so every ranking is real players only. Show a friendly empty message where nobody has ranked yet. Keep real players' existing wins and coins.
+- Also fix: one guest shows as plain "Explorer" instead of a random guest name with a matching animal. Every guest should get a random name.
+
+## Round 151 (user request, verbatim — replaces the guest-coin rule from Round 94)
+"only allow coin collection when signed in. when earn coins and not signed in, popup a small message with a link to "sign in to cash in" message and a faded out link to the shop"
+- Guests no longer collect or keep coins from anything (wins, daily 5 coins, 6-snake bonus, milestones). Only signed-in players collect coins.
+- When a guest does something that would earn coins, show a small popup, e.g. "You'd have won 100 coins! 🪙", with a "Sign in to cash in" link that opens the sign-in options, plus a faded, inactive link to the Shop (same faded style as the header Shop link for guests).
+- Remove the guest coin wallet from the header for guests (signed-in wallet stays), and update the guest name card, winner card and Coin Shop lock text so nothing promises guests that their coins are kept.
+- Guests who already hold guest coins from before: still move them into their account once when they sign in on that device, then the guest balance is gone.
+
+## Round 152 (user request, verbatim)
+"switch out any emergent only dependencies with TIGRIS storage"
+"use Googles managed Google OAuth"
+"update README"
+- First list every Emergent-only dependency in the code (e.g. Emergent object storage, Emergent-managed Google sign-in, Emergent-managed email, Emergent universal LLM key, emergentintegrations package) and report them.
+- Storage: replace Emergent object storage with Tigris (S3-compatible) for everything stored (snake/shop photos, uploaded avatars, any other files). Use secrets TIGRIS_ACCESS_KEY_ID, TIGRIS_SECRET_ACCESS_KEY, TIGRIS_BUCKET, TIGRIS_ENDPOINT (default https://t3.storage.dev), region "auto". Copy all existing stored files into the Tigris bucket and update saved links so nothing breaks. Serve images through the backend or signed/public URLs as appropriate (avatars must not be publicly listable).
+- Google sign-in: replace Emergent-managed Google login with the owner's own Google OAuth client (Google Identity / OAuth 2.0), secrets GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET. Existing players who signed in with Google must land in the SAME account (match by verified email). Keep the grown-up check. Keep email magic link and email & password working. Report the exact Authorized JavaScript origins and redirect URIs the owner must add in Google Cloud Console for preview and https://snakesandladders.world (and www if used).
+- Only switch each part once its secrets are set; until then keep the current behaviour so the live site never breaks.
+- Email and AI: report which Emergent-only pieces remain (e.g. email sending) and what would replace them; don't switch those without the owner's decision.
+- Update the README (and run-local scripts' .env templates) with the new variables (names only), Tigris and Google OAuth setup steps, and remove Emergent-only steps that no longer apply.
+
+## Round 153 (user request, verbatim)
+"add github badges for different code used and infrastructure"
+"add youtube api key"
+- README top: add shields.io badges for all code/tools actually used (e.g. Python, FastAPI, Uvicorn, JavaScript, React, Create React App/CRACO, Tailwind CSS, shadcn/ui, Node/Yarn, MongoDB, WebSockets) and infrastructure/services actually used (e.g. Tigris object storage, Google OAuth, YouTube Data API / embeds, Wikimedia Commons photos, Emergent hosting/deploy, Emergent-managed email, custom domain snakesandladders.world). Group them in two labelled rows: "Code" and "Infrastructure". Only include things really in the project (check the code). Keep the existing badges and description.
+- YouTube key: the owner is re-entering YOUTUBE_API_KEY. After it's saved, restart and re-test the admin video lookup on the YouTube Data API v3 path; if Google still returns "Permission denied / API not enabled", report the exact message.
+
+## Round 154 (user request, verbatim)
+"Finish Google Sign-in: Confirm the full Google sign-in works once my redirect addresses are saved"
+"Clear Test Rankings: Remove Coin Champion, Ruby Fox and Guest test entries from every ranking"
+"Own Email Sending: Send sign-in and reset emails from my own Resend account"
+- Google: re-test the own-OAuth flow on the preview (no redirect_uri_mismatch). If Google still rejects it, report the exact error; the owner may still be saving the addresses.
+- Rankings: remove "Coin Champion", "Ruby Fox", "Guest" and any other test/QA/seeded entries from every ranking (League, Coin League, Loser List, World Cup, Hall of Fame, Leaderboard tabs, Top Goblin Slayers, last week's champion). Check which are real accounts before deleting; "Simon" is the owner — keep him. Make sure test runs can't create public ranking entries again (e.g. test accounts flagged hidden).
+- Email: switch magic-link, password-reset and any other emails from Emergent-managed email to the owner's own Resend account, using secrets RESEND_API_KEY and SENDER_EMAIL (from address). Only switch when both are set; keep current email until then. Send one real test email and report. Update README and /api/integrations/status.
+
+## Round 155 (user decision: chose "a")
+- Switch Google sign-in back to the Emergent-managed Google login for now, even though GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET are set, because the owner's Google client still returns redirect_uri_mismatch. Keep the own-OAuth code in place behind a simple on/off setting (e.g. USE_OWN_GOOGLE_OAUTH=false by default) so it can be switched on later once the Google Console addresses work. Existing accounts keep working either way. Update /api/integrations/status and the README to explain the switch.
+
+## Round 156 (user request, verbatim)
+"add all code and infrastructure and contributor badges to the README"
+- Review and complete the README badge rows so they list ALL code/tools and ALL infrastructure/services actually used today (check the code again — e.g. Tigris storage, Resend (with Emergent email fallback), Google OAuth (Emergent-managed with own-OAuth ready), YouTube Data API, Wikimedia Commons, Emergent hosting, MongoDB, WebSockets + HTTPS polling fallback, custom domain). Keep the "Code" and "Infrastructure" rows.
+- Add a third row "Contributors & project" with GitHub badges: contributors, last commit, commit activity, repo size, open issues, stars, license (only if a LICENSE file exists — otherwise leave license out). Find the GitHub owner/repo from the git remote; if there's no remote, ask me for the GitHub repo link rather than guessing.
+- Optionally add a contributors image (contrib.rocks) under a "Contributors" section.
+- Round 156 answers (user): GitHub repo is https://github.com/noisyboiler/snakesandladders (owner "noisyboiler", repo "snakesandladders"). Add the full "Contributors & project" badge row for it (contributors, last commit, commit activity, repo size, open issues, stars, license) and the contrib.rocks contributors image.
+- License: user chose MIT. Add a standard MIT LICENSE file at the project root, year 2027, copyright holder "noisyboiler" (the GitHub account), and the MIT license badge. Mention the license in the README.
+- Also double-check the Infrastructure row claims against reality (e.g. only say "MongoDB Atlas" if the database really is Atlas; otherwise just "MongoDB").
+
+## Round 157 (user request, verbatim)
+"there should always be a sign in and sign out switch in the header"
+- The header must always show one clear sign-in / sign-out button on every page and every screen size (desktop, tablet, phone, including the 2-row header and in games, but not covering the board in full screen). Not signed in: "Sign in" opens the sign-in options (grown-up check first, as now). Signed in: "Sign out" signs the player out straight away and returns them to being a guest. It must never be hidden, cut off or pushed off-screen.
+- Also fix while here: the "Hello, <name>! 👋" greeting still overlaps the "You'd have won … / Sign in to cash in" popup for new guests. Show them one after the other.
+- Check every page at 1920, 1366, 768, 390 and 360px, signed in and signed out.
+
+## Round 158 (user request, verbatim)
+"dynamically switch header to multiple rows when options overlap or do not fit"
+- The header must wrap onto as many rows as needed, automatically, whenever its items don't fit on one row — at ANY screen width, not just fixed phone/tablet breakpoints. Nothing may overlap, squash, get cut off or cause sideways scrolling. Items keep a sensible order (logo first; Sign in / Sign out always visible). Works for guests and signed-in players (signed-in headers have more items: wallet, My Face, Pick a Unique Name, Shop, Sign out), in light and dark mode, and with long player names.
+- Verify by stepping the width from 1920 down to 320px in small steps (e.g. every 40px), signed in and signed out, checking that no two header items overlap (compare their boxes) and nothing is outside the screen. Report the results.
+
+## Round 159 (user request, verbatim — replaces the open guest challenges from Round 93)
+"never allow world games when not signed in"
+- Online/world games (World Match, random World Match, challenges from the Online now panel, bottom strip or world map, group challenges, rematches) are for signed-in players only, enforced on the server (reject any guest attempt to challenge, be challenged, accept, join or play an online game).
+- Guests: tapping "Play the World" / World Match shows a friendly prompt, e.g. "Sign in to play the world 🌍 — it's free!", with a button to the sign-in options. Instant Game!, robot games and same-device games still work for guests.
+- Guests still appear in the online lists with their random names (so the site feels busy) but with no checkbox or challenge button, and signed-in players can't select or invite them. Show a small "guest" tag, e.g. "Guests must sign in to play online".
+- Watch Live already needs sign-in; keep it.
+- Any online game or invite already in progress when this goes live should end kindly for guests (no crash).
+- Verify for guests and signed-in players on desktop and phone, with WebSockets on and blocked.
+
+## Round 160 (user request, verbatim — tightens Round 159)
+"trigger sign in pop up with reassoning"
+"only allow instant games with robots when not signed in"
+- Guests may ONLY play instant games against robots: the "Instant Game!" button, the home "Tap to play!" dice, "play robots" links and the Goblin challenge (all random robot games). Everything else needs sign-in: World Match / online games, Watch Live, custom game setup (choosing world, robot count, board length), "Play with friends on this device", the Shop, gifts and collections. Enforce on the server where a server call is involved.
+- When a guest taps anything locked, open a sign-in pop-up (a modal with the sign-in options inside, grown-up check first as now) that explains why in kind, simple words, e.g.: "Signing in keeps everyone safe — we know every online player is a real person, not a stranger hiding behind a guest name. It also lets you collect coins, pick your own name, play people around the world and climb the leaderboards. It's free and takes a moment." Include a "Keep playing robots" button that starts an instant robot game, and a close button.
+- Replace the inline "Sign in to play the world" prompt from Round 159 with this pop-up so the message is the same everywhere.
+
+## Round 161 (user request, verbatim)
+"tease unsigned in players with global leagues if they sign in"
+- For guests, turn the global leagues (wins league, Coin League, Leaderboard, World Cup, Top Goblin Slayers) into a teaser: show the top 3 clearly, blur or fade the rest, and overlay a friendly call to action such as "🌍 Join the global league! Sign in to get your name on the table and race players around the world." with a button that opens the Round 160 sign-in pop-up.
+- After a guest wins a robot game, show a short teaser like "That win could have put you on the global league — sign in to start climbing!" (don't stack it on top of other popups; show one at a time).
+- Signed-in players see the full leagues as now. Same name privacy rules. Works on phones and in dark mode.
+
+## Round 162 (user request, verbatim — threshold to confirm)
+"tease unlock more board games when win more than 100"
+- Some board worlds start locked and unlock once a signed-in player passes a threshold (exact meaning of "100" pending user answer: wins or coins). Locked worlds still show their picture cards, greyed with a padlock and a teaser like "🔒 Win more than 100 to unlock Umbrella Skies!" plus a progress bar. Which worlds stay open from the start: default Classic, Egypt, Japan and Brazil; the rest unlock. Guests see the same teaser with the sign-in pop-up (they can't pick worlds anyway).
+- Random instant games for guests and new players only use unlocked worlds.
+
+## Round 163 (user request, verbatim)
+"add all unsigned in players to the "THE BOARD IS CALLING YOUR NAME!" list and link them directly to a personalised player page with all sign in options"
+- In the "THE BOARD IS CALLING YOUR NAME!" section (the big bold name area above the footer), list every guest (not-signed-in player) online right now by their random name and animal. Each name links to a personalised join page for that guest (e.g. /join/<guest-name-slug>) headed like "🦦 Cosmic Otter 12, the board is calling your name!", with all sign-in options (Google, email magic link, email & password — grown-up check first) and the same kind "why sign in" reasons as the Round 160 pop-up.
+- If the visitor opening the page IS that guest (same device), offer "Keep the name Cosmic Otter 12" so their account starts with that name (only if no signed-in player already uses it). If someone else opens it, it's simply a normal sign-up page with that greeting — it must never give access to anything of that guest's, and guests have nothing private to leak.
+- Names only, no personal data; the page shouldn't be indexed by search engines (noindex, not in the sitemap). Works on phones and in dark mode.
+- Round 162 decision (user chose b): the threshold is 100 WINS (counted wins only: robot and online wins by signed-in players). Show progress like "🔒 37 / 100 wins to unlock". Default: unlock one locked world at each step on the way so 100 wins unlocks the last one? NO — keep it simple as the user chose: all locked worlds unlock at more than 100 wins. Owner can change the threshold in /admin.
+- Round 160 adjustment (user chose b): guests CAN play "Play with friends on this device" (offline, same device) as well as instant robot games. It still gives no coins or rankings (as before). Everything else in Round 160 stays locked for guests.
+
+## Round 164 (user request, verbatim)
+"when inviting others, wait 30 seconds"
+"do not allow player to invite others when invitations outstanding"
+"allow invited players to cancel invitations"
+- Invites now wait 30 seconds (replaces the 60-second expiry). The sender sees a clear countdown ("Waiting for Cosmic Otter… 24s"); the invitee's big-then-small invite shows the same countdown. When time runs out, both see a kind "Invite expired" note.
+- While a player has any invite outstanding (sent and not yet accepted, declined, cancelled or expired), they can't send another: challenge buttons, checkboxes, the map and World Match are disabled with a short note "Waiting for your invite to be answered…". Enforce on the server too (reject a second invite). Group invites count as one outstanding invite until everyone has answered or it ends.
+- Cancelling: the sender gets a "Cancel invite" button during the wait; the invited player keeps a clear "No thanks" (decline) button. Either one ends the invite straight away for everyone, with a kind note to the other side, and the sender can invite again immediately.
+- Works with WebSockets on and blocked, desktop and phone.
+
+## Round 165 (user request, verbatim)
+"allow "instant game" to select plaerys on same board and allocate silly names to every player"
+- Tapping "Instant Game!" shows a quick picker first: how many people are playing on this device (1–4, default 1), then starts straight away with a random world (unlocked worlds only), random robot count and random board length as now.
+- Every player on the board gets a silly random name (e.g. "Wobbly Pickle", "Captain Noodle", "Sir Sneezalot"), including the humans and the robots (robots still clearly labelled as robots 🤖). The signed-in player keeps their chosen name; other humans on the device get silly names, with a "🎲 new name" re-roll button for each before starting. Child-friendly names only.
+- Guests can use this (it's an instant game). Rewards: 1 human = normal instant-game rules; 2+ humans on one device = same-device rules (no coins, no rankings).
+- The home "Tap to play!" dice and Goblin stay one-tap (1 human, no picker).
+
+## Round 166 (user request, verbatim)
+"add countdown timer to games that have no interation of 30 seconds and kill the game then"
+"splash an explosion image for all players"
+- Online games (World Match, challenges, group games): if the player whose turn it is doesn't roll for a while, show a visible countdown to everyone ("⏳ Cosmic Otter, roll in 10… 9…"), and after 30 seconds with no interaction end the game for all players and watchers.
+- When a game ends this way, splash a big cartoon explosion for all players (child-friendly "KA-BOOM! 💥" style, bright, fun, not scary or violent), with a short message like "Game over — nobody rolled for 30 seconds!" and the usual Play Now / Back home buttons. Respect mute for any boom sound.
+- Fair play: a game ended this way counts as no win and no coins for anyone.
+- Default: apply to online games only (robot and same-device games are not ended for being slow) unless the user says otherwise.
+- This must not fire wrongly: base it on the server's turn clock, count any roll/shake/tap as interaction, and make sure it works with the HTTPS polling fallback on the live site. Coordinate with the "everyone else left" ending so only one ending shows.
+- Round 166 decision (user chose a): the 30-second no-roll ending applies to online games only.
+
+## Round 167 (user request, verbatim)
+"add "Watch a Game" main option"
+- Add a third main button "Watch a Game" 👀 alongside "Play the World" and "Instant Game!" on the home page, same size and style.
+- Signed-in players: it opens the list of live games to watch (the existing Watch Live list, with fan counts), one tap to start watching. If no games are live, show a friendly "No games on right now — start one!" with Play the World / Instant Game! buttons.
+- Guests: it opens the Round 160 sign-in pop-up (watching needs sign-in).
+- Fits on phones (buttons stack neatly), light and dark mode, same highlight/hover rules as the other main buttons.
+
+## Round 168 (user request, verbatim)
+"add voice command "roll" and "shake""
+- Saying "roll" or "shake" rolls the dice on the player's own turn (same rules as spacebar/shake: never on a robot's turn, while watching, or typing). Use the browser's built-in speech recognition (Web Speech API), no paid service or key.
+- Kid and parent friendly: OFF by default, switched on with a clear "🎤 Voice rolling" toggle in the game; the browser asks microphone permission; a visible "listening" indicator shows whenever the mic is on; it only listens during the player's own turn and stops when the game ends or the toggle is turned off. Audio is never recorded or stored by us. Add a short note that some browsers process speech on their provider's servers, and mention voice rolling in the privacy page.
+- Browsers without support (e.g. Firefox) hide the toggle or show "Voice rolling isn't available in this browser".
+- Works on desktop and phones where supported; respects the parent switch if one exists for features like this.
+
+## Round 169 (user request, verbatim)
+"show the most recent 3 winners"
+- On the home page (near the leagues), show a small "🏆 Latest winners" box with the 3 most recent winners: name, avatar, flag, which world they won on, game type (robots / online) and how long ago ("2 min ago"). Updates by itself.
+- Only counted wins by signed-in players (robot and online games; not same-device games, not games ended by leaving or the 30-second timer). Test accounts hidden. Same name privacy rules. Friendly empty message if nobody has won yet. Fits on phones, light and dark mode.
+
+## Round 170 (user request, verbatim)
+"show league table of most recent games"
+- On the home page near "Latest winners", add a "🎲 Recent games" table of the 10 most recently finished games: when ("3 min ago"), world, game type (robots / online / group), players (names + flags; robots shown as 🤖 with their silly names), winner 🏆, and number of rolls. Updates by itself.
+- Include games that involved at least one signed-in player; show signed-in names only (guests shown as "Guest"), test accounts hidden, same name privacy rules. Games ended by leaving or the 30-second timer show "💥 ended" / "🌅 players left" instead of a winner. Same-device games can appear but marked "on one device".
+- Scrollable on phones, readable in light and dark mode, no hover colour changes.
+
+## Round 171 (user request, verbatim)
+"in dark mode, make text bright white"
+- In dark mode, all normal text on dark backgrounds should be bright white (#ffffff) for strong contrast — headings, body text, labels, lists, tables, leagues, footer, popups, invite cards, buttons on dark backgrounds. Keep intentional colour accents (e.g. green/yellow buttons with dark text, coin gold) readable; never white text on a light/white background. Check every page in dark mode.
+
+## Round 172 (user request, verbatim)
+"add "fast foward" option for players that are signed in and playing robots"
+- In robot games, signed-in players get a "⏩ Fast forward" toggle that speeds up the robots' turns (their dice rolls, moves, snake/ladder slides and turn overlays play much faster, e.g. 3x, with shorter pauses). The player still rolls their own turns as normal. Remembered for next time.
+- Guests don't get it: for them the button shows faded and opens the Round 160 sign-in pop-up.
+- Not available in online games (other humans), same-device games or while watching. Works in full screen and on phones; sounds stay short and respect mute. Rewards unchanged.
+
+## Round 173 (user request, verbatim)
+"add "Challenge Wimp!" button that takes an email address and then challenges them to join game or sign up and rechallenge"
+- Add a "Challenge Wimp!" button (signed-in players only; guests get the Round 160 sign-in pop-up). It asks for an email address and sends a fun, friendly challenge email from the site, e.g. "🐍 Cosmic Otter thinks you're a wimp at Snakes & Ladders! Prove them wrong 👉 [Accept the challenge]". Use the challenger's player name only, never their email or surname.
+- The link opens a challenge page: if the recipient already has an account, they sign in and can challenge the sender straight back (a normal live invite if the sender is online, otherwise a note "Cosmic Otter isn't online right now — we'll tell them you accepted!" and the sender sees it next visit). If they don't have an account, they see all sign-up options (grown-up check first), then land on the same "challenge them back" step. Challenge links work for 7 days.
+- Safety and anti-spam: limit each player to 5 challenge emails per day and 1 per email address per day; don't send to addresses that opted out; every email has a clear "don't send me challenges" opt-out link; store the address only as needed for the challenge and the opt-out; validate the address; add a short line to the privacy page.
+- Use the existing email sending (own Resend with Emergent fallback). Show the sender a "Challenge sent! 📨" confirmation and the challenges they've sent on My Face.
+
+## Round 174 (agreed with user: chose "Midnight Lake Splash")
+- New reward world "Midnight Lake Splash": a moonlit lake at night with rope swings, inflatable rings, lily pads, frogs, fireflies and a wooden jetty; everyone in normal swimwear/clothes, fully child-friendly. Snakes stay real snakes (e.g. water snakes); ladders can be jetty/pool ladders. Light and dark versions, its own world page, sitemap entry.
+- Unlock: signed-in players with more than 1,000 coins earned in total (lifetime earned, so spending coins in the shop never re-locks it). Show it locked with a padlock and progress like "🔒 420 / 1,000 coins to unlock" (same style as the Round 162 locked worlds); guests see the sign-in pop-up. Owner can change the threshold in /admin.
+- Once unlocked it joins that player's random instant games too.
+
+## Round 175 (user request, verbatim — changes Round 167)
+"only show "watch a game" if there is another game online to watch"
+- The "👀 Watch a Game" main button only appears when at least one live online game is in progress that the player isn't in themselves. It hides when there are none, and appears/disappears automatically as games start and end (works with the HTTPS polling fallback on the live site). The other main buttons close the gap neatly when it's hidden.
+- Same for guests: show it only when there's a game to watch (tapping it still opens the sign-in pop-up).
+- Remove the "No games on right now" empty state from Round 167, as it's no longer needed.
+- Round 172 clarification (user, verbatim): "\"Fast Forward\" option only when one human playing robots, as those games can drag on" — show Fast forward only when exactly ONE human is playing against robots. Hide it when 2+ humans share the device (including Instant Game! with 2–4 players), in online games and while watching. Still signed-in players only.

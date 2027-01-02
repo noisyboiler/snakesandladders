@@ -28,6 +28,15 @@ export function TrophyCase({ onBack }) {
       .catch(() => {});
   }, []);
 
+  // Round 173: challenges this player has sent ("Challenge Wimp!")
+  const [wimpChallenges, setWimpChallenges] = useState([]);
+  useEffect(() => {
+    fetch(`${API}/challenge-wimp/mine`, { credentials: "include" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => d && setWimpChallenges(d.challenges || []))
+      .catch(() => {});
+  }, []);
+
   const buyAvatar = async (emoji) => {
     if (buying) return;
     setBuying(emoji);
@@ -386,6 +395,22 @@ export function TrophyCase({ onBack }) {
           })}
         </div>
       </div>
+
+      {/* Round 173: challenges this player has sent */}
+      {wimpChallenges.length > 0 && (
+        <div className="mb-12" data-testid="wimp-challenges">
+          <h3 className="font-display font-extrabold text-xl mb-4">🐍 Challenges Sent</h3>
+          <div className="space-y-2">
+            {wimpChallenges.map((c, i) => (
+              <div key={i} className="flex items-center gap-2 border-2 border-slate-900/20 rounded-xl px-3 py-2 bg-white" data-testid={`wimp-challenge-${i}`}>
+                <span className="text-lg">{c.accepted ? "⚔️" : "📨"}</span>
+                <span className="flex-1 font-semibold text-sm truncate">{c.to}</span>
+                <span className="text-xs font-bold text-slate-500">{c.accepted ? "accepted!" : "sent"}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </section>
   );
 }

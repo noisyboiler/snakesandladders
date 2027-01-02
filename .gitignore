@@ -1,5 +1,6 @@
 # See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
 *.ignore.*
+*secret*
 
 # IDE and editors
 .idea/
@@ -94,3 +95,14 @@ mobile/.metro-cache/
 credentials.json
 *.key
 .credentials
+
+# Round 147: owner-only AWS migration guide — never commit
+backend/AWS_MIGRATION_GUIDE.md
+backend/AWS_MIGRATION_GUIDE.pdf
+backend/Dockerfile
+
+# run-local script runtime artifacts
+logs/
+.mongo-data/
+backend/venv/
+frontend/node_modules/.cache/default-development/0.pack

@@ -23,6 +23,36 @@ function loadSnakePhoto(speciesName) {
   return PHOTO_CACHE[url];
 }
 
+
+// Round 151: a guest did something that WOULD have earned coins — small popup with a
+// "Sign in to cash in" link plus a faded, inactive Shop link (same faded style as the
+// header Shop link for guests). Guests no longer collect coins.
+export function GuestCashInToast({ t, coins, onSignin }) {
+  return (
+    <div className="toy-card rounded-2xl border-[3px] border-slate-900 bg-white p-4 text-center max-w-xs on-bright" data-testid="guest-cashin-toast">
+      <div className="font-display font-extrabold text-lg mb-2" data-testid="guest-cashin-text">
+        You'd have won {coins} coins! 🪙
+      </div>
+      <button
+        data-testid="guest-cashin-signin-link"
+        onClick={() => { toast.dismiss(t); onSignin && onSignin(); }}
+        className="font-display font-bold text-sm underline decoration-emerald-500 decoration-2 underline-offset-4 text-emerald-600 hover:text-emerald-700 transition-colors"
+      >
+        Sign in to cash in
+      </button>
+      <div className="mt-2">
+        <span
+          data-testid="guest-cashin-shop-link"
+          title="Sign in to shop!"
+          className="font-display font-bold text-xs text-slate-400 opacity-50 cursor-not-allowed select-none"
+        >
+          Shop
+        </span>
+      </div>
+    </div>
+  );
+}
+
 export function MysteryModal({ event, onClose }) {
   const meta = event ? MYSTERY_META[event.type] : null;
   return (

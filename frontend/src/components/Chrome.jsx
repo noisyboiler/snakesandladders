@@ -2,7 +2,7 @@ import { useState } from "react";
 import { LogoMark } from "./LogoMark";
 import { THEMES } from "../gameLogic";
 import { sfx } from "../sounds";
-import { Volume2, VolumeX, LogOut, Trophy, Moon, Sun, Globe, Home, Shield, MessageCircle, ShoppingBag, Coins } from "lucide-react";
+import { Volume2, VolumeX, LogOut, LogIn, Trophy, Moon, Sun, Globe, Home, Shield, MessageCircle, ShoppingBag, Coins } from "lucide-react";
 
 export function Header({ user, muted, onToggleMute, onLogout, onProfile, dark, onToggleDark, nameSlot, isOwner, onAdmin, onlineCount, unreadMessages, onMessages, guestIdentity, wallet, onSignin }) {
   // Round 117: "playing as: <name>" at the very top of every page, for signed-in and guests
@@ -26,38 +26,25 @@ export function Header({ user, muted, onToggleMute, onLogout, onProfile, dark, o
             <div className="text-[10px] font-bold uppercase tracking-[0.25em] text-slate-500">Uniting The World</div>
           </div>
         </a>
-        <div className="flex items-center gap-2 sm:gap-3">
+        <div className="flex items-center gap-2 sm:gap-3 flex-wrap justify-end">
           {typeof onlineCount === "number" && (
             <span data-testid="header-online-count" title="Explorers online now" className="hidden sm:inline-flex items-center gap-1.5 rounded-xl border-2 border-slate-900 bg-emerald-100 px-2.5 py-1.5 font-display font-bold text-xs text-slate-900">
               <span className="relative flex h-2 w-2"><span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span><span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span></span>
               {onlineCount} online
             </span>
           )}
-          {/* Round 136: coin wallet — signed-in players see account coins, guests see guest coins.
+          {/* Round 136: coin wallet — signed-in players only (Round 151 removed the guest wallet).
               Compact on phones (icon + number, no text) so the header always fits. */}
-          {wallet && (
-            user ? (
-              <a
-                href="/shop"
-                data-testid="header-wallet"
-                title="Your coin wallet"
-                aria-label={`Coin wallet: ${wallet.coins} coins`}
-                className="toy-btn rounded-xl px-2.5 sm:px-3 py-2 bg-amber-300 border-2 border-slate-900 font-display font-extrabold text-sm flex items-center gap-1.5 on-bright shrink-0 hover:bg-slate-900 hover:!text-amber-300"
-              >
-                <Coins size={15} /> {wallet.coins.toLocaleString()}
-              </a>
-            ) : (
-              // Guests can't use the shop — the wallet opens the sign-in options instead
-              <button
-                data-testid="header-wallet"
-                onClick={() => { sfx.click(); onSignin && onSignin(); }}
-                title="Your guest coins — kept when you sign up!"
-                aria-label={`Guest coin wallet: ${wallet.coins} coins — sign in to use the shop`}
-                className="toy-btn rounded-xl px-2.5 sm:px-3 py-2 bg-amber-300 border-2 border-slate-900 font-display font-extrabold text-sm flex items-center gap-1.5 on-bright shrink-0 hover:bg-slate-900 hover:!text-amber-300"
-              >
-                <Coins size={15} /> {wallet.coins.toLocaleString()}
-              </button>
-            )
+          {wallet && user && (
+            <a
+              href="/shop"
+              data-testid="header-wallet"
+              title="Your coin wallet"
+              aria-label={`Coin wallet: ${wallet.coins} coins`}
+              className="toy-btn rounded-xl px-2.5 sm:px-3 py-2 bg-amber-300 border-2 border-slate-900 font-display font-extrabold text-sm flex items-center gap-1.5 on-bright shrink-0 hover:bg-slate-900 hover:!text-amber-300"
+            >
+              <Coins size={15} /> {wallet.coins.toLocaleString()}
+            </a>
           )}
           {user && (
             <button
@@ -107,7 +94,7 @@ export function Header({ user, muted, onToggleMute, onLogout, onProfile, dark, o
             ) : (
               <span
                 data-testid="header-shop-link-disabled"
-                title="Sign in to shop — your guest coins come with you!"
+                title="Sign in to shop — win games to earn coins!"
                 aria-label="Shop (sign in to use)"
                 className="rounded-xl px-2 sm:px-3 py-2 font-display font-bold text-sm text-slate-400 opacity-50 cursor-not-allowed flex items-center gap-1.5 select-none shrink-0"
               >
@@ -158,10 +145,28 @@ export function Header({ user, muted, onToggleMute, onLogout, onProfile, dark, o
                   {(user.name || "E")[0].toUpperCase()}
                 </div>
               )}
-              <button data-testid="logout-button" onClick={onLogout} className="toy-btn rounded-xl p-2.5 bg-white text-slate-900 hover:bg-rose-500 hover:text-white" aria-label="Sign out">
-                <LogOut size={18} />
-              </button>
             </div>
+          )}
+          {/* Round 157: ONE clear sign-in / sign-out switch, always visible on every page
+              and every screen size (never hidden, cut off or pushed off-screen). */}
+          {user ? (
+            <button
+              data-testid="header-signout-button"
+              onClick={() => { sfx.click(); onLogout(); }}
+              aria-label="Sign out"
+              className="toy-btn rounded-xl px-2.5 sm:px-3 py-2 bg-white text-slate-900 hover:bg-rose-500 hover:text-white font-display font-bold text-sm flex items-center gap-1.5 shrink-0 border-2 border-slate-900"
+            >
+              <LogOut size={16} /> <span>Sign out</span>
+            </button>
+          ) : (
+            <button
+              data-testid="header-signin-button"
+              onClick={() => { sfx.click(); onSignin && onSignin(); }}
+              aria-label="Sign in"
+              className="toy-btn rounded-xl px-2.5 sm:px-3 py-2 bg-emerald-400 text-slate-900 hover:bg-slate-900 hover:text-white font-display font-bold text-sm flex items-center gap-1.5 shrink-0 border-2 border-slate-900"
+            >
+              <LogIn size={16} /> <span>Sign in</span>
+            </button>
           )}
         </div>
       </div>
@@ -199,31 +204,70 @@ export function Marquee({ items }) {
   );
 }
 
-export function ThemePicker({ value, onChange }) {
+// Round 162: locked worlds grey out with a padlock + progress bar; tapping opens the
+// lock popup (guests) or shows the progress (signed-in players who haven't reached it).
+export function ThemePicker({ value, onChange, isGuest = false, unlockedThemes = null, unlockWins = 100, wins = 0, onLockedTap = null, coinsWorld = null, coinsWorldThreshold = 1000, coinsEarned = 0 }) {
+  const alwaysOpen = ["classic", "egypt", "japan", "brazil"];
   return (
     <div className="grid sm:grid-cols-3 gap-4" data-testid="theme-picker">
       {Object.values(THEMES).map((t) => {
         const active = value === t.key;
+        const isCoinsWorld = coinsWorld && t.key === coinsWorld;
+        // Round 174: the coins world unlocks by lifetime coins EARNED, not wins.
+        const isUnlocked = isCoinsWorld
+          ? (!isGuest && coinsEarned >= coinsWorldThreshold)
+          : (alwaysOpen.includes(t.key) || (unlockedThemes !== null ? unlockedThemes.includes(t.key) : true));
+        const locked = !isUnlocked;
+        const remaining = Math.max(0, unlockWins - wins);
+        const coinsRemaining = Math.max(0, coinsWorldThreshold - coinsEarned);
         return (
           <button
             key={t.key}
             data-testid={`theme-picker-${t.key}`}
-            onClick={() => { sfx.click(); onChange(t.key); }}
-            className={`toy-card rounded-2xl overflow-hidden text-left bg-white ${active ? "ring-4 ring-amber-400" : ""}`}
+            onClick={() => { sfx.click(); if (locked) { onLockedTap && onLockedTap(t); } else { onChange(t.key); } }}
+            className={`toy-card rounded-2xl overflow-hidden text-left bg-white relative ${active ? "ring-4 ring-amber-400" : ""} ${locked ? "opacity-90" : ""}`}
+            aria-label={locked ? (isCoinsWorld ? `${t.name} — locked, ${coinsRemaining} more coins to unlock` : `${t.name} — locked, win ${remaining} more to unlock`) : t.name}
           >
             <div className="h-28 sm:h-32 overflow-hidden relative">
-              <img src={t.image} alt={t.name} className="w-full h-full object-cover" loading="lazy" />
+              <img src={t.image} alt={t.name} className={`w-full h-full object-cover ${locked ? "grayscale" : ""}`} loading="lazy" />
               <span className="absolute top-2 left-2 text-2xl">{t.flag}</span>
               <span className="absolute bottom-2 right-2 text-2xl">{t.mascot}</span>
+              {locked && (
+                <span className="absolute inset-0 flex items-center justify-center bg-slate-900/40" data-testid={`lock-overlay-${t.key}`}>
+                  <span className="text-4xl">🔒</span>
+                </span>
+              )}
             </div>
             <div className="p-3.5" style={{ background: t.surface }}>
-              <div className="font-display font-bold text-base leading-tight">{t.name}</div>
+              <div className="font-display font-bold text-base leading-tight flex items-center gap-1.5">{locked && <span className="text-sm">🔒</span>}{t.name}</div>
               <div className="text-xs font-semibold mt-1" style={{ color: "#475569" }}>{t.badge}</div>
-              <div className="flex gap-1.5 mt-2">
-                {[t.accent, t.secondary, t.cellB].map((c) => (
-                  <span key={c} className="w-4 h-4 rounded-full border-2 border-slate-900" style={{ background: c }} />
-                ))}
-              </div>
+              {locked ? (
+                <div className="mt-2" data-testid={`unlock-progress-${t.key}`}>
+                  {isCoinsWorld ? (
+                    <>
+                      <div className="text-[11px] font-bold text-slate-700 mb-1">{isGuest ? "Sign in, then earn coins to unlock!" : `Earn ${coinsRemaining} more coins to unlock!`}</div>
+                      <div className="h-2 rounded-full bg-slate-300 border border-slate-900/30 overflow-hidden">
+                        <div className="h-full bg-amber-400 rounded-full" style={{ width: `${Math.min(100, (coinsEarned / Math.max(1, coinsWorldThreshold)) * 100)}%` }} />
+                      </div>
+                      <div className="text-[10px] font-bold text-slate-500 mt-0.5">{isGuest ? "🔒 earn coins to unlock" : `🔒 ${coinsEarned} / ${coinsWorldThreshold} coins to unlock`}</div>
+                    </>
+                  ) : (
+                    <>
+                      <div className="text-[11px] font-bold text-slate-700 mb-1">{isGuest ? "Sign in, then win to unlock!" : `Win ${remaining} more to unlock!`}</div>
+                      <div className="h-2 rounded-full bg-slate-300 border border-slate-900/30 overflow-hidden">
+                        <div className="h-full bg-emerald-400 rounded-full" style={{ width: `${Math.min(100, (wins / Math.max(1, unlockWins)) * 100)}%` }} />
+                      </div>
+                      <div className="text-[10px] font-bold text-slate-500 mt-0.5">{isGuest ? "🔒 win more to unlock" : `🔒 ${wins} / ${unlockWins} wins to unlock`}</div>
+                    </>
+                  )}
+                </div>
+              ) : (
+                <div className="flex gap-1.5 mt-2">
+                  {[t.accent, t.secondary, t.cellB].map((c) => (
+                    <span key={c} className="w-4 h-4 rounded-full border-2 border-slate-900" style={{ background: c }} />
+                  ))}
+                </div>
+              )}
             </div>
           </button>
         );
