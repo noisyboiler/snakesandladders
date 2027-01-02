@@ -1,6 +1,6 @@
 # 🐍🪜 Snakes & Ladders World
 
-📖 **[Metaphysics](METAPHYSICS.MD)**: a short essay on simple games and abstraction.
+📖 **[Metaphysics](METAPHYSICS.MD)**: a short essay on why.
 
 **Code**
 
