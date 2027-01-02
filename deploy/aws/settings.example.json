@@ -1,0 +1,12 @@
+{
+  "MONGO_URL": "",
+  "TIGRIS_ACCESS_KEY_ID": "",
+  "TIGRIS_SECRET_ACCESS_KEY": "",
+  "TIGRIS_BUCKET": "",
+  "GOOGLE_CLIENT_ID": "",
+  "GOOGLE_CLIENT_SECRET": "",
+  "RESEND_API_KEY": "",
+  "SENDER_EMAIL": "",
+  "GEMINI_API_KEY": "",
+  "YOUTUBE_API_KEY": ""
+}
