@@ -103,3 +103,4 @@ backend/Dockerfile
 logs/
 .mongo-data/
 backend/venv/
+frontend/node_modules/.cache/default-development/0.pack
