@@ -41,6 +41,10 @@ const PRIVACY_SECTIONS = [
     body: "You can optionally turn on \"voice rolling\" to say \"roll\" or \"shake\" to roll the dice on your own turn. It is OFF by default. When you switch it on, your browser asks for microphone permission and only listens while it's your turn — it stops when the game ends or you turn it off. We never record or store your voice. Some browsers (for example Chrome) process spoken words on their own provider's servers to recognise them, so a short note explains this where you turn it on. Browsers without speech recognition simply don't offer the button.",
   },
   {
+    title: "Challenge emails",
+    body: "Signed-in players can send a \"Challenge Wimp!\" email to a friend's email address to invite them to play. We only ever share the sender's player name — never their email. Each challenge email has a clear \"don't send me challenges\" opt-out link, we limit how many can be sent, and we store the address only as needed to deliver the challenge and honour the opt-out. Challenge links work for 7 days.",
+  },
+  {
     title: "For parents and guardians",
     body: "This game is designed for children with safety first: preset-only phrases, no open chat, no ads, and a Parent Controls switch in the Trophy Case to disable friendly phrases entirely. If you would like your child's sign-in data or leaderboard entries removed, please contact the game operator through the hosting platform where this game is published, and we will delete it promptly.",
   },

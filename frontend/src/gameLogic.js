@@ -31,6 +31,11 @@ export const THEME_RULES = {
     snakes: { 98: 64, 95: 56, 87: 33, 62: 18, 48: 26, 34: 8 },
     ladders: { 4: 23, 9: 31, 18: 43, 27: 75, 51: 67, 70: 91, 80: 99 },
   },
+  // Round 174: Midnight Lake Splash — moonlit lake; water snakes + jetty/pool ladders
+  midnight_lake: {
+    snakes: { 97: 61, 94: 56, 88: 33, 63: 19, 47: 27, 34: 7 },
+    ladders: { 5: 24, 11: 34, 21: 43, 29: 76, 52: 68, 70: 90, 79: 98 },
+  },
 };
 
 // Real snake species per board — hover a snake to learn its name!
@@ -252,6 +257,7 @@ const DARK_THEME_OVERRIDES = {
   classic: { surface: "#3F2D12", cellA: "#5C451C", cellB: "#6B5224", snake: "#4ADE80", ladder: "#FBBF24" },
   party: { surface: "#12021F", cellA: "#2A0A45", cellB: "#371058", snake: "#E879F9", ladder: "#FACC15" },
   umbrella: { surface: "#14102A", cellA: "#2B2450", cellB: "#382F63", snake: "#F472B6", ladder: "#FBBF24" },
+  midnight_lake: { surface: "#060B22", cellA: "#101A44", cellB: "#16225A", snake: "#38BDF8", ladder: "#FBBF24" },
 };
 
 export function isDarkMode() {
@@ -462,6 +468,26 @@ THEMES.party = {
   mascot: "🪩",
   darkSurface: true, // dark only in the app's own dark mode
   image: "https://images.unsplash.com/photo-1533174072545-7a4b6ad7a6c3?crop=entropy&cs=srgb&fm=jpg&q=85&w=940",
+};
+
+// Round 174: Midnight Lake Splash — a moonlit lake at night: rope swings, inflatable
+// rings, lily pads, frogs, fireflies and a wooden jetty. Water snakes + jetty/pool ladders.
+THEMES.midnight_lake = {
+  key: "midnight_lake",
+  name: "Midnight Lake Splash",
+  place: "Midnight Lake",
+  flag: "🌙",
+  accent: "#6366F1",
+  secondary: "#0EA5E9",
+  surface: "#0B1533",
+  cellA: "#16224D",
+  cellB: "#1D2E63",
+  snake: "#38BDF8",
+  ladder: "#FBBF24",
+  badge: "Jetty Ladders & Water-Snake Slides",
+  mascot: "🐸",
+  darkSurface: true,
+  image: "https://images.unsplash.com/photo-1439066615861-d1af74d74000?crop=entropy&cs=srgb&fm=jpg&q=85&w=940",
 };
 
 // Round 110: Umbrella Skies — an original world inspired by Edwardian London rooftops:

@@ -37,3 +37,4 @@
 - Changed mind: guests no longer collect coins; show 'Sign in to cash in' popup instead (Round 151 replaces Round 94).
 - GitHub repo: https://github.com/noisyboiler/snakesandladders; chose MIT license.
 - Locked worlds unlock after more than 100 wins (chose b). Guests may play same-device friend games (chose b).
+- Declined 'skinny dipping' board (nudity, kids' site). Built 'Midnight Lake Splash' instead, unlock at 1,000 lifetime coins (default; user didn't answer coins vs wins).

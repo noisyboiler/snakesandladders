@@ -30,6 +30,7 @@ export function OnlinePanel({
   onWatch,
   guestIdentity = null,
   meKey = null, // Round 150: authoritative "you" key from the server
+  onChallengeWimp = null, // Round 173: email a friend a challenge
 }) {
   const onlineDot = (
     <span className="relative flex h-2.5 w-2.5 shrink-0">
@@ -157,6 +158,12 @@ export function OnlinePanel({
       </div>
       {liveNote}
       <div className="mb-2"><CountryFlags countries={onlineCountries} testid="online-countries" /></div>
+
+      {user && onChallengeWimp && (
+        <button data-testid="challenge-wimp-button" onClick={onChallengeWimp} className="w-full mb-3 toy-btn rounded-xl bg-rose-400 border-2 border-slate-900 px-3 py-2 font-display font-bold text-sm hover:bg-slate-900 hover:text-white flex items-center justify-center gap-2">
+          🐍 Challenge Wimp!
+        </button>
+      )}
 
       {friendCode && (
         <div className="mb-3" data-testid="friend-code-section">

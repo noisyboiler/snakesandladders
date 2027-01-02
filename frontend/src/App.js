@@ -160,6 +160,10 @@ function setInviteStore(inv) {
   __inviteStore = inv;
   __inviteSubs.forEach((fn) => { try { fn(inv); } catch (e) {} });
 }
+// Never read WebSocket.OPEN directly: on networks where the constructor is stripped the
+// whole app crashed the moment any readyState check ran (invitee lost the invite card).
+function wsIsOpen(ws) { return !!ws && ws.readyState === 1; }
+function wsGone(ws) { return !ws || ws.readyState > 1; }
 function startChallengeInboxPoller(handlers) {
   __inboxHandlers = handlers; // rebind on every mount — before the early return
   if (__inboxTimer) return;
@@ -173,6 +177,7 @@ function startChallengeInboxPoller(handlers) {
         if (!h) { if (d.invite) __pendingInvite = d.invite; return; }
         if (d.invite && !h.getInvite()) h.setInvite(d.invite);
         if (d.declined) { h.clearChallenging(); toast.info(`${d.declined} can't play right now.`); }
+        if (d.cancelled && h.getInvite && h.getInvite()) { h.setInvite(null); setInviteStore(null); toast.info(`${d.cancelled} cancelled their invite.`); }
         if (d.expired) { h.clearChallenging(); if (h.getInvite()) { h.setInvite(null); setInviteStore(null); toast.info("The game invite timed out."); } }
         if (d.matched) { h.clearChallenging(); if (h.startHttpGame) h.startHttpGame(d.matched); }
         if (d.asked_while_busy) {
@@ -468,7 +473,7 @@ function MiniBoard() {
   );
 }
 
-function Hero({ onPlay, onQuickStart, onWorldStart, onWatchGame }) {
+function Hero({ onPlay, onQuickStart, onWorldStart, onWatchGame, watchableGames = 0 }) {
   return (
     <section className="relative overflow-hidden bg-[#FFFDF7] checker-bg" data-testid="hero-section">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-6 pb-16 sm:pt-8 sm:pb-24 grid lg:grid-cols-2 gap-10 items-center relative">
@@ -515,10 +520,13 @@ function Hero({ onPlay, onQuickStart, onWorldStart, onWatchGame }) {
             <button data-testid="quick-start-button" onClick={onQuickStart} className="toy-btn rounded-2xl bg-emerald-400 px-7 py-4 font-display font-bold text-lg hover:bg-slate-900 hover:text-white flex items-center gap-2">
               <Bot size={20} /> Instant Game!
             </button>
-            {/* Round 167: Watch a Game — same size/style as the other main buttons */}
-            <button data-testid="watch-game-button" onClick={onWatchGame} className="toy-btn rounded-2xl bg-sky-400 px-7 py-4 font-display font-bold text-lg hover:bg-slate-900 hover:text-white flex items-center gap-2">
-              <Eye size={20} /> Watch a Game
-            </button>
+            {/* Round 175: Watch a Game only appears when a live game is on that the player
+                isn't in; the other buttons close the gap when it's hidden */}
+            {watchableGames > 0 && (
+              <button data-testid="watch-game-button" onClick={onWatchGame} className="toy-btn rounded-2xl bg-sky-400 px-7 py-4 font-display font-bold text-lg hover:bg-slate-900 hover:text-white flex items-center gap-2">
+                <Eye size={20} /> Watch a Game
+              </button>
+            )}
           </motion.div>
           <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.1 }} className="mt-3 text-sm font-bold text-slate-500 flex items-center gap-1.5" data-testid="spacebar-hint">
             <Keyboard size={16} className="shrink-0" /> start a game. spacebar or a solid shake rolls the dice. good luck!
@@ -561,15 +569,23 @@ function Setup({ user, onGoogle, onStart, onOnline, onlineState, onCancelSearch,
   const [picked, setPicked] = useState([]); // Round 72: online players chosen for World Match
   const togglePick = (key) => setPicked((p) => (p.includes(key) ? p.filter((k) => k !== key) : [...p, key]));
   const freePlayers = onlineUsers.filter((u) => u.key !== user?.user_id && !u.busy);
-  // Round 162: locked worlds — config + this player's counted wins (signed-in only)
-  const [worldCfg, setWorldCfg] = useState({ always_open: ["classic", "egypt", "japan", "brazil"], unlock_wins: 100 });
+  // Round 162 + 174: locked worlds — wins-based worlds AND the coins-earned reward world
+  const [worldCfg, setWorldCfg] = useState({ always_open: ["classic", "egypt", "japan", "brazil"], unlock_wins: 100, coins_world: "midnight_lake", coins_world_threshold: 1000 });
+  const [coinsEarned, setCoinsEarned] = useState(0);
   useEffect(() => {
-    fetch(`${API}/worlds/config`).then((r) => (r.ok ? r.json() : null)).then((d) => d && setWorldCfg(d)).catch(() => {});
+    fetch(`${API}/worlds/config`).then((r) => (r.ok ? r.json() : null)).then((d) => d && setWorldCfg((c) => ({ ...c, ...d }))).catch(() => {});
   }, []);
+  useEffect(() => {
+    if (!user) { setCoinsEarned(0); return; }
+    fetch(`${API}/worlds/coins-earned`, { credentials: "include" }).then((r) => (r.ok ? r.json() : null)).then((d) => d && setCoinsEarned(d.coins_earned || 0)).catch(() => {});
+  }, [user]);
   const wins = (user && typeof user.wins === "number") ? user.wins : 0;
-  const unlockedThemes = user
+  const coinsWorldKey = worldCfg.coins_world || "midnight_lake";
+  const coinsWorldUnlocked = !!user && coinsEarned >= (worldCfg.coins_world_threshold || 1000);
+  const baseUnlocked = user
     ? (wins > worldCfg.unlock_wins ? Object.keys(THEMES) : worldCfg.always_open)
     : worldCfg.always_open; // guests see the non-default worlds locked too (with the sign-in teaser)
+  const unlockedThemes = coinsWorldUnlocked && !baseUnlocked.includes(coinsWorldKey) ? [...baseUnlocked, coinsWorldKey] : baseUnlocked;
 
   return (
     <section id="play" className="max-w-7xl mx-auto px-4 sm:px-6 py-16" data-testid="setup-section">
@@ -606,8 +622,15 @@ function Setup({ user, onGoogle, onStart, onOnline, onlineState, onCancelSearch,
             unlockedThemes={unlockedThemes}
             unlockWins={worldCfg.unlock_wins}
             wins={wins}
+            coinsWorld={coinsWorldKey}
+            coinsWorldThreshold={worldCfg.coins_world_threshold || 1000}
+            coinsEarned={coinsEarned}
             onLockedTap={(t) => {
               if (!user) { onGuestLock && onGuestLock(`${t.name}`); return; }
+              if (t.key === coinsWorldKey) {
+                toast.info(`🔒 ${t.name} unlocks at ${worldCfg.coins_world_threshold || 1000} coins earned — you have ${coinsEarned}! Keep playing!`, { duration: 5000 });
+                return;
+              }
               toast.info(`🔒 ${t.name} unlocks at more than ${worldCfg.unlock_wins} wins — you have ${wins}! Keep climbing!`, { duration: 5000 });
             }}
             onChange={(t) => {
@@ -1084,7 +1107,7 @@ function StandingsRow({ p, rank, boardLen, isTurn, isYou, delta, compact }) {
   );
 }
 
-function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinRecorded, liveGames = [], onWatch, onPlayNow, onGuestCashIn = null }) {
+function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinRecorded, liveGames = [], onWatch, onPlayNow, onGuestCashIn = null, onGuestLock = null }) {
   const { theme, mode } = config;
   const boardLen = config.boardSize || 100;
   const boardRows = Math.max(3, Math.ceil(boardLen / 10));
@@ -1472,9 +1495,23 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [config.http, config.room && config.room.id, mode, winner]);
 
+  // Round 172: fast-forward — speeds up a lone human's robot opponents (3x shorter
+  // pauses on bot turns only). Signed-in only, only when exactly one human plays robots.
+  const isLoneHumanVsBots = mode === "bots" && players.filter((p) => !p.isBot).length === 1;
+  const [ffOn, setFfOn] = useState(() => { try { return localStorage.getItem("slw-ff") === "1"; } catch (e) { return false; } });
+  const ffActive = ffOn && isLoneHumanVsBots && !!(players[turn] && players[turn].isBot);
+  const ffRef = useRef(false);
+  useEffect(() => { ffRef.current = ffOn && isLoneHumanVsBots; }, [ffOn, isLoneHumanVsBots]);
+  const dly = (ms) => delay(ffRef.current && playersRef.current[turn]?.isBot ? Math.max(30, Math.round(ms / 3)) : ms);
+  const toggleFf = () => {
+    if (!user) { sfx.click(); toast.info("Sign in to use Fast forward!", { icon: "⏩" }); return; }
+    sfx.click();
+    setFfOn((v) => { const nv = !v; try { localStorage.setItem("slw-ff", nv ? "1" : "0"); } catch (e) {} return nv; });
+  };
+
   const animatePath = async (basePlayers, idx, path) => {
     for (const cell of path) {
-      await delay(240);
+      await dly(240);
       sfx.step();
       setPlayers((ps) => ps.map((p, i) => (i === idx ? { ...p, pos: cell } : p)));
     }
@@ -1486,7 +1523,7 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
     for (let s = 1; s <= steps; s++) {
       setPlayers((ps) => ps.map((p, i) => (i === idx ? { ...p, pos: from, rungF: s / steps, rungTo: to } : p)));
       if (s % 2 === 1) sfx.step();
-      await delay(110);
+      await dly(110);
     }
     setPlayers((ps) => ps.map((p, i) => (i === idx ? { ...p, pos: to, rungF: undefined, rungTo: undefined } : p)));
   };
@@ -1506,7 +1543,7 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
             await new Promise((resolve) => { twisterResolve.current = resolve; });
           } else {
             pushLog(ev.message);
-            await delay(600);
+            await dly(600);
           }
         } else {
           const rollerP = playersRef.current[extra.roller];
@@ -1516,7 +1553,7 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
             playersRef.current[j].pos = 1;
             setPlayers((ps) => ps.map((p, i) => (i === j ? { ...p, pos: 1 } : p)));
             pushLog(`⏪ Time Twister! ${rollerP.name} sent ${playersRef.current[j].name} back to square 1!`);
-            await delay(500);
+            await dly(500);
           } else {
             setTwisterChoice({ roller: extra.roller });
             await new Promise((resolve) => { twisterResolve.current = resolve; });
@@ -1527,7 +1564,7 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
       else if (ev.type === "win") { /* win sound only from the celebration, keep silence between rolls */ }
       pushLog(ev.message);
       if ((ev.type === "snake" || ev.type === "ladder") && extra && ev.from === cursor) {
-        await delay(420);
+        await dly(420);
         await animateRungTravel(extra.roller, ev.from, ev.to);
         cursor = ev.to;
         if (ev.type === "snake") {
@@ -1536,17 +1573,17 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
             toast.success(`🐍 New snake for your Field Guide: ${hit.species.name}!`, { duration: 5000 });
           }
         }
-        await delay(180);
+        await dly(180);
       } else if (ev.type === "teleport" && extra && cursor !== null) {
-        await delay(420);
+        await dly(420);
         setPlayers((ps) => ps.map((p, i) => (i === extra.roller ? { ...p, pos: ev.to } : p)));
         cursor = ev.to;
-        await delay(250);
+        await dly(250);
       } else if (ev.type === "lucky" && extra && cursor !== null) {
         cursor = Math.min(boardLen, cursor + 3);
         setPlayers((ps) => ps.map((p, i) => (i === extra.roller ? { ...p, pos: cursor } : p)));
       } else {
-        await delay(ev.type === "snake" || ev.type === "ladder" ? 650 : 500);
+        await dly(ev.type === "snake" || ev.type === "ladder" ? 650 : 500);
       }
     }
   };
@@ -1556,7 +1593,7 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
     setRolling(true);
     setTumbling(true);
     setDiceFace(msg.roll);
-    await delay(600);
+    await dly(600);
     setTumbling(false);
     setLastRoll(msg.roll);
     await animatePath(msg.room.players, msg.roller, msg.path || []);
@@ -1619,7 +1656,7 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
     sfx.roll();
     setTumbling(true);
     const spins = [3, 1, 5, 2, 6, 4, roll];
-    for (const f of spins) { setDiceFace(f); await delay(90); }
+    for (const f of spins) { setDiceFace(f); await dly(90); }
     setTumbling(false);
     setLastRoll(roll);
 
@@ -1782,7 +1819,7 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
     // friendly chime when it becomes YOUR turn (not for bots/rivals/spectators)
     const mine = mode === "online" ? turn === youIdx : mode === "spectate" ? false : !(players[turn]?.isBot);
     if (mine) { /* turn chime removed (Round 55): silence between rolls */ }
-    const id = setTimeout(() => setTurnOverlay(false), 2000);
+    const id = setTimeout(() => setTurnOverlay(false), ffRef.current && players[turn]?.isBot ? 700 : 2000);
     return () => clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [turn]);
@@ -1832,7 +1869,7 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
     if (mode === "online" || winner || rolling) return;
     const p = players[turn];
     if (p && p.isBot) {
-      const id = setTimeout(() => doLocalRoll(), 1100);
+      const id = setTimeout(() => doLocalRoll(), ffRef.current ? 380 : 1100);
       return () => clearTimeout(id);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1944,6 +1981,21 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
           Leave Game
         </button>
       </div>
+
+      {/* Round 172: fast-forward for a lone human vs robots. Signed-in only; guests get a
+          faded button that opens the sign-in pop-up. Hidden with 2+ humans / online / watching. */}
+      {isLoneHumanVsBots && !isSpectator && !winner && (
+        <div className="mb-4 flex items-center justify-center" data-testid="fast-forward-control">
+          <button
+            data-testid="fast-forward-toggle"
+            onClick={() => { if (!user) { onGuestLock && onGuestLock("Fast forward"); return; } toggleFf(); }}
+            aria-pressed={ffOn}
+            className={`toy-btn rounded-xl px-4 py-2.5 font-display font-bold text-sm flex items-center gap-2 border-2 border-slate-900 ${user ? (ffOn ? "bg-amber-400 hover:bg-slate-900 hover:text-white" : "bg-white hover:bg-amber-100") : "bg-white opacity-60"}`}
+          >
+            ⏩ Fast forward {user ? (ffOn ? "ON" : "OFF") : ""}
+          </button>
+        </div>
+      )}
 
       {/* Round 168: voice rolling toggle (own turn only, OFF by default). Hidden if unsupported. */}
       {voiceSupported && !isSpectator && !winner && (
@@ -2955,16 +3007,24 @@ function Home() {
   const [dark, toggleDark] = useDarkMode();
   const [game, setGame] = useState(null);
   const [onlineState, setOnlineState] = useState("idle");
-  // Round 162: worlds this player may use in instant robot/goblin games
-  const [worldCfg, setWorldCfg] = useState({ always_open: ["classic", "egypt", "japan", "brazil"], unlock_wins: 100 });
+  const [lbKey, setLbKey] = useState(0);
+  // Round 162 + 174: worlds this player may use — wins-unlocked worlds AND the coins-earned world
+  const [worldCfg, setWorldCfg] = useState({ always_open: ["classic", "egypt", "japan", "brazil"], unlock_wins: 100, coins_world: "midnight_lake", coins_world_threshold: 1000 });
+  const [coinsEarned, setCoinsEarned] = useState(0);
   useEffect(() => {
-    fetch(`${API}/worlds/config`).then((r) => (r.ok ? r.json() : null)).then((d) => d && setWorldCfg(d)).catch(() => {});
+    fetch(`${API}/worlds/config`).then((r) => (r.ok ? r.json() : null)).then((d) => d && setWorldCfg((c) => ({ ...c, ...d }))).catch(() => {});
   }, []);
+  useEffect(() => {
+    if (!user) { setCoinsEarned(0); return; }
+    fetch(`${API}/worlds/coins-earned`, { credentials: "include" }).then((r) => (r.ok ? r.json() : null)).then((d) => d && setCoinsEarned(d.coins_earned || 0)).catch(() => {});
+  }, [user, lbKey]);
   const myWins = (user && typeof user.wins === "number") ? user.wins : 0;
-  const unlockedThemes = user && myWins > worldCfg.unlock_wins ? Object.keys(THEMES) : worldCfg.always_open;
+  const coinsWorldKey = worldCfg.coins_world || "midnight_lake";
+  const coinsWorldUnlocked = !!user && coinsEarned >= (worldCfg.coins_world_threshold || 1000);
+  const baseUnlocked = user && myWins > worldCfg.unlock_wins ? Object.keys(THEMES) : worldCfg.always_open;
+  const unlockedThemes = coinsWorldUnlocked && !baseUnlocked.includes(coinsWorldKey) ? [...baseUnlocked, coinsWorldKey] : baseUnlocked;
   const unlockedThemesRef = useRef(unlockedThemes);
   useEffect(() => { unlockedThemesRef.current = unlockedThemes; }, [unlockedThemes]);
-  const [lbKey, setLbKey] = useState(0);
   const [view, setView] = useState("home"); // home | profile
   const [historyOpen, setHistoryOpen] = useState(false);
   const [badge, setBadge] = useState(readBadge());
@@ -2997,7 +3057,7 @@ function Home() {
   const cancelOutgoingInvite = () => {
     sfx.click();
     const ws = wsRef.current;
-    if (ws && ws.readyState === WebSocket.OPEN) {
+    if (wsIsOpen(ws)) {
       try { ws.send(JSON.stringify({ type: "challenge_cancel" })); } catch (e) {}
     } else {
       fetch(`${API}/challenge/http/cancel`, { method: "POST", credentials: "include" }).catch(() => {});
@@ -3220,9 +3280,14 @@ function Home() {
   }, []);
 
   const connectWs = useCallback(() => {
-    if (wsRef.current && wsRef.current.readyState <= WebSocket.OPEN) return wsRef.current;
+    if (wsRef.current && wsRef.current.readyState <= 1) return wsRef.current;
+    if (typeof WebSocket === "undefined") return null; // constructor stripped by a filter — polling lane only
     const proto = window.location.protocol === "https:" ? "wss" : "ws";
-    const ws = new WebSocket(`${proto}://${window.location.host}/api/ws`);
+    let ws;
+    try {
+      ws = new WebSocket(`${proto}://${window.location.host}/api/ws`);
+    } catch (e) { return null; }
+    if (!ws) return null;
     wsRef.current = ws;
     ws.onopen = () => {
       setWsLive(true);
@@ -3256,7 +3321,7 @@ function Home() {
   // custom-domain hiccup) heal it within a few seconds so challenges keep working.
   useEffect(() => {
     const t = setInterval(() => {
-      if (!wsRef.current || wsRef.current.readyState > WebSocket.OPEN) connectWs();
+      if (wsGone(wsRef.current)) connectWs();
     }, 4000);
     return () => clearInterval(t);
   }, [connectWs]);
@@ -3269,7 +3334,7 @@ function Home() {
       // small delay so the WS is connected before we send the spectate request
       const t = setTimeout(() => {
         const ws = connectWs();
-        if (ws && ws.readyState === WebSocket.OPEN) {
+        if (wsIsOpen(ws)) {
           sfx.go();
           ws.send(JSON.stringify({ type: "spectate", room_id: roomId }));
         }
@@ -3393,7 +3458,7 @@ function Home() {
     try { document.cookie = `sl_guest_country=${flag}; path=/; max-age=31536000; SameSite=Lax`; } catch {}
     // send it over the live connection if it's up
     const ws = wsRef.current;
-    if (ws && ws.readyState === WebSocket.OPEN) {
+    if (wsIsOpen(ws)) {
       try { ws.send(JSON.stringify({ type: "hello", country: flag })); } catch {}
     }
     // and via the HTTPS check-in
@@ -3470,7 +3535,7 @@ function Home() {
     const ws = connectWs();
     const target = challengeTarget;
     if (!target) return;
-    const wsUp = ws && ws.readyState === WebSocket.OPEN;
+    const wsUp = wsIsOpen(ws);
     setChallengeTarget(null);
     sfx.go();
     if (target.group) {
@@ -3520,7 +3585,7 @@ function Home() {
     if (!user) { setGuestLock("challenging other explorers"); return; } // Round 159/160
     if (outgoingInvite) { toast.info("Waiting for your invite to be answered…"); return; } // Round 164
     const ws = connectWs();
-    if (!ws || ws.readyState !== WebSocket.OPEN) { toast.error("Still connecting... try again!"); return; }
+    if (!wsIsOpen(ws)) { toast.error("Still connecting... try again!"); return; }
     const targets = onlineUsers.filter((u) => keys.includes(u.key)).map((u) => ({ key: u.key, name: u.name }));
     if (!targets.length) { toast.error("Pick at least one free explorer!"); return; }
     sfx.go();
@@ -3544,7 +3609,7 @@ function Home() {
     setChallenging(targets.map((t) => t.key).join(","));
     setOutgoingInvite({ name: targets.map((t) => t.name).join(", "), sentAt: Date.now() });
     const ws = wsRef.current;
-    if (ws && ws.readyState === WebSocket.OPEN) {
+    if (wsIsOpen(ws)) {
       if (targets.length === 1) ws.send(JSON.stringify({ type: "challenge", target: targets[0].key, theme, board_size: boardSize }));
       else ws.send(JSON.stringify({ type: "challenge", targets: targets.map((t) => t.key), theme, board_size: boardSize }));
     } else {
@@ -3569,7 +3634,7 @@ function Home() {
     }
     const ws = connectWs();
     sfx.go();
-    if (ws && ws.readyState === WebSocket.OPEN) {
+    if (wsIsOpen(ws)) {
       ws.send(JSON.stringify({ type: "spectate", room_id: roomId }));
       return;
     }
@@ -3588,7 +3653,7 @@ function Home() {
 
   const findFriend = () => {
     const ws = connectWs();
-    if (!ws || ws.readyState !== WebSocket.OPEN) { toast.error("Still connecting... try again!"); return; }
+    if (!wsIsOpen(ws)) { toast.error("Still connecting... try again!"); return; }
     if (!friendQuery.trim()) return;
     sfx.click();
     ws.send(JSON.stringify({ type: "find_friend", code: friendQuery.trim() }));
@@ -3598,7 +3663,7 @@ function Home() {
     const ws = wsRef.current;
     if (!invite) return;
     sfx.click();
-    const wsUp = ws && ws.readyState === WebSocket.OPEN;
+    const wsUp = wsIsOpen(ws);
     if (wsUp) {
       if (accept) {
         ws.send(JSON.stringify({
@@ -3873,6 +3938,34 @@ function Home() {
     if (!user) { setGuestLock("Watch a Game"); return; } // watching needs sign-in
     setWatchListOpen(true);
   };
+  // Round 175: the Watch button only shows when a live game is on that the player isn't in.
+  // Works over the HTTPS polling fallback (liveGames refreshes every ~5s when WS is down).
+  const myRoomId = game && game.room ? game.room.id : null;
+  const watchableCount = liveGames.filter((g) => g.room_id !== myRoomId).length;
+
+  // Round 173: "Challenge Wimp!" — email a friend a challenge (signed-in only)
+  const [wimpOpen, setWimpOpen] = useState(false);
+  const [wimpEmail, setWimpEmail] = useState("");
+  const [wimpBusy, setWimpBusy] = useState(false);
+  const [wimpSent, setWimpSent] = useState(null);
+  const openWimp = () => {
+    sfx.click();
+    if (!user) { setGuestLock("Challenge Wimp!"); return; }
+    setWimpSent(null); setWimpEmail(""); setWimpOpen(true);
+  };
+  const sendWimp = async () => {
+    if (!wimpEmail.includes("@")) { toast.error("Please enter a valid email address"); return; }
+    setWimpBusy(true);
+    const r = await fetch(`${API}/challenge-wimp/send`, {
+      method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: wimpEmail }),
+    });
+    const d = await r.json().catch(() => ({}));
+    setWimpBusy(false);
+    if (!r.ok) { toast.error(d.detail || "Couldn't send the challenge — try again!"); return; }
+    setWimpSent(d.to || wimpEmail);
+    setLbKey((k) => k + 1);
+  };
 
   // Round 165: "Instant Game!" opens a quick people picker (1-4 on this device) with silly
   // names; robots fill the rest for a single human.
@@ -3940,7 +4033,7 @@ function Home() {
         theme,
       }));
     };
-    if (ws.readyState === WebSocket.OPEN) sendFind();
+    if (wsIsOpen(ws)) sendFind();
     else ws.addEventListener("open", sendFind, { once: true });
   };
 
@@ -3992,7 +4085,7 @@ function Home() {
     <div className="min-h-screen bg-[#FFFDF7]">
       <Header user={user} muted={muted} onToggleMute={() => { const m = !muted; setMutedState(m); setMuted(m); if (!m) sfx.click(); }} onLogout={logout} onProfile={openProfile} dark={dark} onToggleDark={toggleDark} nameSlot={<NameBar user={user} onNameSaved={updateName} />} isOwner={isOwner} onAdmin={openAdmin} onlineCount={onlineUsers.length} unreadMessages={unreadMessages} onMessages={() => setShowMessages(true)} guestIdentity={guestIdentity} wallet={wallet} onSignin={openSigninOptions} />
       {game ? (
-        <GameScreen config={game} user={user} badge={badge} crownKey={crownKey} decorations={decorations} onExit={exitGame} onWinRecorded={() => setLbKey((k) => k + 1)} liveGames={liveGames} onWatch={startSpectate} onPlayNow={() => { cleanupWs(); setGame(null); quickStart(); }} onGuestCashIn={guestCashIn} />
+        <GameScreen config={game} user={user} badge={badge} crownKey={crownKey} decorations={decorations} onExit={exitGame} onWinRecorded={() => setLbKey((k) => k + 1)} liveGames={liveGames} onWatch={startSpectate} onPlayNow={() => { cleanupWs(); setGame(null); quickStart(); }} onGuestCashIn={guestCashIn} onGuestLock={setGuestLock} />
       ) : view === "profile" ? (
         <TrophyCase onBack={closeProfile} />
       ) : view === "shop" ? (
@@ -4001,7 +4094,7 @@ function Home() {
         <>
           <div className="flex flex-col lg:flex-row items-start gap-6 max-w-7xl mx-auto px-4 sm:px-6 pt-6 sm:pt-10">
             <div className="flex-1 min-w-0 w-full">
-              <Hero onPlay={scrollToPlay} onQuickStart={openInstantPicker} onWorldStart={(themeKey) => quickStart(themeKey)} onWatchGame={openWatchList} />
+              <Hero onPlay={scrollToPlay} onQuickStart={openInstantPicker} onWorldStart={(themeKey) => quickStart(themeKey)} onWatchGame={openWatchList} watchableGames={watchableCount} />
               {/* Round 76: share buttons high up where they're easy to see.
                   Round 142: the ask-to-share line just above the buttons. */}
               <div className="mt-4" data-testid="share-row-top">
@@ -4039,6 +4132,7 @@ function Home() {
                   onWatch={startSpectate}
                   meKey={meKey}
                   guestIdentity={guestIdentity}
+                  onChallengeWimp={openWimp}
                 />
               )}
               {/* Round 78/79: a dice under the Online now panel; clicking starts a random robot game */}
@@ -4250,10 +4344,10 @@ function Home() {
                   </p>
                   <InviteCountdown />
                   <div className={`flex gap-3 justify-center ${inviteBig ? "mt-2" : ""}`}>
-                    <button data-testid="invite-accept-button" onClick={() => answerInviteLive(true)} className={`toy-btn rounded-2xl bg-emerald-400 font-display font-bold hover:bg-slate-900 hover:text-white ${inviteBig ? "px-10 py-5 text-2xl" : "px-6 py-3"}`}>
+                    <button data-testid="invite-accept-button" onClick={() => answerInviteLive(true)} className={`toy-btn rounded-2xl bg-emerald-400 font-display font-bold on-bright hover:bg-slate-900 hover:text-white ${inviteBig ? "px-10 py-5 text-2xl" : "px-6 py-3"}`}>
                       Let's Play!
                     </button>
-                    <button data-testid="invite-decline-button" onClick={() => answerInviteLive(false)} className={`toy-btn rounded-2xl bg-white font-display font-bold hover:bg-rose-500 hover:text-white ${inviteBig ? "px-10 py-5 text-2xl" : "px-6 py-3"}`}>
+                    <button data-testid="invite-decline-button" onClick={() => answerInviteLive(false)} className={`toy-btn rounded-2xl bg-white font-display font-bold on-bright hover:bg-rose-500 hover:text-white ${inviteBig ? "px-10 py-5 text-2xl" : "px-6 py-3"}`}>
                       Maybe Later
                     </button>
                   </div>
@@ -4434,17 +4528,8 @@ function Home() {
                 <span className="relative flex h-3 w-3 shrink-0"><span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span><span className="relative inline-flex rounded-full h-3 w-3 bg-rose-500"></span></span>
                 <div className="font-display font-extrabold text-2xl on-bright">Watch a Game</div>
               </div>
-              {liveGames.length === 0 ? (
-                <div className="text-center py-4" data-testid="watch-list-empty">
-                  <div className="text-5xl mb-3">🌙</div>
-                  <p className="font-display font-bold text-lg mb-1 on-bright">No games on right now</p>
-                  <p className="font-semibold text-slate-600 dark:text-slate-300 text-sm mb-5">Start one and others can cheer you on!</p>
-                  <div className="flex flex-col gap-2">
-                    <button data-testid="watch-empty-play" onClick={() => { setWatchListOpen(false); scrollToPlay(); }} className="toy-btn rounded-xl bg-amber-400 border-2 border-slate-900 px-6 py-3 font-display font-bold hover:bg-slate-900 hover:text-white">🎲 Play the World</button>
-                    <button data-testid="watch-empty-instant" onClick={() => { setWatchListOpen(false); openInstantPicker(); }} className="toy-btn rounded-xl bg-emerald-400 border-2 border-slate-900 px-6 py-3 font-display font-bold hover:bg-slate-900 hover:text-white">🤖 Instant Game!</button>
-                  </div>
-                </div>
-              ) : (
+              {/* Round 175: no empty state — the button only appears when a game is on */}
+              {liveGames.length > 0 && (
                 <div className="space-y-2 max-h-[320px] overflow-y-auto" data-testid="watch-list">
                   {liveGames.map((g, i) => (
                     <div key={g.room_id} className="flex items-center gap-2 border-2 border-slate-900/20 bg-rose-50 dark:bg-slate-800 rounded-xl px-3 py-2.5" data-testid={`watch-item-${i}`}>
@@ -4465,6 +4550,151 @@ function Home() {
         )}
       </AnimatePresence>
       <Toaster position="top-center" richColors />
+      {/* Round 173: Challenge Wimp — email a friend a challenge */}
+      <AnimatePresence>
+        {wimpOpen && user && (
+          <motion.div
+            className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4"
+            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+            onClick={() => setWimpOpen(false)}
+            data-testid="wimp-modal"
+          >
+            <div className="mystery-pop bg-white dark:bg-slate-900 border-[3px] border-slate-900 rounded-3xl p-6 max-w-md w-full shadow-[0_8px_0_0_rgba(15,23,42,0.9)] text-center" onClick={(e) => e.stopPropagation()}>
+              {!wimpSent ? (
+                <>
+                  <div className="text-5xl mb-3">🐍</div>
+                  <div className="font-display font-extrabold text-2xl mb-2 on-bright">Challenge Wimp!</div>
+                  <p className="font-semibold text-slate-600 dark:text-slate-300 text-sm mb-4">Send a fun challenge email to a friend — <strong>{user.name || "you"}</strong> thinks they're a wimp at Snakes &amp; Ladders! They can sign in and challenge you right back.</p>
+                  <input
+                    data-testid="wimp-email-input"
+                    type="email"
+                    value={wimpEmail}
+                    onChange={(e) => setWimpEmail(e.target.value)}
+                    placeholder="friend@example.com"
+                    className="w-full border-2 border-slate-900 rounded-xl px-3 py-2.5 font-bold text-sm bg-white text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-300 mb-4"
+                    onKeyDown={(e) => { if (e.key === "Enter") sendWimp(); }}
+                  />
+                  <div className="flex flex-col gap-2">
+                    <button data-testid="wimp-send-button" onClick={sendWimp} disabled={wimpBusy} className="toy-btn rounded-xl bg-rose-400 border-2 border-slate-900 px-6 py-3 font-display font-bold hover:bg-slate-900 hover:text-white disabled:opacity-60 w-full">
+                      {wimpBusy ? "Sending…" : "📨 Send the challenge"}
+                    </button>
+                    <button data-testid="wimp-cancel-button" onClick={() => setWimpOpen(false)} className="text-xs font-bold text-slate-500 underline hover:text-slate-900 dark:hover:text-white">cancel</button>
+                  </div>
+                  <p className="text-[10px] font-semibold text-slate-400 mt-3">Only your player name is shared — never your email. Max 5 challenges a day.</p>
+                </>
+              ) : (
+                <>
+                  <div className="text-5xl mb-3">📨</div>
+                  <div className="font-display font-extrabold text-2xl mb-2 on-bright">Challenge sent!</div>
+                  <p className="font-semibold text-slate-600 dark:text-slate-300 text-sm mb-5">Your challenge is on its way to <strong>{wimpSent}</strong>. When they accept, you'll see it right here!</p>
+                  <button data-testid="wimp-done-button" onClick={() => setWimpOpen(false)} className="toy-btn rounded-xl bg-emerald-400 border-2 border-slate-900 px-6 py-3 font-display font-bold hover:bg-slate-900 hover:text-white w-full">Done</button>
+                </>
+              )}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+// ---------------- Round 173: Challenge landing page (/challenge/<token>) ----------------
+function ChallengeLanding() {
+  const { token } = useParams();
+  const navigate = useNavigate();
+  const { user, checked } = useAuth();
+  const [info, setInfo] = useState(null);
+  const [bad, setBad] = useState(false);
+  const [accept, setAccept] = useState(null); // result of /accept
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    let meta = document.querySelector('meta[name="robots"]');
+    const prev = meta ? meta.getAttribute("content") : null;
+    if (meta) meta.setAttribute("content", "noindex, nofollow");
+    return () => { if (meta && prev !== null) meta.setAttribute("content", prev); };
+  }, []);
+
+  useEffect(() => {
+    fetch(`${API}/challenge/${token}`)
+      .then((r) => (r.ok ? r.json() : Promise.reject()))
+      .then((d) => setInfo(d))
+      .catch(() => setBad(true));
+  }, [token]);
+
+  const acceptChallenge = async () => {
+    setBusy(true);
+    const r = await fetch(`${API}/challenge/${token}/accept`, { method: "POST", credentials: "include" }).then((r) => (r.ok ? r.json() : Promise.reject())).catch(() => null);
+    setBusy(false);
+    if (!r) { toast.error("Couldn't accept — try again!"); return; }
+    setAccept(r);
+  };
+
+  // once accepted + the challenger is online, challenge them straight back (a normal live invite)
+  useEffect(() => {
+    if (!accept || !accept.online || !accept.from_key) return;
+    fetch(`${API}/challenge/http/send`, {
+      method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ target: accept.from_key, theme: "egypt", board_size: 100 }),
+    }).catch(() => {});
+  }, [accept]);
+
+  return (
+    <div className="min-h-screen bg-[#FFFDF7] dark:bg-slate-950 flex items-center justify-center p-4" data-testid="challenge-landing">
+      <div className="toy-card rounded-3xl border-[3px] border-slate-900 bg-white dark:bg-slate-900 p-6 sm:p-8 max-w-md w-full text-center shadow-[0_8px_0_0_rgba(15,23,42,0.9)]">
+        {bad ? (
+          <>
+            <div className="text-5xl mb-3">🌙</div>
+            <h2 className="font-display font-extrabold text-2xl mb-2 on-bright">That challenge has expired</h2>
+            <p className="font-semibold text-slate-600 dark:text-slate-300 text-sm mb-5">Challenge links work for 7 days. Start your own game instead!</p>
+            <button data-testid="challenge-expired-home" onClick={() => navigate("/")} className="toy-btn rounded-xl bg-amber-400 border-2 border-slate-900 px-6 py-3 font-display font-bold hover:bg-slate-900 hover:text-white">🎲 Play Snakes &amp; Ladders</button>
+          </>
+        ) : !info ? (
+          <div className="py-8 font-display font-bold text-slate-500">Loading your challenge…</div>
+        ) : !user && checked ? (
+          <>
+            <div className="text-5xl mb-3">🐍</div>
+            <h2 className="font-display font-extrabold text-2xl mb-2 on-bright">{info.from_name} thinks you're a wimp!</h2>
+            <p className="font-semibold text-slate-600 dark:text-slate-300 text-sm mb-5">Prove them wrong — sign in or create a free account to accept the challenge and play them back.</p>
+            <SigninCards user={user}
+              onGoogle={() => { window.location.href = `${API}/auth/google/start`; }}
+              onMagicRequest={async (email) => {
+                const r = await fetch(`${API}/auth/magic/request`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email }) });
+                if (r.ok) { toast.success("Magic link sent! Check your inbox!"); return true; }
+                toast.error("Couldn't send the link — try again!"); return false;
+              }}
+              onPasswordAuth={async (mode, email, password, name) => {
+                const url = mode === "signup" ? "/auth/password/signup" : "/auth/password/signin";
+                const r = await fetch(`${API}${url}`, { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "include", body: JSON.stringify({ email, password, name }) });
+                const d = await r.json().catch(() => ({}));
+                if (!r.ok) { toast.error(d.detail || "Couldn't sign in"); return; }
+                window.location.reload();
+              }}
+              requireGrownup={() => true}
+            />
+          </>
+        ) : !accept ? (
+          <>
+            <div className="text-5xl mb-3">🐍</div>
+            <h2 className="font-display font-extrabold text-2xl mb-2 on-bright">{info.from_name} thinks you're a wimp!</h2>
+            <p className="font-semibold text-slate-600 dark:text-slate-300 text-sm mb-5">Ready to prove them wrong at Snakes &amp; Ladders?</p>
+            <button data-testid="challenge-accept-button" onClick={acceptChallenge} disabled={busy} className="toy-btn rounded-xl bg-emerald-400 border-2 border-slate-900 px-8 py-4 font-display font-bold text-lg hover:bg-slate-900 hover:text-white disabled:opacity-60 w-full">
+              {busy ? "Accepting…" : "💪 Accept the Challenge"}
+            </button>
+          </>
+        ) : (
+          <>
+            <div className="text-5xl mb-3">{accept.online ? "⚔️" : "📨"}</div>
+            <h2 className="font-display font-extrabold text-2xl mb-2 on-bright">{accept.online ? "Challenge sent back!" : "Challenge accepted!"}</h2>
+            <p className="font-semibold text-slate-600 dark:text-slate-300 text-sm mb-5">
+              {accept.online
+                ? `${accept.from_name} is online — your challenge is on its way to them right now! Get ready to play.`
+                : `${accept.from_name} isn't online right now — we'll let them know you accepted! They'll see it next visit.`}
+            </p>
+            <button data-testid="challenge-go-home" onClick={() => navigate("/")} className="toy-btn rounded-xl bg-amber-400 border-2 border-slate-900 px-6 py-3 font-display font-bold hover:bg-slate-900 hover:text-white">🎲 Go to the game</button>
+          </>
+        )}
+      </div>
     </div>
   );
 }
@@ -4727,6 +4957,7 @@ function AppRouter() {
       <Route path="/auth/magic" element={<MagicVerify />} />
       <Route path="/reset-password" element={<ResetPassword />} />
       <Route path="/auth/oauth/done" element={<OAuthDone />} />
+      <Route path="/challenge/:token" element={<ChallengeLanding />} />
       <Route path="/admin" element={<AdminPage />} />
     </Routes>
   );

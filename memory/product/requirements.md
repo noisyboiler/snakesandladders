@@ -1004,3 +1004,32 @@ User asked: "can github state that it is "Python and React" rather than "Javascr
 - On the home page near "Latest winners", add a "🎲 Recent games" table of the 10 most recently finished games: when ("3 min ago"), world, game type (robots / online / group), players (names + flags; robots shown as 🤖 with their silly names), winner 🏆, and number of rolls. Updates by itself.
 - Include games that involved at least one signed-in player; show signed-in names only (guests shown as "Guest"), test accounts hidden, same name privacy rules. Games ended by leaving or the 30-second timer show "💥 ended" / "🌅 players left" instead of a winner. Same-device games can appear but marked "on one device".
 - Scrollable on phones, readable in light and dark mode, no hover colour changes.
+
+## Round 171 (user request, verbatim)
+"in dark mode, make text bright white"
+- In dark mode, all normal text on dark backgrounds should be bright white (#ffffff) for strong contrast — headings, body text, labels, lists, tables, leagues, footer, popups, invite cards, buttons on dark backgrounds. Keep intentional colour accents (e.g. green/yellow buttons with dark text, coin gold) readable; never white text on a light/white background. Check every page in dark mode.
+
+## Round 172 (user request, verbatim)
+"add "fast foward" option for players that are signed in and playing robots"
+- In robot games, signed-in players get a "⏩ Fast forward" toggle that speeds up the robots' turns (their dice rolls, moves, snake/ladder slides and turn overlays play much faster, e.g. 3x, with shorter pauses). The player still rolls their own turns as normal. Remembered for next time.
+- Guests don't get it: for them the button shows faded and opens the Round 160 sign-in pop-up.
+- Not available in online games (other humans), same-device games or while watching. Works in full screen and on phones; sounds stay short and respect mute. Rewards unchanged.
+
+## Round 173 (user request, verbatim)
+"add "Challenge Wimp!" button that takes an email address and then challenges them to join game or sign up and rechallenge"
+- Add a "Challenge Wimp!" button (signed-in players only; guests get the Round 160 sign-in pop-up). It asks for an email address and sends a fun, friendly challenge email from the site, e.g. "🐍 Cosmic Otter thinks you're a wimp at Snakes & Ladders! Prove them wrong 👉 [Accept the challenge]". Use the challenger's player name only, never their email or surname.
+- The link opens a challenge page: if the recipient already has an account, they sign in and can challenge the sender straight back (a normal live invite if the sender is online, otherwise a note "Cosmic Otter isn't online right now — we'll tell them you accepted!" and the sender sees it next visit). If they don't have an account, they see all sign-up options (grown-up check first), then land on the same "challenge them back" step. Challenge links work for 7 days.
+- Safety and anti-spam: limit each player to 5 challenge emails per day and 1 per email address per day; don't send to addresses that opted out; every email has a clear "don't send me challenges" opt-out link; store the address only as needed for the challenge and the opt-out; validate the address; add a short line to the privacy page.
+- Use the existing email sending (own Resend with Emergent fallback). Show the sender a "Challenge sent! 📨" confirmation and the challenges they've sent on My Face.
+
+## Round 174 (agreed with user: chose "Midnight Lake Splash")
+- New reward world "Midnight Lake Splash": a moonlit lake at night with rope swings, inflatable rings, lily pads, frogs, fireflies and a wooden jetty; everyone in normal swimwear/clothes, fully child-friendly. Snakes stay real snakes (e.g. water snakes); ladders can be jetty/pool ladders. Light and dark versions, its own world page, sitemap entry.
+- Unlock: signed-in players with more than 1,000 coins earned in total (lifetime earned, so spending coins in the shop never re-locks it). Show it locked with a padlock and progress like "🔒 420 / 1,000 coins to unlock" (same style as the Round 162 locked worlds); guests see the sign-in pop-up. Owner can change the threshold in /admin.
+- Once unlocked it joins that player's random instant games too.
+
+## Round 175 (user request, verbatim — changes Round 167)
+"only show "watch a game" if there is another game online to watch"
+- The "👀 Watch a Game" main button only appears when at least one live online game is in progress that the player isn't in themselves. It hides when there are none, and appears/disappears automatically as games start and end (works with the HTTPS polling fallback on the live site). The other main buttons close the gap neatly when it's hidden.
+- Same for guests: show it only when there's a game to watch (tapping it still opens the sign-in pop-up).
+- Remove the "No games on right now" empty state from Round 167, as it's no longer needed.
+- Round 172 clarification (user, verbatim): "\"Fast Forward\" option only when one human playing robots, as those games can drag on" — show Fast forward only when exactly ONE human is playing against robots. Hide it when 2+ humans share the device (including Instant Game! with 2–4 players), in online games and while watching. Still signed-in players only.

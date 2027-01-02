@@ -58,6 +58,9 @@ async def ensure_indexes() -> None:
     try:
         await db.invites.create_index("invite_id", unique=True)
         await db.invites.create_index("expires_at", expireAfterSeconds=120)
+        await db.challenge_emails.create_index("token", unique=True)
+        await db.challenge_emails.create_index("expires_at", expireAfterSeconds=60)
+        await db.challenge_optouts.create_index("email", unique=True)
     except Exception:
         pass
     for collection, models in INDEXES.items():
@@ -322,6 +325,8 @@ async def auth_me(request: Request):
 # Default-open worlds from the start; the rest unlock once a signed-in player passes
 # the threshold of counted wins (robot + online). Owner can change it in /admin.
 ALWAYS_OPEN_WORLDS = ["classic", "egypt", "japan", "brazil"]
+# Round 174: a coins-earned reward world (unlocks at a lifetime-earned threshold).
+COINS_WORLD = "midnight_lake"
 
 
 async def _world_unlock_threshold() -> int:
@@ -332,10 +337,49 @@ async def _world_unlock_threshold() -> int:
         return 100
 
 
+async def _coins_world_threshold() -> int:
+    doc = await db.config.find_one({"key": "coins_world_threshold"}, {"_id": 0, "value": 1})
+    try:
+        return int(doc.get("value", 1000)) if doc else 1000
+    except (TypeError, ValueError):
+        return 1000
+
+
 @api.get("/worlds/config")
 async def worlds_config():
     threshold = await _world_unlock_threshold()
-    return {"always_open": ALWAYS_OPEN_WORLDS, "unlock_wins": threshold}
+    coins_threshold = await _coins_world_threshold()
+    return {"always_open": ALWAYS_OPEN_WORLDS, "unlock_wins": threshold, "coins_world": COINS_WORLD, "coins_world_threshold": coins_threshold}
+
+
+@api.get("/worlds/coins-earned")
+async def coins_earned(request: Request):
+    # lifetime coins earned (never decreases when the player spends in the shop).
+    user = await current_user(request)
+    if not user:
+        return {"coins_earned": 0, "coins_world_threshold": await _coins_world_threshold()}
+    doc = await db.reward_stats.find_one({"user_id": user["user_id"]}, {"_id": 0, "coins_earned": 1, "coins": 1})
+    earned = (doc or {}).get("coins_earned")
+    if earned is None:
+        # backfill: before Round 174 we only tracked balance; treat current balance as a
+        # floor so long-time players aren't reset to 0.
+        earned = (doc or {}).get("coins", 0)
+        if earned:
+            await db.reward_stats.update_one({"user_id": user["user_id"]}, {"$set": {"coins_earned": earned}}, upsert=True)
+    return {"coins_earned": earned or 0, "coins_world_threshold": await _coins_world_threshold()}
+
+
+@api.post("/admin/coins-world-threshold")
+async def admin_set_coins_world_threshold(request: Request):
+    await require_owner(request)
+    body = await request.json()
+    try:
+        value = int(body.get("threshold", 1000))
+    except (TypeError, ValueError):
+        value = 1000
+    value = max(1, min(1000000, value))
+    await db.config.update_one({"key": "coins_world_threshold"}, {"$set": {"key": "coins_world_threshold", "value": value}}, upsert=True)
+    return {"ok": True, "threshold": value}
 
 
 @api.get("/admin/world-unlock")
@@ -1133,7 +1177,7 @@ async def merge_guest_coins(user_id: str, guest_token: str) -> int:
     if coins > 0:
         await db.reward_stats.update_one(
             {"user_id": user_id},
-            {"$inc": {"coins": coins}, "$setOnInsert": {"user_id": user_id}},
+            {"$inc": {"coins": coins, "coins_earned": coins}, "$setOnInsert": {"user_id": user_id}},
             upsert=True,
         )
         await db.reward_stats.update_one({"user_id": key}, {"$set": {"coins": 0}})
@@ -1185,7 +1229,7 @@ async def daily_visit(request: Request):
     # Claim atomically: this update only matches a doc that does NOT have today's flag.
     res = await db.reward_stats.update_one(
         {"user_id": uid, field: {"$exists": False}},
-        {"$set": {field: True}, "$inc": {"coins": 5}, "$setOnInsert": {"user_id": uid}},
+        {"$set": {field: True}, "$inc": {"coins": 5, "coins_earned": 5}, "$setOnInsert": {"user_id": uid}},
         upsert=True,
     )
     if res.matched_count == 0 and res.upserted_id is None:
@@ -1263,7 +1307,7 @@ async def record_win(rec: WinRecord, history: Optional[dict] = None):
             coins = 100  # Round 134: every win pays 100 coins
             await db.reward_stats.update_one(
                 {"user_id": history["user_id"]},
-                {"$inc": {"coins": coins}, "$setOnInsert": {"user_id": history["user_id"]}},
+                {"$inc": {"coins": coins, "coins_earned": coins}, "$setOnInsert": {"user_id": history["user_id"]}},
                 upsert=True,
             )
             species = random.choice(list(SNAKE_SPECIES_GIFT_META.keys()))
@@ -1537,7 +1581,7 @@ async def challenge_http_inbox(request: Request):
     me_key, me = _presence_entry(request, user, None)
     if not me_key or not me:
         return {"invite": None, "matched": None, "declined": None, "expired": False}
-    out = {"invite": None, "matched": None, "declined": None, "expired": False}
+    out = {"invite": None, "matched": None, "declined": None, "expired": False, "cancelled": None}
     inv = me.get("incoming_invite")
     if inv:
         # validate against the persisted invite (source of truth) so group invites —
@@ -1560,6 +1604,10 @@ async def challenge_http_inbox(request: Request):
         out["declined"] = declined
     if me.pop("http_expired", None):
         out["expired"] = True
+    # Round 164: the sender cancelled — the invitee's open invite card must close
+    cancelled = me.pop("http_cancelled", None)
+    if cancelled:
+        out["cancelled"] = cancelled
     asked = me.pop("asked_while_busy", None)
     if asked:
         out["asked_while_busy"] = asked
@@ -1576,8 +1624,22 @@ async def challenge_http_cancel(request: Request):
     if me and me.get("pending_invite"):
         await cancel_my_invite(me)
         return {"ok": True}
-    # nothing outstanding (maybe already answered/expired) — still ok
+    # The sender's presence entry is shared across tabs and can be REPLACED by a fresh
+    # check-in after the invite was sent, losing the in-memory pending_invite even though
+    # the persisted invite is still live. Fall back to the persisted invites: cancel every
+    # pending one from this sender and clear each recipient's incoming card.
+    pending_docs = await db.invites.find({"from_key": user["user_id"], "status": "pending"}, {"_id": 0, "to_key": 1}).to_list(50)
     await db.invites.update_many({"from_key": user["user_id"], "status": "pending"}, {"$set": {"status": "cancelled"}})
+    for doc in pending_docs:
+        target = _find_online_entry(doc.get("to_key", ""))
+        if target and target.get("incoming_invite", {}).get("from") == user["user_id"]:
+            target["incoming_invite"] = None
+            target["http_cancelled"] = public_name(user)
+            if target.get("ws"):
+                try:
+                    await target["ws"].send_json({"type": "challenge_cancelled", "by": public_name(user)})
+                except Exception:
+                    pass
     return {"ok": True, "already": True}
 
 
@@ -1858,6 +1920,29 @@ async def game_http_leave(request: Request):
             if entry.get("room") == room_id and (entry.get("user_id") == ident or entry.get("_key") == ident):
                 entry["room"] = None
                 entry["busy"] = False
+    return {"ok": True}
+
+
+@api.post("/game/http/leave-all")
+async def game_http_leave_all(request: Request):
+    # frees a signed-in player from every room/presence pointer (used by tests and by the
+    # client after a full page reload so a fresh session never starts "busy").
+    user = await current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Sign in first")
+    uid = user["user_id"]
+    for room in rooms.values():
+        idx = seat_index(room, ident=uid)
+        if idx is not None and not room["over"]:
+            room["seats"][idx]["gone_at"] = datetime.now(timezone.utc).timestamp() - LEFT_GRACE_SECONDS
+            room["seats"][idx]["ws"] = None
+            await maybe_end_game_when_empty(room)
+    for entry in list(online_users.values()) + list(http_presence.values()):
+        if entry.get("user_id") == uid:
+            entry["room"] = None
+            entry["busy"] = False
+            entry["pending_invite"] = None
+    await db.invites.update_many({"from_key": uid, "status": "pending"}, {"$set": {"status": "cancelled"}})
     return {"ok": True}
 
 
@@ -2977,7 +3062,7 @@ async def referral_claim(body: ReferralClaim, request: Request):
     })
     await db.reward_stats.update_one(
         {"user_id": ref},
-        {"$inc": {"coins": coins}, "$setOnInsert": {"user_id": ref}},
+        {"$inc": {"coins": coins, "coins_earned": coins}, "$setOnInsert": {"user_id": ref}},
         upsert=True,
     )
     return {"ok": True, "inviter": inviter.get("name", "a friend"), "coins": coins}
@@ -3012,7 +3097,7 @@ async def collect_snake(body: SnakeCollect, request: Request):
     if len(distinct) >= 6:
         res = await db.reward_stats.update_one(
             {"user_id": user["user_id"], "snake6_bonus": {"$ne": True}},
-            {"$inc": {"coins": 50}, "$set": {"snake6_bonus": True}, "$setOnInsert": {"user_id": user["user_id"]}},
+            {"$inc": {"coins": 50, "coins_earned": 50}, "$set": {"snake6_bonus": True}, "$setOnInsert": {"user_id": user["user_id"]}},
             upsert=True,
         )
         if res.modified_count:
@@ -3023,6 +3108,124 @@ async def collect_snake(body: SnakeCollect, request: Request):
 class GoblinResult(BaseModel):
     won: bool
     guest_token: Optional[str] = None
+
+
+# ---------------- Round 173: "Challenge Wimp!" — email a challenge to a friend ----------------
+def _valid_email(e: str) -> bool:
+    return bool(re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", (e or "").strip()))
+
+
+class WimpChallengeIn(BaseModel):
+    email: str
+
+
+@api.post("/challenge-wimp/send")
+async def wimp_challenge_send(body: WimpChallengeIn, request: Request):
+    user = await current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Sign in to send a challenge")
+    email = (body.email or "").strip().lower()
+    if not _valid_email(email):
+        raise HTTPException(status_code=422, detail="Please enter a valid email address")
+    if user.get("email") and email == user["email"].lower():
+        raise HTTPException(status_code=422, detail="That's your own email — challenge a friend!")
+    # opted out?
+    if await db.challenge_optouts.find_one({"email": email}, {"_id": 1}):
+        raise HTTPException(status_code=422, detail="That address has asked not to get challenges.")
+    today = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
+    # limits: 5 per sender per day, 1 per address per day
+    sent_today = await db.challenge_emails.count_documents({"from_user_id": user["user_id"], "created_at": {"$gte": today}})
+    if sent_today >= 5:
+        raise HTTPException(status_code=429, detail="You've sent 5 challenges today — plenty of wimps challenged! Try again tomorrow.")
+    to_today = await db.challenge_emails.count_documents({"to_email": email, "created_at": {"$gte": today}})
+    if to_today >= 1:
+        raise HTTPException(status_code=429, detail="That friend already got a challenge today — give them a moment to prove you wrong!")
+    sender_name = public_name(user)
+    token = uuid.uuid4().hex + uuid.uuid4().hex[:8]
+    await db.challenge_emails.insert_one({
+        "token": token, "from_user_id": user["user_id"], "from_name": sender_name,
+        "to_email": email, "created_at": datetime.now(timezone.utc),
+        "expires_at": datetime.now(timezone.utc) + timedelta(days=7),
+        "accepted_at": None, "accepted_by": None,
+    })
+    link = f"{app_base_url()}/challenge/{token}"
+    optout = f"{app_base_url()}/challenge/optout?email={urllib.parse.quote(email)}&token={token}"
+    html = (
+        f'<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0"><tr><td style="padding:24px;font-family:Arial,sans-serif">'
+        f'<h2 style="margin:0 0 12px">🐍 {escape(sender_name)} thinks you\'re a wimp at Snakes &amp; Ladders!</h2>'
+        f'<p>They\'ve challenged you to a game. Prove them wrong — climb the ladders, dodge the snakes, and show them who\'s really the champion!</p>'
+        f'<p style="margin:24px 0"><a href="{escape(link)}" style="background:#0F172A;color:#FBBF24;'
+        f'padding:14px 28px;border-radius:12px;text-decoration:none;font-weight:bold">Accept the Challenge 👉</a></p>'
+        f'<p style="font-size:12px;color:#888">This challenge link works for 7 days. '
+        f'<a href="{escape(optout)}" style="color:#888">Don\'t send me challenges</a>. '
+        f'Sent by {escape(EMAIL_FROM_NAME)} — we only share the challenger\'s player name, never their email.</p></td></tr></table>'
+    )
+    email_id = await send_email(
+        to=[email],
+        subject=f"🐍 {sender_name} thinks you're a wimp at Snakes & Ladders!",
+        html=html,
+        idempotency_key=f"wimp-{token[:16]}",
+    )
+    return {"ok": True, "email_id": email_id, "to": email}
+
+
+@api.get("/challenge-wimp/mine")
+async def wimp_challenge_mine(request: Request):
+    user = await current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Sign in first")
+    docs = await db.challenge_emails.find({"from_user_id": user["user_id"]}, {"_id": 0, "to_email": 1, "created_at": 1, "accepted_at": 1}).sort("created_at", DESCENDING).limit(20).to_list(20)
+    return {"challenges": [{
+        "to": d["to_email"],
+        "when": d["created_at"].isoformat() if d.get("created_at") else None,
+        "accepted": bool(d.get("accepted_at")),
+    } for d in docs]}
+
+
+@api.get("/challenge-wimp/optout")
+async def wimp_challenge_optout(email: str = "", token: str = ""):
+    email = (email or "").strip().lower()
+    if _valid_email(email):
+        await db.challenge_optouts.update_one({"email": email}, {"$set": {"email": email, "ts": datetime.now(timezone.utc)}}, upsert=True)
+    # always show a friendly confirmation (never reveal whether the address was on file)
+    html = (
+        '<html><body style="font-family:Arial,sans-serif;background:#0A0F1E;color:#F4F1E8;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0">'
+        '<div style="text-align:center;max-width:420px;padding:24px">'
+        '<div style="font-size:48px">🐍</div>'
+        '<h2>No more challenges</h2>'
+        '<p>You won\'t get any more challenge emails from Snakes &amp; Ladders World. You can still play any time!</p>'
+        f'<p><a href="{app_base_url()}" style="color:#FBBF24">Back to the game</a></p>'
+        '</div></body></html>'
+    )
+    from fastapi.responses import HTMLResponse
+    return HTMLResponse(html)
+
+
+@api.get("/challenge/{token}")
+async def challenge_landing_info(token: str):
+    doc = await db.challenge_emails.find_one({"token": token}, {"_id": 0, "from_name": 1, "expires_at": 1, "accepted_at": 1})
+    if not doc:
+        raise HTTPException(status_code=404, detail="That challenge link has expired or isn't valid.")
+    if doc.get("expires_at") and doc["expires_at"] < datetime.now(timezone.utc):
+        raise HTTPException(status_code=410, detail="That challenge link has expired.")
+    return {"from_name": doc.get("from_name", "A friend"), "accepted": bool(doc.get("accepted_at"))}
+
+
+@api.post("/challenge/{token}/accept")
+async def challenge_accept_link(token: str, request: Request):
+    user = await current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Sign in to accept the challenge")
+    doc = await db.challenge_emails.find_one({"token": token}, {"_id": 0})
+    if not doc or (doc.get("expires_at") and doc["expires_at"] < datetime.now(timezone.utc)):
+        raise HTTPException(status_code=404, detail="That challenge link has expired.")
+    if not doc.get("accepted_at"):
+        await db.challenge_emails.update_one({"token": token}, {"$set": {"accepted_at": datetime.now(timezone.utc), "accepted_by": user["user_id"]}})
+    # is the challenger online right now?
+    challenger = _find_online_entry(doc["from_user_id"])
+    online = bool(challenger and _free_for_challenge(challenger))
+    return {"ok": True, "from_name": doc.get("from_name", "A friend"), "from_key": doc["from_user_id"], "online": online}
+
 
 
 @api.post("/goblin/result")
@@ -3996,7 +4199,7 @@ async def do_room_roll(room: dict, idx: int) -> dict:
             asyncio.create_task(grant_snake_gift(winner_uid, random.choice(list(SNAKE_SPECIES_GIFT_META.keys())), "win"))
             asyncio.create_task(db.reward_stats.update_one(
                 {"user_id": winner_uid},
-                {"$inc": {"coins": 100}, "$setOnInsert": {"user_id": winner_uid}},  # Round 134: every win pays 100 coins
+                {"$inc": {"coins": 100, "coins_earned": 100}, "$setOnInsert": {"user_id": winner_uid}},  # Round 134: every win pays 100 coins
                 upsert=True,
             ))
         else:

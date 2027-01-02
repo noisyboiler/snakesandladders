@@ -54,9 +54,10 @@ html.dark {
   --muted-foreground: 217 15% 70%;
 
   --app-bg: #0A0F1E;
-  --app-ink: #F4F1E8;
-  --app-ink-soft: #CBD5E1;
-  --app-ink-faint: #94A3B8;
+  /* Round 171: dark mode text is bright white — strongest contrast everywhere */
+  --app-ink: #FFFFFF;
+  --app-ink-soft: #F1F5F9;
+  --app-ink-faint: #CBD5E1;
   --app-card: #131B2E;
   --app-border: #F4F1E8;
   --app-border-alpha: 0.85;
@@ -84,14 +85,26 @@ body {
 .dark .app-ink-faint { color: var(--app-ink-faint) !important; }
 .dark .app-log-bg { background-color: var(--app-log-bg) !important; }
 
-/* Remap the most common hardcoded light utilities in dark mode */
+/* Remap the most common hardcoded light utilities in dark mode (Round 171):
+   hardcoded light surfaces darken to readable dark-slate, and their text flips to
+   bright white. The Round-171-tagged exception cards below stay bright white. */
 .dark .bg-\[\#FFFDF7\] { background-color: var(--app-bg) !important; }
 .dark .bg-white { background-color: var(--app-card) !important; }
 .dark .bg-slate-100 { background-color: #1A2438 !important; }
 .dark .bg-slate-50 { background-color: #1A2438 !important; }
-.dark .bg-amber-50 { background-color: #231A08 !important; }
-.dark .bg-amber-100 { background-color: #2E2209 !important; }
-.dark .bg-amber-200 { background-color: #2E2209 !important; }
+.dark .bg-slate-200 { background-color: #1A2438 !important; }
+/* Round 171 exception cards: their text is the .on-bright family (explicitly tuned to
+   dark ink on a bright card), so the card itself MUST stay bright white in dark mode. */
+.dark [data-testid="challenge-invite-big"].bg-white, .dark [data-testid="challenge-invite-small"].bg-white,
+.dark [data-testid="waiting-invite-card"] .bg-white { background-color: #FFFFFF !important; }
+/* invite card buttons: keep their LIGHT look in dark mode — no dark-hover remap, dark ink
+   readable on white/emerald at rest AND on hover (this is the card the user couldn't read) */
+.dark [data-testid="challenge-invite-big"] .toy-btn, .dark [data-testid="challenge-invite-small"] .toy-btn,
+.dark [data-testid="challenge-invite-big"] .toy-btn:hover, .dark [data-testid="challenge-invite-small"] .toy-btn:hover,
+.dark [data-testid="challenge-invite-big"] .toy-btn:focus, .dark [data-testid="challenge-invite-small"] .toy-btn:focus { color: #0F172A !important; }
+.dark [data-testid="challenge-invite-big"] .toy-btn.bg-emerald-400:hover, .dark [data-testid="challenge-invite-small"] .toy-btn.bg-emerald-400:hover { background-color: #34D399 !important; }
+.dark [data-testid="challenge-invite-big"] .toy-btn.bg-white, .dark [data-testid="challenge-invite-small"] .toy-btn.bg-white { background-color: #FFFFFF !important; }
+.dark [data-testid="challenge-invite-big"] .toy-btn.bg-white:hover, .dark [data-testid="challenge-invite-small"] .toy-btn.bg-white:hover { background-color: #FB7185 !important; }
 /* Round 122: the fullscreen best-roll banner stays bright amber and high-contrast in dark mode */
 .dark [data-testid="fs-best-roll-banner"] .bg-amber-300,
 .dark [data-testid="fs-ideal-roll-hint"].bg-amber-300 { background-color: #FCD34D !important; }
@@ -99,12 +112,18 @@ body {
 .dark [data-testid="fs-ideal-roll-hint"] .text-slate-900 { color: #0F172A !important; }
 .dark [data-testid="fs-best-roll-banner"] .text-slate-800,
 .dark [data-testid="fs-ideal-roll-hint"] .text-slate-800 { color: #1E293B !important; }
-.dark .bg-emerald-100 { background-color: #06281F !important; }
-.dark .bg-emerald-50 { background-color: #06281F !important; }
-.dark .bg-sky-100 { background-color: #0A2033 !important; }
-.dark .bg-sky-200 { background-color: #0E2C46 !important; }
-.dark .bg-violet-100 { background-color: #1E1240 !important; }
-.dark .bg-rose-100 { background-color: #2E0E16 !important; }
+/* dark-slate surfaces for pastel tints (bright-white Round 171 text stays readable) */
+.dark .bg-emerald-100 { background-color: #0E2B21 !important; }
+.dark .bg-emerald-50 { background-color: #0E2B21 !important; }
+.dark .bg-emerald-200 { background-color: #123529 !important; }
+.dark .bg-sky-100 { background-color: #0F2436 !important; }
+.dark .bg-sky-200 { background-color: #142D42 !important; }
+.dark .bg-violet-100 { background-color: #1F1A38 !important; }
+.dark .bg-rose-100 { background-color: #2E1520 !important; }
+.dark .bg-rose-50 { background-color: #2E1520 !important; }
+.dark .bg-amber-50 { background-color: #2A2110 !important; }
+.dark .bg-amber-100 { background-color: #2A2110 !important; }
+.dark .bg-amber-200 { background-color: #2A2110 !important; }
 .dark .text-slate-900 { color: var(--app-ink) !important; }
 .dark .text-slate-800 { color: var(--app-ink) !important; }
 .dark .text-slate-700 { color: var(--app-ink-soft) !important; }
