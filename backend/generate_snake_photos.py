@@ -1,16 +1,14 @@
 import asyncio
 import os
-import re
 import sys
-import uuid
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from dotenv import load_dotenv
 load_dotenv()
 
-from emergentintegrations.llm.chat import LlmChat, UserMessage, ImageContent  # noqa: E402
 import server  # noqa: E402
+from gemini import generate_image  # noqa: E402
 
 OUT_DIR = server.SNAKE_PHOTO_DIR
 
@@ -42,28 +40,17 @@ async def generate_one(name: str, slug: str, prompt: str) -> bool:
         if (OUT_DIR / f"{slug}.{ext}").exists():
             print(f"SKIP {name} (already exists)")
             return True
-    chat = (
-        LlmChat(
-            api_key=os.environ["EMERGENT_LLM_KEY"],
-            session_id=str(uuid.uuid4()),
-            system_message="You are an image generation assistant. Generate one realistic wildlife photograph exactly as described.",
-        )
-        .with_model("gemini", "gemini-3.1-flash-image-preview")
-        .with_params(modalities=["image", "text"])
-    )
     try:
-        text, images = await chat.send_message_multimodal_response(UserMessage(text=prompt))
+        image = await generate_image(prompt)
     except Exception as exc:
         print(f"FAIL {name}: {type(exc).__name__}")
         return False
-    if not images:
-        print(f"FAIL {name}: no image returned ({(text or '')[:80]})")
+    if not image:
+        print(f"FAIL {name}: no image returned")
         return False
-    img = images[0]
-    ext = "png" if img.get("mime_type", "").endswith("png") else "jpg"
-    import base64
-    with open(OUT_DIR / f"{slug}.{ext}", "wb") as f:
-        f.write(base64.b64decode(img["data"]))
+    data, mime_type = image
+    ext = "png" if mime_type.endswith("png") else "jpg"
+    (OUT_DIR / f"{slug}.{ext}").write_bytes(data)
     print(f"OK   {name} -> {slug}.{ext}")
     return True
 

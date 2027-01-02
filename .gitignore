@@ -87,8 +87,6 @@ android-sdk/
 mobile/.expo/
 mobile/.metro-cache/
 
-# overlay black-box crash/user-report dumps — session data, never history
-**/.emergent/recordings/
 .env
 .env.*
 *.env
@@ -104,5 +102,6 @@ backend/Dockerfile
 # run-local script runtime artifacts
 logs/
 .mongo-data/
+mongo-backup/
 backend/venv/
 frontend/node_modules/.cache/default-development/0.pack

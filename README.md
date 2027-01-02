@@ -22,13 +22,14 @@
 **Infrastructure**
 
 ![Tigris](https://img.shields.io/badge/Tigris_Object_Storage-FF6B35?logo=amazons3&logoColor=white)
-![Resend Email](https://img.shields.io/badge/Resend_Email_(Emergent_fallback)-000000?logo=resend&logoColor=white)
-![Google OAuth](https://img.shields.io/badge/Google_OAuth_(Emergent_managed)-4285F4?logo=google&logoColor=white)
+![Resend Email](https://img.shields.io/badge/Resend_Email-000000?logo=resend&logoColor=white)
+![Google OAuth](https://img.shields.io/badge/Google_OAuth-4285F4?logo=google&logoColor=white)
 ![YouTube Data API](https://img.shields.io/badge/YouTube_Data_API-FF0000?logo=youtube&logoColor=white)
 ![Wikimedia Commons](https://img.shields.io/badge/Wikimedia_Commons-006699?logo=wikimediafoundation&logoColor=white)
 ![MongoDB](https://img.shields.io/badge/MongoDB-47A248?logo=mongodb&logoColor=white)
 ![WebSockets + HTTPS polling](https://img.shields.io/badge/WebSockets_+_HTTPS_polling-010101?logo=socketdotio&logoColor=white)
-![Emergent Hosting](https://img.shields.io/badge/Emergent_Hosting-111111?logo=vercel&logoColor=white)
+![AWS Fargate](https://img.shields.io/badge/AWS_Fargate-FF9900)
+![Google Gemini](https://img.shields.io/badge/Google_Gemini-8E75B2?logo=googlegemini&logoColor=white)
 ![snakesandladders.world](https://img.shields.io/badge/snakesandladders.world-2EA44F?logo=globe&logoColor=white)
 
 **Contributors & project**
@@ -118,7 +119,6 @@ cd backend
 python3 -m venv venv
 source venv/bin/activate
 pip install -r requirements.txt
-## pip install --extra-index-url https://d33sy5i8bnduwe.cloudfront.net/simple/ -r requirements.txt
 ```
 
 **Windows (Command Prompt or PowerShell):**
@@ -159,7 +159,7 @@ EOF
 > - `DB_NAME` — the name of the database the game creates automatically.
 > - `CORS_ORIGINS` — which websites may call the backend. `*` means "allow everything", which is fine for local tinkering.
 >
-> **Optional keys** (only needed for some features — see the "Cloud services" section at the bottom): `YOUTUBE_API_KEY`, `TIGRIS_*` (owner's own file storage), `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` (owner's own Google sign-in), plus Emergent-managed keys for email and AI. **Every one is optional** — each feature only switches on when its keys exist, and the game keeps working without them.
+> **Optional keys** (only needed for some features — see the "Cloud services" section at the bottom): `YOUTUBE_API_KEY`, `TIGRIS_*` (owner's own file storage), `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` (Google sign-in), `RESEND_API_KEY` / `SENDER_EMAIL` (email), `GEMINI_API_KEY` (history helper). **Every one is optional** — each feature only switches on when its keys exist, and the game keeps working without them.
 
 ---
 
@@ -274,55 +274,52 @@ You should now see the **Snakes & Ladders World** home page! 🏆 Click **"Insta
 
 ## ☁️ Cloud services — what runs on what, and how each one switches on
 
-The game plays fully offline against **robots** and **same-screen friends** with nothing extra. Cloud features each switch on **only when their keys exist** — nothing breaks if a key is missing; that feature just quietly uses its fallback or stays hidden.
+The game plays fully offline against **robots** and **same-screen friends** with nothing extra. Cloud features each switch on **only when their keys exist** — nothing breaks if a key is missing; that feature is just switched off. Open `/api/integrations/status` on the backend URL to see what's on.
 
-### File storage — Tigris (owner's own), with automatic fallback
+### File storage — Tigris
 
-All stored files (snake photos, ladder photos, shop photos, uploaded avatars) live in object storage.
+Uploaded avatars, and a copy of the snake and ladder photos, live in a Tigris bucket.
 
-- **With Tigris keys set** (`TIGRIS_ACCESS_KEY_ID`, `TIGRIS_SECRET_ACCESS_KEY`, `TIGRIS_BUCKET`, optionally `TIGRIS_ENDPOINT` — defaults to `https://t3.storage.dev`, region `auto`): everything reads and writes from the owner's own Tigris bucket. On startup the backend automatically copies any bundled photos into the bucket (only ones not already there).
-- **Without them**: the app keeps using the previously configured Emergent object storage exactly as before — the live site never breaks.
+- **Keys:** `TIGRIS_ACCESS_KEY_ID`, `TIGRIS_SECRET_ACCESS_KEY` and `TIGRIS_BUCKET`. `TIGRIS_ENDPOINT` is optional and defaults to `https://t3.storage.dev`.
+- On startup the backend copies any bundled photos that aren't in the bucket yet.
+- **Without them**: the snake and ladder photos still show (they come with the backend), but avatars can't be uploaded or shown.
 - Avatars are only ever served through the backend (`/api/avatars/...`) — they are never publicly listable in the bucket.
-- Check which backend is live right now: open `/api/integrations/status` on the backend URL.
 
-### Google sign-in — Emergent-managed now, owner's own OAuth behind a switch
+### Google sign-in
 
-- **Right now**: the "Sign in with Google" button uses the Emergent-managed Google sign-in, because the owner's own Google client still returns `redirect_uri_mismatch` in Google Cloud Console.
-- **To switch to the owner's own client later**: fix the Authorized redirect URIs in Google Cloud Console (below), then set `USE_OWN_GOOGLE_OAUTH=true` alongside `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` and restart the backend. Players land in the **same account** either way — matched by their Google-verified email.
-- The own-OAuth code stays in place but is **off by default** (`USE_OWN_GOOGLE_OAUTH=false`), so it can be turned on without any code change.
-- The grown-up check, email magic link, and email & password sign-in are unchanged either way.
+The "Sign in with Google" button appears once `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are set. Returning players land in the **same account** as before, matched by their Google-verified email.
 
-**One-time setup in Google Cloud Console** (only needed when switching to your own client):
+**One-time setup in Google Cloud Console:**
 
 1. Go to https://console.cloud.google.com → create (or pick) a project → **APIs & Services → OAuth consent screen** → External, fill in the app name, save.
 2. **Credentials → Create Credentials → OAuth client ID → Web application.**
 3. Add these **Authorized JavaScript origins**:
    - `https://snakesandladders.world`
-   - `https://www.snakesandladders.world`
-   - the preview URL origin, e.g. `https://<your-preview-host>.preview.emergentagent.com`
-4. Add these **Authorized redirect URIs**:
+   - `http://localhost:3000` (only to test on your own computer)
+4. Add these **Authorized redirect URIs**. The full path matters: the bare domain gives `redirect_uri_mismatch`.
    - `https://snakesandladders.world/auth/oauth/callback/google`
-   - `https://www.snakesandladders.world/auth/oauth/callback/google`
-   - `https://<your-preview-host>.preview.emergentagent.com/auth/oauth/callback/google`
-5. Copy the **Client ID** and **Client secret** into the app's secrets as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, then restart the backend.
+   - `http://localhost:3000/auth/oauth/callback/google` (only to test on your own computer)
+5. Put the **Client ID** and **Client secret** in the backend's settings and restart it.
 
-### Email — owner's own Resend, with automatic fallback
+### Email — Resend
 
-Magic-link, password-reset and notification emails are sent by:
+Magic-link, password-reset and challenge emails need `RESEND_API_KEY` and `SENDER_EMAIL` (the from address). Verify the sending domain in Resend first. There is no backup service: if Resend rejects the key, those emails aren't sent and the backend log says why.
 
-- **With `RESEND_API_KEY` and `SENDER_EMAIL` both set**: the owner's own Resend account (`SENDER_EMAIL` is the from address, shown as "Snakes & Ladders World Game <you@yourdomain>"). Verify the sending domain in Resend so mail isn't flagged.
-- **Without them**: the previous Emergent-managed email keeps sending, so nothing breaks.
-- **Automatic safety net**: if Resend ever rejects a send (e.g. an invalid key or an unverified sender domain), that email automatically falls back to the Emergent-managed service, so sign-in emails never stop while the Resend setup is fixed.
+### History helper — Google Gemini
 
-### Still Emergent-managed (not switched — awaiting the owner's decision)
+Set `GEMINI_API_KEY` (from Google AI Studio). Without it, the helper says it's "having a rest". `GEMINI_MODEL` is optional and picks a different model.
 
-| Feature | Current service | What would replace it |
-|---------|-----------------|------------------------|
-| **History-helper AI Q&A** | Emergent universal LLM key (`emergentintegrations`) | The owner's own OpenAI/Anthropic/Gemini API key |
-| **Admin YouTube title/thumbnail lookup** | YouTube Data API | Already the owner's own key — set `YOUTUBE_API_KEY` |
-| **Online multiplayer across the internet** | The hosted deployment | Works locally between devices on the same Wi-Fi with nothing extra |
+### Admin video titles — YouTube Data API
+
+Set `YOUTUBE_API_KEY`.
 
 Everything else (playing, coins, the leaderboard, the shop, the family videos, robot and same-screen games) works locally out of the box.
+
+---
+
+## 🚀 Put it on the internet (AWS)
+
+Follow [deploy/aws/README.md](deploy/aws/README.md).
 
 ---
 

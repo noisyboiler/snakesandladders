@@ -9,14 +9,14 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.emergent.snakedicefun.glgn4x"
+      "bundleIdentifier": "world.snakesandladders.app"
     },
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-icon.png",
         "backgroundColor": "#000000"
       },
-      "package": "com.emergent.snakedicefun.glgn4x"
+      "package": "world.snakesandladders.app"
     },
     "web": {
       "bundler": "metro",

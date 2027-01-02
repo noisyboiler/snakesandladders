@@ -1,4 +1,5 @@
 import asyncio
+import json
 import logging
 import os
 import random
@@ -11,22 +12,26 @@ from html import escape
 from pathlib import Path
 from typing import Optional
 
-from emailer import EMAIL_FROM_NAME, send_email
-from storage import APP_NAME, get_object, put_object
+from emailer import EMAIL_FROM_NAME, email_ready, send_email
+from gemini import gemini_key, generate_text
+from storage import APP_NAME, copy_local_photos, get_object, put_object, storage_ready
 
 import httpx
 from dotenv import load_dotenv
 from fastapi import FastAPI, APIRouter, Request, Response, HTTPException, WebSocket, WebSocketDisconnect, Query, UploadFile, File
-from fastapi.responses import FileResponse, RedirectResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 import urllib.parse
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.cors import CORSMiddleware
+from starlette.middleware.gzip import GZipMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 from pymongo import ASCENDING, DESCENDING, IndexModel
 from pydantic import BaseModel
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
+# On AWS, all the secret settings arrive together as one JSON value from Secrets Manager.
+os.environ.update(json.loads(os.environ.pop("APP_SETTINGS_JSON", "") or "{}"))
 
 mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
@@ -255,42 +260,7 @@ def apply_roll(players: list[dict], idx: int, roll: int, theme: str = "default",
     return {"events": events, "path": path, "next": nxt, "winner": winner}
 
 
-# ---------------- Auth (Emergent-managed Google) ----------------
-class SessionRequest(BaseModel):
-    session_id: str
-
-
-@api.post("/auth/session")
-async def create_session(body: SessionRequest, response: Response):
-    async with httpx.AsyncClient(timeout=15) as http:
-        r = await http.get(
-            "https://api.emergent.sh/auth/v1/env/oauth/session-data",
-            headers={"X-Session-ID": body.session_id},
-        )
-    if r.status_code != 200:
-        raise HTTPException(status_code=401, detail="Invalid session")
-    data = r.json()
-    email = data.get("email")
-    existing = await db.users.find_one({"email": email}, {"_id": 0})
-    user_id = existing["user_id"] if existing else f"user_{uuid.uuid4().hex[:12]}"
-    user_doc = {
-        "user_id": user_id,
-        "email": email,
-        "name": data.get("name", "Explorer"),
-        "picture": data.get("picture", ""),
-    }
-    await db.users.update_one({"user_id": user_id}, {"$set": user_doc}, upsert=True)
-    token = data["session_token"]
-    await db.user_sessions.insert_one({
-        "session_token": token,
-        "user_id": user_id,
-        "expires_at": datetime.now(timezone.utc) + timedelta(days=7),
-        "created_at": datetime.now(timezone.utc),
-    })
-    response.set_cookie("session_token", token, httponly=True, secure=True, samesite="none", path="/", max_age=7 * 24 * 3600)
-    return {"session_token": token, "user": user_doc}
-
-
+# ---------------- Auth ----------------
 async def current_user(request: Request) -> Optional[dict]:
     token = request.cookies.get("session_token")
     auth = request.headers.get("Authorization", "")
@@ -724,8 +694,6 @@ async def password_reset(body: ResetPassword):
 # ---------------- Free OAuth sign-ins (Round 85) ----------------
 # Each button is hidden until the provider's free developer-app secrets are set. All use
 # the same user-data + session flow as Google sign-in, with the same grown-up check.
-# Round 152: the owner's own Google OAuth client (GOOGLE_CLIENT_ID/GOOGLE_CLIENT_SECRET)
-# joins this list when set — until then the Emergent-managed Google button stays.
 import urllib.request as _ur
 import json as _json
 
@@ -790,11 +758,6 @@ OAUTH_PROVIDERS = {
 
 def _oauth_enabled(pid: str) -> bool:
     p = OAUTH_PROVIDERS.get(pid, {})
-    # Round 155: the owner's own Google OAuth client is OFF by default (Google still
-    # returns redirect_uri_mismatch) — the Emergent-managed Google button is used
-    # instead. Set USE_OWN_GOOGLE_OAUTH=true to switch the own client back on later.
-    if pid == "google" and os.environ.get("USE_OWN_GOOGLE_OAUTH", "").strip().lower() not in ("1", "true", "yes"):
-        return False
     return bool(p.get("client_id") and p.get("client_secret"))
 
 
@@ -899,7 +862,7 @@ def _oauth_user(provider: str, p: dict, access: str) -> dict:
 
 
 @api.get("/auth/oauth/{provider}/callback")
-async def oauth_callback(provider: str, code: str = "", state: str = ""):
+async def oauth_callback(provider: str, response: Response, code: str = "", state: str = ""):
     if provider not in OAUTH_PROVIDERS:
         raise HTTPException(status_code=404, detail="Unknown sign-in provider")
     if not _oauth_enabled(provider):
@@ -941,8 +904,8 @@ async def oauth_callback(provider: str, code: str = "", state: str = ""):
     idkey = f"{provider}_id"
     user = await db.users.find_one({idkey: pid}, {"_id": 0})
     if not user and email:
-        # Round 152: players who signed in through Emergent-managed Google have no
-        # google_id stored — match by verified email so they land in the SAME account.
+        # Players who signed in before we had our own Google client have no google_id
+        # stored — match by verified email so they land in the SAME account.
         user = await db.users.find_one({"email": email}, {"_id": 0})
     if user:
         user_id = user["user_id"]
@@ -950,13 +913,9 @@ async def oauth_callback(provider: str, code: str = "", state: str = ""):
     else:
         user_id = f"user_{uuid.uuid4().hex[:12]}"
         await db.users.insert_one({"user_id": user_id, idkey: pid, "email": email, "name": name, "picture": picture, "name_chosen": False})
-    session_token = uuid.uuid4().hex + uuid.uuid4().hex
-    await db.user_sessions.insert_one({
-        "session_token": session_token, "user_id": user_id,
-        "expires_at": datetime.now(timezone.utc) + timedelta(days=7),
-        "created_at": datetime.now(timezone.utc),
-    })
-    return RedirectResponse(url=f"{app_base_url()}/auth/oauth/done#st={session_token}")
+    # The page calls this with fetch, so the session only needs to travel in the cookie.
+    await _issue_session(response, user_id)
+    return {"ok": True}
 
 
 # ---------------- Passkeys (WebAuthn) sign-in (Round 85) ----------------
@@ -1114,29 +1073,26 @@ async def history_ai_ask(body: HistoryQuestion, request: Request):
     question = body.question.strip()[:200]
     if not question:
         raise HTTPException(status_code=422, detail="Please ask a question first!")
+    resting = HTTPException(status_code=503, detail="The history helper is having a rest — try again soon!")
+    if not gemini_key():
+        raise resting
+    system = (
+        "You are a friendly history guide on a children's Snakes & Ladders website. "
+        "Answer questions about the history of Snakes and Ladders: its ancient Indian origins as Moksha Patam and Gyan Chauper, "
+        "what the snakes and ladders taught (virtues and vices), how it spread to Persia and Victorian England, "
+        "and how it became Chutes and Ladders and the board game families play today. "
+        "Use short, warm, child-friendly language for ages 6-10. Keep answers under 120 words. "
+        "No scary, violent or grown-up content. If the question is not about the game's history, "
+        "gently say you only know about the history of Snakes and Ladders, and invite them to ask about that."
+    )
     try:
-        from emergentintegrations.llm.chat import LlmChat, UserMessage
-    except ImportError:
-        raise HTTPException(status_code=503, detail="The history helper is having a rest — try again soon!")
-    chat = LlmChat(
-        api_key=os.environ["EMERGENT_LLM_KEY"],
-        session_id=f"history-{uuid.uuid4().hex[:8]}",
-        system_message=(
-            "You are a friendly history guide on a children's Snakes & Ladders website. "
-            "Answer questions about the history of Snakes and Ladders: its ancient Indian origins as Moksha Patam and Gyan Chauper, "
-            "what the snakes and ladders taught (virtues and vices), how it spread to Persia and Victorian England, "
-            "and how it became Chutes and Ladders and the board game families play today. "
-            "Use short, warm, child-friendly language for ages 6-10. Keep answers under 120 words. "
-            "No scary, violent or grown-up content. If the question is not about the game's history, "
-            "gently say you only know about the history of Snakes and Ladders, and invite them to ask about that."
-        ),
-    ).with_model("gemini", "gemini-3-flash-preview")
-    try:
-        answer = await chat.send_message(UserMessage(text=question))
+        answer = await generate_text(system, question)
     except Exception as exc:
         logging.getLogger(__name__).error("history-ai failed: %s", type(exc).__name__)
-        raise HTTPException(status_code=503, detail="The history helper is having a rest — try again soon!")
-    return {"answer": str(answer)[:1200]}
+        raise resting
+    if not answer:
+        raise resting
+    return {"answer": answer[:1200]}
 
 
 @api.post("/auth/logout")
@@ -4785,8 +4741,55 @@ async def game_ws(ws: WebSocket):
             await push_live_games()
 
 
+# Routes must be declared before include_router below, or they never get registered.
+@api.get("/health")
+async def health():
+    # For the load balancer. Skips the database on purpose: a database blip shouldn't
+    # make AWS restart the server and drop every live game.
+    return {"ok": True}
+
+
+@api.get("/integrations/status")
+async def integrations_status():
+    # Which integrations have their keys set (never any secrets).
+    return {
+        "storage": "tigris" if storage_ready() else "none",
+        "google_signin": _oauth_enabled("google"),
+        "email": "resend" if email_ready() else "none",
+        "ai_history_helper": "gemini" if gemini_key() else "none",
+    }
+
+
+@api.api_route("/{path:path}", methods=["GET", "HEAD"], include_in_schema=False)
+async def api_not_found(path: str):
+    # Keeps unknown /api addresses as JSON 404s instead of falling through to the React page.
+    raise HTTPException(status_code=404, detail="Not Found")
+
+
 app.include_router(api)
 
+# In production this server also serves the built React site (the Docker image sets
+# FRONTEND_DIR). On your own computer it's unset and `yarn start` serves the site.
+FRONTEND_DIR = os.environ.get("FRONTEND_DIR", "").strip()
+
+
+@app.api_route("/{path:path}", methods=["GET", "HEAD"], include_in_schema=False)
+async def frontend(path: str):
+    if not FRONTEND_DIR:
+        raise HTTPException(status_code=404, detail="Not Found")
+    root = Path(FRONTEND_DIR).resolve()
+    file = (root / path).resolve()
+    if file.is_relative_to(root) and file.is_file():
+        # Files in static/ have a hash in their name, so browsers can keep them forever.
+        cache = "public, max-age=31536000, immutable" if path.startswith("static/") else "no-cache"
+        return FileResponse(file, headers={"Cache-Control": cache})
+    if path.startswith("static/"):
+        raise HTTPException(status_code=404, detail="Not Found")
+    # Any other address is a page inside the React app.
+    return FileResponse(root / "index.html", headers={"Cache-Control": "no-cache"})
+
+
+app.add_middleware(GZipMiddleware, minimum_size=1000)
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=True,
@@ -4799,41 +4802,24 @@ logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(level
 logger = logging.getLogger(__name__)
 
 
-@api.get("/integrations/status")
-async def integrations_status():
-    # Round 152: which backend each integration is using right now (never any secrets).
-    from storage import _tigris
-    from emailer import email_backend
-    email = email_backend()
-    return {
-        "storage": "tigris" if _tigris() else ("emergent" if os.environ.get("EMERGENT_STORAGE_KEY") else "none"),
-        "google_signin": "own-oauth" if _oauth_enabled("google") else ("own-oauth-off" if (os.environ.get("GOOGLE_CLIENT_ID") and os.environ.get("GOOGLE_CLIENT_SECRET")) else "emergent-managed"),
-        "email": "own-resend" if email == "resend" else ("emergent-managed" if email == "emergent" else "none"),
-        "ai_history_helper": "emergent-universal-key" if os.environ.get("EMERGENT_LLM_KEY") else "none",
-    }
-
-
-def _migrate_photos_to_tigris():
-    # Round 152: once Tigris secrets exist, copy every bundled photo into the bucket
-    # (only files that aren't already there). Until then this is a no-op and the
-    # Emergent storage fallback keeps serving everything.
-    from storage import migrate_local_photos
+def _copy_photos_to_storage():
+    # Copies any bundled photo that isn't in the bucket yet. Does nothing without Tigris keys.
     try:
-        result = migrate_local_photos({
+        result = copy_local_photos({
             "snake-photos": SNAKE_PHOTO_DIR,
             "snake-photos-real": SNAKE_PHOTO_REAL_DIR,
             "ladder-photos": LADDER_PHOTO_DIR,
         })
-        logger.info("tigris photo migration: %s", result)
+        logger.info("photo copy: %s", result)
     except Exception as e:
-        logger.warning("tigris photo migration skipped: %s", e)
+        logger.warning("photo copy skipped: %s", e)
 
 
 @app.on_event("startup")
 async def startup():
     app.state.index_task = asyncio.create_task(ensure_indexes())
     app.state.empty_sweeper = asyncio.create_task(end_game_empty_sweeper())
-    asyncio.get_event_loop().run_in_executor(None, _migrate_photos_to_tigris)
+    asyncio.get_event_loop().run_in_executor(None, _copy_photos_to_storage)
     await seed_leaderboard()
 
 

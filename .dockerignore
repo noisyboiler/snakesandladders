@@ -1,0 +1,12 @@
+# Only the app's own source goes into the Docker image: no local settings,
+# secrets, virtual environments or node_modules.
+*
+!backend
+!frontend
+**/.env
+**/.env.*
+**/__pycache__
+**/node_modules
+backend/venv
+backend/AWS_MIGRATION_GUIDE.*
+frontend/build

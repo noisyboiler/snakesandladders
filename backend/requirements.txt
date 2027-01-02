@@ -9,12 +9,7 @@ pydantic==2.14.4
 pymongo==4.20.3
 python-dotenv==1.2.5
 python-multipart==0.0.37
-requests==2.34.2
 starlette==1.11.2
 uvicorn==0.58.0
 webauthn==3.1.0
 websockets==17.4
-
-# Optional: emergentintegrations powers the AI history helper and
-# generate_snake_photos.py. It is not on PyPI, only on Emergent's own index.
-# Without it, the history helper replies that it is "having a rest".
