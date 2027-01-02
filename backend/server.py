@@ -2420,7 +2420,7 @@ async def admin_aws_migration_guide(request: Request, format: str = "md"):
     # Round 147: owner-only download of the AWS migration guide. Server-checked, 403 for
     # anyone else. Served from the backend folder, never from the public frontend.
     await require_owner(request)
-    base = Path(os.environ.get("AWS_GUIDE_DIR", "/app/backend"))
+    base = Path(os.environ.get("AWS_GUIDE_DIR", ROOT_DIR))
     if format == "pdf":
         f = base / "AWS_MIGRATION_GUIDE.pdf"
         if not f.exists():
@@ -2493,7 +2493,7 @@ async def get_coin_league():
 # ---------------- Round 133: Coin Shop — snakes & ladders collection ----------------
 # Ladder photos: real photos from Wikimedia Commons (free licences), copied to our own
 # storage per the Round 133 decision so the shop never depends on hotlinking.
-LADDER_PHOTO_DIR = Path(os.environ.get("LADDER_PHOTO_DIR", "/app/backend/ladder_photos"))
+LADDER_PHOTO_DIR = Path(os.environ.get("LADDER_PHOTO_DIR", ROOT_DIR / "ladder_photos"))
 LADDER_PHOTO_DIR.mkdir(parents=True, exist_ok=True)
 
 
@@ -2953,7 +2953,7 @@ AVATAR_PRICES = {a["emoji"]: a["price"] for a in AVATAR_SHOP}
 
 
 # ---------------- Realistic snake photos (AI-generated, one per species) ----------------
-SNAKE_PHOTO_DIR = Path(os.environ.get("SNAKE_PHOTO_DIR", "/app/backend/snake_photos"))
+SNAKE_PHOTO_DIR = Path(os.environ.get("SNAKE_PHOTO_DIR", ROOT_DIR / "snake_photos"))
 SNAKE_PHOTO_DIR.mkdir(parents=True, exist_ok=True)
 SNAKE_PHOTO_SLUGS = {name: re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") for name in SNAKE_SPECIES_GIFT_META}
 
@@ -2988,7 +2988,7 @@ async def snake_photo_index():
 
 # ---------------- Round 133 fix: real Wikimedia Commons snake photos for the shop ----------------
 # Real, freely licensed photos of each exact species, copied to our own storage.
-SNAKE_PHOTO_REAL_DIR = Path(os.environ.get("SNAKE_PHOTO_REAL_DIR", "/app/backend/snake_photos_real"))
+SNAKE_PHOTO_REAL_DIR = Path(os.environ.get("SNAKE_PHOTO_REAL_DIR", ROOT_DIR / "snake_photos_real"))
 SNAKE_PHOTO_REAL_DIR.mkdir(parents=True, exist_ok=True)
 
 
