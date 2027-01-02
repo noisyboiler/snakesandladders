@@ -1,0 +1,42 @@
+# Snakes & Ladders World Game
+
+> The classic snakes and ladders board game as a free, child-friendly online game for kids and families, with boards set in six worlds and live matches with players around the globe.
+
+## What it is
+Snakes & Ladders World Game is a browser board game: roll the dice on a 100-square board, climb magic ladders, dodge slippery snakes and reach square 100 to win the Golden Trophy. It is designed to be child friendly, with big tactile controls, cheerful synthesized sounds (with a mute toggle) and friendly animal player tokens.
+
+## How to play
+- Pick a board world, then choose a mode: play against friendly computer bots, pass-and-play with 2-4 players on one device, or join a live World Match with another player online.
+- On your turn, a GO banner tells you to shake the dice. Tap and hold the big dice to charge roll force, then release to roll.
+- Mystery squares add surprises: lucky boosts forward, freeze turns, tornado swaps with a rival, and snake shields.
+
+## The six board worlds
+- Egypt: Sunken Pharaoh Dunes
+- Japan: Sakura Torii Summit
+- Brazil: Amazonian Emerald Canopy
+- Arctic: Frozen Aurora Peaks
+- Space: Cosmic Rocket Run
+- Safari: Savanna Sunset Trek
+Each world has its own colors and its own snake and ladder layout.
+
+## Accounts and trophies
+- Guest Quick Play works with no sign-in.
+- Signing in with Google saves trophies to a personal Trophy Case (wins, best rolls, recent trophies) and to the worldwide leaderboard, where each player can show a chosen avatar and country flag.
+- The leaderboard has All-Time, Weekly and Today views.
+
+## Key pages
+- / — the whole game: hero, sign-in, board world picker, game mode setup, playable board, worldwide leaderboard.
+- /world/egypt — Egypt board page: Sunken Pharaoh Dunes snakes and ladders.
+- /world/japan — Japan board page: Sakura Torii Summit snakes and ladders.
+- /world/brazil — Brazil board page: Amazonian Emerald Canopy snakes and ladders.
+- /world/arctic — Arctic board page: Frozen Aurora Peaks snakes and ladders.
+- /world/space — Space board page: Cosmic Rocket Run snakes and ladders.
+- /world/safari — Safari board page: Savanna Sunset Trek snakes and ladders.
+- /world/underwater — Underwater board page: Underwater Reef Kingdom snakes and ladders.
+- /world/party — Party Lights board page: Party Lights Disco Night snakes and ladders.
+- /hall-of-fame — past weekly World Cup champions.
+- /privacy — privacy policy (child-friendly: no ads, no free chat, minimal data).
+- /data-protection — data protection practices for players and parents.
+- /contact — parents can message the game team (messages saved for the team).
+- /fair-play — simple kind, fair-play rules for kids.
+- /robots.txt, /sitemap.xml — crawler guidance for search engines.

@@ -1,0 +1,41 @@
+# User
+- purpose: public kids game at snakesandladders.world (custom domain, GTM added). Goals: grow players, kids returning, earn money later (all three).
+- style: terse, picks all options, likes suggested next items.
+- Mission: "uniting the world" — friendship across countries is the heart of the game (confirmed).
+- Avatar uploads: drawings/cartoons only, no real faces (chosen)
+- Knows a teacher/school who could pilot class codes (said yes).
+- Pilot class age: 11-13 (older kids: leaderboards, competition, more independence).
+- Class account setup (teacher vs student sign-in): not sure yet. Revisit after pilot.
+- Classroom features: HIDDEN by user until they figure out safety. Don't pitch school features until user raises it.
+- Status: only the user is testing so far (no real kids playing on live site yet).
+- First testers: friends' / family's kids.
+- Likes educational touches: snake species + fun facts (chose yes).
+- Coins purpose: more coins = more avatar customisation (user idea).
+- Owner/admin email: noisyboiler@googlemail.com
+- Changed mind (Round 71): online players' chosen names visible to everyone, incl. guests.
+- Home-page clickable dice is mainly for new visitors as a quick 'just play' entry (user chose a).
+- Expects Facebook sign-in to be used mostly by older teens (13+) playing themselves (user chose b).
+- Asked to remove Facebook sign-in after deploying (Dec 2026). Do not re-pitch Meta/Facebook sign-in.
+- Watch Live: any signed-in user can watch any live game; no friends-only option (user chose b).
+- After a watched game ends, user wants watchers mainly to start their own game (chose b).
+- Dec 2026: user chose to show anonymous players with random names and let anyone challenge them (replaces 'anonymous grouped').
+- Anonymous players' wins: user switched to b — guests earn coins they keep if they sign up afterwards.
+- Guests get random animal avatars (user chose a).
+- Goblin reward: bragging rights only, with a 'goblins slain' count.
+- Wants a public 'Top Goblin Slayers' list (chose a).
+- New world named 'Umbrella Skies' (Mary Poppins-inspired, original).
+- Goblin frequency: rare surprise every few visits (user chose c).
+- Named the no-wins list "Loser List" (user decision; flagged once that kids may find it unkind).
+- Wants admin delete for both test/junk accounts and rule-breakers (chose c).
+- Declined an admin Block option; delete is enough for now (chose b).
+- Approved a 'Where are you playing from?' flag pick for players (Round 131).
+- Shop: real Wikimedia Commons photos with credits; bought items show on My Face with price paid.
+- Shop pricing: mixed by rarity (chose c).
+- Shop prices scaled up to match 100 coins/win (chose a).
+- Declined: 'secret nude mode' / sexual-orientation videos (refused, never build). Approved instead: visible 'All kinds of families' kids' video section.
+- Will run the app locally themselves, to explore/tinker (chose a). README should be beginner-friendly.
+- Changed mind: guests no longer collect coins; show 'Sign in to cash in' popup instead (Round 151 replaces Round 94).
+- GitHub repo: https://github.com/noisyboiler/snakesandladders; chose MIT license.
+- Locked worlds unlock after more than 100 wins (chose b). Guests may play same-device friend games (chose b).
+- Declined 'skinny dipping' board (nudity, kids' site). Built 'Midnight Lake Splash' instead, unlock at 1,000 lifetime coins (default; user didn't answer coins vs wins).
+- AWS target database: MongoDB Atlas (chose a).

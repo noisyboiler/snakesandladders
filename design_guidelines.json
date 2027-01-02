@@ -1,0 +1,49 @@
+{
+  "image_urls": {
+    "classic_theme": {
+      "category": "world_theme_card",
+      "description": "Authentic full overhead perspective of a classic Snakes and Ladders board game showing the numbered checkered grid, printed snakes, ladders, dice, and game pawns on green grass.",
+      "image_url": "https://images.unsplash.com/photo-1642056447310-b2163a0218b8?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjY2NzF8MHwxfHNlYXJjaHwxfHxzbmFrZXMlMjBsYWRkZXJzJTIwYm9hcmQlMjBnYW1lfGVufDB8fHx8MTc5ODQ3NDM2OHww&ixlib=rb-4.1.0&q=85",
+      "alt_text": "Classic Snakes and Ladders board game with colorful tiles, snakes, ladders, game counters, and dice",
+      "usage_locations": [
+        "world theme picker card (WorldPicker.js / ThemeCard.js)",
+        "/world/classic theme overview page (ClassicWorld.js)",
+        "share card preview for Classic Family Board (ShareCard.js)"
+      ]
+    }
+  },
+  "theme_metadata": {
+    "id": "classic",
+    "name": "Classic Family Board",
+    "tagline": "The timeless tabletop adventure played through generations",
+    "palette": {
+      "primary": "#2563EB",
+      "secondary": "#F59E0B",
+      "accent_ladder": "#10B981",
+      "accent_snake": "#EF4444",
+      "surface_light": "#FFFFFF",
+      "surface_dark": "#1E293B"
+    }
+  },
+  "instructions_to_main_agent": {
+    "task": "Update the broken classic theme image URL with the verified direct Unsplash photo of the authentic Snakes and Ladders board game.",
+    "target_files": [
+      "src/data/worlds.js",
+      "src/components/WorldPicker.js",
+      "src/pages/ClassicWorld.js",
+      "src/components/ShareCard.js"
+    ],
+    "image_url_to_apply": "https://images.unsplash.com/photo-1642056447310-b2163a0218b8?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjY2NzF8MHwxfHNlYXJjaHwxfHxzbmFrZXMlMjBsYWRkZXJzJTIwYm9hcmQlMjBnYW1lfGVufDB8fHx8MTc5ODQ3NDM2OHww&ixlib=rb-4.1.0&q=85",
+    "implementation_notes": [
+      "Replace the 404 / broken image link with image_url_to_apply.",
+      "Ensure an aspect ratio container (e.g. aspect-video or aspect-[4/3]) with object-cover and rounded corners.",
+      "Ensure data-testid='theme-card-classic-image' is present on the img element.",
+      "Maintain accessible alt text and fallback state handling if image loads slowly."
+    ]
+  },
+  "UNIVERSAL GUIDELINES FOR MAIN AGENT": {
+    "testing_attributes": "All interactive elements and key informational thumbnails MUST include data-testid (e.g. data-testid='theme-card-classic', data-testid='theme-card-classic-image', data-testid='select-theme-classic-btn').",
+    "styling": "Do not use generic raw transparent backgrounds; use proper contrast and glassmorphism with backdrop filters where appropriate.",
+    "transitions": "Avoid universal transition: all; use targeted transition properties."
+  }
+}

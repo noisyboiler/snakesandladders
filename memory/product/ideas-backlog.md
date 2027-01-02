@@ -1,0 +1,7 @@
+- World game pages (SEO), weekly tournaments, safe chat, world badges, daily streak, parent premium pack (new worlds) / ads-free plan
+- Mission-fit ideas: flag passport (collect flags of kids played), "hello" in each language preset phrases, match with a new country
+- School pilot ideas: teacher dashboard, class leaderboard, printable class invite sheet
+- For 11-13 class pilot: class leaderboard, class vs class world cup, teacher view
+- REJECTED: Meta/Facebook sign-in (user removed it). Never re-suggest.
+- REJECTED: friends-only watching option for Watch Live.
+- REJECTED: admin Block option (user said deleting is enough for now).
