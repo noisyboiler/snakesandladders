@@ -6,7 +6,7 @@
 #   ./run-local.sh
 #
 # What it does:
-#   1. Checks you have Python 3, Node, Yarn and MongoDB (or Docker) installed.
+#   1. Checks you have Python 3.11+, Node, Yarn and MongoDB (or Docker) installed.
 #   2. Starts MongoDB if it isn't already running (mongod, or a Docker
 #      container as a fallback).
 #   3. Sets up the Python backend (virtual env + dependencies + a .env from a
@@ -43,6 +43,7 @@ LOG_DIR="$SCRIPT_DIR/logs"
 BACKEND_PORT=8001
 FRONTEND_PORT=3000
 MONGO_PORT=27017
+MIN_PYTHON_MINOR=11   # the backend needs Python 3.11 or newer
 DB_NAME="snakes_ladders_world"
 MONGO_URL="mongodb://localhost:${MONGO_PORT}"
 DOCKER_MONGO_NAME="snakes-mongo"
@@ -106,6 +107,25 @@ wait_for_http() {
   return 1
 }
 
+# Is this Python new enough for the backend's packages?
+python_ok() {
+  # $1 = python command or path
+  "$1" -c "import sys; sys.exit(sys.version_info < (3, $MIN_PYTHON_MINOR))" >/dev/null 2>&1
+}
+
+# Print the first suitable Python: python3, then named versions, then pyenv's
+find_python() {
+  local minor candidate
+  if python_ok python3; then command -v python3; return 0; fi
+  for minor in 15 14 13 12 11; do
+    [ "$minor" -ge "$MIN_PYTHON_MINOR" ] || continue
+    for candidate in "python3.$minor" "${PYENV_ROOT:-$HOME/.pyenv}"/versions/3."$minor".*/bin/python3; do
+      if python_ok "$candidate"; then command -v "$candidate"; return 0; fi
+    done
+  done
+  return 1
+}
+
 # =============================================================================
 # 1. Check prerequisites
 # =============================================================================
@@ -113,10 +133,14 @@ title "Checking prerequisites"
 
 MISSING=0
 
-if command -v python3 >/dev/null 2>&1; then
-  success "Python 3 found: $(python3 --version 2>&1)"
+if PYTHON="$(find_python)"; then
+  success "Python found: $("$PYTHON" --version 2>&1) ($PYTHON)"
 else
-  error "Python 3 not found."
+  if command -v python3 >/dev/null 2>&1; then
+    error "Your Python is too old: $(python3 --version 2>&1). This game needs Python 3.$MIN_PYTHON_MINOR or newer."
+  else
+    error "Python 3 not found. This game needs Python 3.$MIN_PYTHON_MINOR or newer."
+  fi
   echo "    Install it:  https://www.python.org/downloads/   (Mac: brew install python3)"
   MISSING=1
 fi
@@ -212,9 +236,12 @@ if port_in_use "$BACKEND_PORT"; then
 fi
 
 VENV_DIR="$BACKEND_DIR/venv"
-if [ ! -d "$VENV_DIR" ]; then
+if [ -d "$VENV_DIR" ] && ! python_ok "$VENV_DIR/bin/python"; then
+  warn "backend/venv is broken or uses a Python older than 3.$MIN_PYTHON_MINOR — rebuilding it."
+  "$PYTHON" -m venv --clear "$VENV_DIR" || { error "Couldn't rebuild the virtual environment."; exit 1; }
+elif [ ! -d "$VENV_DIR" ]; then
   info "Creating a Python virtual environment (backend/venv)…"
-  python3 -m venv "$VENV_DIR" || { error "Couldn't create the virtual environment."; exit 1; }
+  "$PYTHON" -m venv "$VENV_DIR" || { error "Couldn't create the virtual environment."; exit 1; }
 fi
 # shellcheck disable=SC1091
 . "$VENV_DIR/bin/activate"

@@ -90,7 +90,7 @@ To stop everything without the script window open:
 
 | Tool | Version this project uses | How to check you have it |
 |------|---------------------------|--------------------------|
-| **Python** | 3.11 (3.10+ is fine) | `python3 --version` (Mac/Linux) or `python --version` (Windows) |
+| **Python** | 3.11 or newer | `python3 --version` (Mac/Linux) or `python --version` (Windows) |
 | **Node.js** | 24 (18+ is fine) | `node --version` |
 | **Yarn** | 1.22+ (**use Yarn, not npm**) | `yarn --version` — install with `npm install -g yarn` if missing |
 | **MongoDB** | 6+ | `mongod --version` |
@@ -118,6 +118,7 @@ cd backend
 python3 -m venv venv
 source venv/bin/activate
 pip install -r requirements.txt
+## pip install --extra-index-url https://d33sy5i8bnduwe.cloudfront.net/simple/ -r requirements.txt
 ```
 
 **Windows (Command Prompt or PowerShell):**
@@ -335,7 +336,7 @@ Everything else (playing, coins, the leaderboard, the shop, the family videos, r
 | **Frontend shows a blank page or API errors** | Check the backend is running (open http://localhost:8001/api/coin-league). Check `REACT_APP_BACKEND_URL` in `frontend/.env` matches the backend port, then restart `yarn start`. |
 | **CORS errors in the browser console** | Make sure `CORS_ORIGINS=*` is in `backend/.env`, then restart the backend. |
 | **Online multiplayer doesn't connect** | The game uses **WebSockets** for online play. Locally this works between devices on the same Wi-Fi — have them open `http://<your-computer's-local-IP>:3000` and make sure the frontend `.env` on those devices points to your computer's IP too (e.g. `REACT_APP_BACKEND_URL=http://192.168.1.20:8001`). |
-| **`pip install` fails** | Make sure your virtual environment is active (you see `(venv)` in the prompt) and you're using Python 3.10+. |
+| **`pip install` fails** | Make sure your virtual environment is active (you see `(venv)` in the prompt) and you're using Python 3.11+. |
 | **`yarn install` fails** | Make sure you're using **Yarn** (`yarn install`), not `npm install`. |
 
 ---
