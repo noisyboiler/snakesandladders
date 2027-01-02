@@ -1,5 +1,7 @@
 # 🐍🪜 Snakes & Ladders World
 
+📖 **[Metaphysics](METAPHYSICS.MD)**: a short essay on simple games and abstraction.
+
 **Code**
 
 ![Python](https://img.shields.io/badge/Python-3776AB?logo=python&logoColor=white)
@@ -335,12 +337,6 @@ Follow [deploy/aws/README.md](deploy/aws/README.md).
 | **Online multiplayer doesn't connect** | The game uses **WebSockets** for online play. Locally this works between devices on the same Wi-Fi — have them open `http://<your-computer's-local-IP>:3000` and make sure the frontend `.env` on those devices points to your computer's IP too (e.g. `REACT_APP_BACKEND_URL=http://192.168.1.20:8001`). |
 | **`pip install` fails** | Make sure your virtual environment is active (you see `(venv)` in the prompt) and you're using Python 3.11+. |
 | **`yarn install` fails** | Make sure you're using **Yarn** (`yarn install`), not `npm install`. |
-
----
-
-## 🌀 Why a game this simple?
-
-Read [Metaphysics](METAPHYSICS.MD), a short essay in nine parts on simple games and the life they are made of. Its nine knee plays add up to one complete game.
 
 ---
 

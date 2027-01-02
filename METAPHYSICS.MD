@@ -1,18 +1,14 @@
 # Metaphysics
 
-*On simple games, and the life they are made of.*
+*On simple games and abstraction*
 
-A child rolls a die, counts out loud, and slides down a snake. They groan. Then they hand over the die, because it is someone else's turn.
+A hundred numbered squares, a die, and a counter for each player. For about twenty minutes this is enough to think about.
 
-Nearly everything is already there: chance, number, loss, other people, and the decision to go on. This essay is about why so small a thing can hold so much.
+## 1. The board
 
-## 1. The old board
+The Indian ancestors of this game, among them *Gyan Chaupar* and *Moksha Patam*, had words on the squares. Ladders started at virtues, snakes at vices, and the last square was liberation. Victorian England swapped in its own virtues and vices. Later editions dropped the words.
 
-Snakes and Ladders was not always just a race. Its Indian ancestors, known by names such as *Gyan Chaupar* (the game of knowledge) and *Moksha Patam* (the path to liberation), were maps of a soul. Squares carried the names of virtues, vices and states of being. Ladders rose from the virtues. Snakes waited on the vices. The last square was not a trophy but release.
-
-When the game travelled to Victorian England the lessons were rewritten, and in time they mostly fell away. Only the shape survived: a start, an end, and a winding path between them with sudden rises and falls.
-
-The shape turned out to be enough. Take the words off the board and people still recognise their lives in it.
+What was left is a diagram: a set of positions, and some rules for getting from one to another. It no longer refers to anything. It turned out to work just as well.
 
 ### Knee play 1
 
@@ -21,13 +17,11 @@ The shape turned out to be enough. Take the words off the board and people still
 *Three.*  
 *Two, three, four. A ladder. Fourteen.*
 
-## 2. To begin is to accept the rules
+## 2. The rules
 
-Nobody explains to you, before you are born, why there is gravity. You arrive, and there it is. A game is the same. The snake on square 99 was there before you sat down, and it isn't about you.
+The rules fit on one side of a sheet of paper, and there are no others. The snake on 99 goes to 80. No reason is given, and none is missing.
 
-But there is a difference, and it matters. We *choose* the rules of a game. We agree to be bound by a thing we could walk away from, and out of that agreement comes a world where square 99 is frightening. Meaning was not found lying on the board. It appeared when people took the board seriously together.
-
-Perhaps much of life's meaning arrives the same way: not handed to us, and not merely invented, but made real by being shared and kept.
+Very little else is like this. Most situations have rules that are found out late, or argued over, or never stated. A novel has the same completeness as the board. Everything that is the case in it is on the page, and a question the page doesn't answer has no answer.
 
 ### Knee play 2
 
@@ -36,11 +30,9 @@ Perhaps much of life's meaning arrives the same way: not handed to us, and not m
 
 ## 3. The die
 
-The die has no memory. It does not know you were unlucky last time, and it does not owe you a six.
+The die keeps no record of earlier rolls. Neither does the board. A player on square 40 is on square 40, and how they got there has no bearing on what happens next.
 
-This sounds cold, and it is really a kind of mercy. In this game, where you can go next depends on where you are standing, not on how you came to be there. Two players on square 40 have the same road ahead, though one climbed to it and the other fell. The past explains the square. It does not decide the next roll.
-
-Life is less forgiving than that, because we do carry our falls with us. But the board offers the thought for practice: *here is where I am, and it is my turn.*
+This makes a player very thin: a colour and a number. Characters in books are thin in a similar way. They have no weight, no Wednesday afternoons, nothing beyond what has been written down. It doesn't stop anyone following them closely for three hundred pages.
 
 ### Knee play 3
 
@@ -50,11 +42,9 @@ Life is less forgiving than that, because we do carry our falls with us. But the
 
 ## 4. Snakes and ladders
 
-A snake is not a punishment, and a ladder is not a reward. In the old game they were. In ours they are only things that happen.
+A ladder takes you from 28 to 84 in one move. The fifty-five squares in between are not visited.
 
-To be good at living is partly to know which of these you are looking at. Some falls are earned and have something to teach. Others are just square 62. A great deal of suffering comes from confusing the two, and so does a great deal of pride. The player who climbs from 28 to 84 has done nothing that the player on 27 did not do.
-
-So the game teaches humility from both directions. You are not as clever as your ladders suggest, and not as foolish as your snakes do.
+Fiction does this with a line break. *Eleven years later.* Both forms leave out the stretches where nothing changes, which are most of the stretches there are, and go directly to the next thing that counts.
 
 ### Knee play 4
 
@@ -64,13 +54,9 @@ So the game teaches humility from both directions. You are not as clever as your
 
 ## 5. The one choice
 
-In most of this game you decide nothing. You roll and you go where you are sent. But on some boards there is a square called the Time Twister, and whoever lands on it *may* send a rival back to the start.
+For almost the whole game the player decides nothing. They roll, and they move the number shown. A reader is in the same position. The book is already written, and turning the page is how it gets read.
 
-May. Not must.
-
-In a whole world of chance, that is where a person appears. Nobody can tell your character from your dice. They can tell it from what you do with power over someone who is doing well.
-
-There are quieter choices too, and no rule mentions them: to wait patiently, to cheer for somebody else's ladder, to lose without spoiling the evening, to win without spoiling it either. The dice decide the result. The players decide what kind of game it was.
+There is one exception. On some boards, landing on the Time Twister allows a player to send a rival back to square 1, or not to. It is an odd moment, a little like a narrator turning round to ask what you think.
 
 ### Knee play 5
 
@@ -79,9 +65,9 @@ There are quieter choices too, and no rule mentions them: to wait patiently, to 
 
 ## 6. Too big, bounced back
 
-You cannot finish by rushing. Near the end you need the exact number, and if you roll too much you bounce backwards off the very thing you wanted.
+The last square has to be reached exactly. Roll too high and you go back by the difference.
 
-Anyone who has wanted something too hard will know this square. Some arrivals cannot be forced. You stay close, you keep taking your turn, and one day the number that comes is the number you needed.
+The rule has one purpose, which is to put off the ending. Novelists have a number of ways of doing the same thing. Nobody minds much, since being near the end and not at it is one of the better places to be in either.
 
 ### Knee play 6
 
@@ -91,11 +77,9 @@ Anyone who has wanted something too hard will know this square. Some arrivals ca
 
 ## 7. The others
 
-You could roll a die alone and move a counter to 100. It would take the same time and follow the same rules, and it would be almost nothing.
+Reading is usually done alone. A game is closer to several people reading the same book at the same speed, with none of them knowing how it comes out.
 
-What is missing is someone to groan with. The other players stand in your way, and they are also the whole reason for the journey. Each of them is the centre of their own game, in which *you* are the other one. To take turns is to admit this, over and over: now it is me, and now it is you. It may be the simplest form of justice there is, and children learn it from a die passed across a table.
-
-When the players are in different countries, the table is only wider.
+They have to agree, for as long as it lasts, that square 62 is a bad place to be. It is not much to agree on. But it is held in common exactly, with nothing left to interpret, and that is rare between people.
 
 ### Knee play 7
 
@@ -105,13 +89,9 @@ When the players are in different countries, the table is only wider.
 
 ## 8. The last square
 
-Every game here is meant to end. Without an ending there would be no suspense, no luck, and no reason to care about square 99. A game that could not finish could not be played. It could only continue.
+There is no square 101. When someone reaches 100 the positions stop meaning anything, all at once, and the counters are bits of plastic or a few pixels.
 
-And when it does end, something odd happens. The trophy, which mattered so much a moment ago, is suddenly just a picture on a square. What remains is that you were there, with them, and that it was fun.
-
-Then the counters go back to the beginning. The winner and the loser stand on the same spot, with the same empty road in front of them, and somebody says the most hopeful word in any language:
-
-*"Again?"*
+Finishing a book is similar. The room is still there. The difference is that a book read twice is the same book, and the board, started again, has a different story in it.
 
 ### Knee play 8
 
@@ -120,17 +100,11 @@ Then the counters go back to the beginning. The winner and the loser stand on th
 
 ## 9. The unity
 
-So are games like life, or is life like a game?
+It is often said that games are like life, and this one used to have the likeness printed on it. That doesn't explain why anyone plays. The attraction is in how much has been left out. The board is small, every part of it can be seen, and it finishes.
 
-Neither, quite. A game is not a picture of life hanging on the wall outside it. The hour you spend playing is an hour of your life, as real as any other. The hope before the roll is real hope. The kindness is real kindness. Only the snakes are pretend.
+The same could be said of a book. In both cases attention goes somewhere with fewer things in it, and stays there for a while.
 
-That is the unity. A simple game is life with most of it taken away, so that what is left can be seen: we begin without choosing where, we are moved by things we do not control, we rise and fall for reasons and for no reason, we do it beside one another, and it ends.
-
-Given all that, there is still the matter of how to play.
-
-Roll gently. Climb gratefully. Slide with a laugh if you can manage one. Pass the die.
-
-It's your turn.
+It doesn't go outside life to do this. The game takes twenty minutes, and they are twenty minutes of somebody's evening. Living has always included time spent on things abstracted from it: stories, diagrams, counting, music. Playing a simple game is one of the plainer examples.
 
 ### Knee play 9
 
