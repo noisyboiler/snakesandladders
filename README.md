@@ -1,6 +1,6 @@
 # 🐍🪜 Snakes & Ladders World
 
-📖 **[Metaphysics](METAPHYSICS.MD)**: snakes and ladders, and everything else. An attempt to explain the simplicity of this game in the violent world we live in.
+📖 **[Metaphysics](METAPHYSICS.MD)**: an attempt to explain why.
 
 **Code**
 
