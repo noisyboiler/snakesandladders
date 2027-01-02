@@ -37,6 +37,10 @@ const PRIVACY_SECTIONS = [
     body: "We use one sign-in cookie so you stay signed in for up to 7 days. It contains no personal details by itself and is removed when you sign out. Game preferences like theme and sound are kept in your browser's local storage on your own device.",
   },
   {
+    title: "Voice rolling",
+    body: "You can optionally turn on \"voice rolling\" to say \"roll\" or \"shake\" to roll the dice on your own turn. It is OFF by default. When you switch it on, your browser asks for microphone permission and only listens while it's your turn — it stops when the game ends or you turn it off. We never record or store your voice. Some browsers (for example Chrome) process spoken words on their own provider's servers to recognise them, so a short note explains this where you turn it on. Browsers without speech recognition simply don't offer the button.",
+  },
+  {
     title: "For parents and guardians",
     body: "This game is designed for children with safety first: preset-only phrases, no open chat, no ads, and a Parent Controls switch in the Trophy Case to disable friendly phrases entirely. If you would like your child's sign-in data or leaderboard entries removed, please contact the game operator through the hosting platform where this game is published, and we will delete it promptly.",
   },

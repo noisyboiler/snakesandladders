@@ -953,3 +953,54 @@ User asked: "can github state that it is "Python and React" rather than "Javascr
 - Names only, no personal data; the page shouldn't be indexed by search engines (noindex, not in the sitemap). Works on phones and in dark mode.
 - Round 162 decision (user chose b): the threshold is 100 WINS (counted wins only: robot and online wins by signed-in players). Show progress like "🔒 37 / 100 wins to unlock". Default: unlock one locked world at each step on the way so 100 wins unlocks the last one? NO — keep it simple as the user chose: all locked worlds unlock at more than 100 wins. Owner can change the threshold in /admin.
 - Round 160 adjustment (user chose b): guests CAN play "Play with friends on this device" (offline, same device) as well as instant robot games. It still gives no coins or rankings (as before). Everything else in Round 160 stays locked for guests.
+
+## Round 164 (user request, verbatim)
+"when inviting others, wait 30 seconds"
+"do not allow player to invite others when invitations outstanding"
+"allow invited players to cancel invitations"
+- Invites now wait 30 seconds (replaces the 60-second expiry). The sender sees a clear countdown ("Waiting for Cosmic Otter… 24s"); the invitee's big-then-small invite shows the same countdown. When time runs out, both see a kind "Invite expired" note.
+- While a player has any invite outstanding (sent and not yet accepted, declined, cancelled or expired), they can't send another: challenge buttons, checkboxes, the map and World Match are disabled with a short note "Waiting for your invite to be answered…". Enforce on the server too (reject a second invite). Group invites count as one outstanding invite until everyone has answered or it ends.
+- Cancelling: the sender gets a "Cancel invite" button during the wait; the invited player keeps a clear "No thanks" (decline) button. Either one ends the invite straight away for everyone, with a kind note to the other side, and the sender can invite again immediately.
+- Works with WebSockets on and blocked, desktop and phone.
+
+## Round 165 (user request, verbatim)
+"allow "instant game" to select plaerys on same board and allocate silly names to every player"
+- Tapping "Instant Game!" shows a quick picker first: how many people are playing on this device (1–4, default 1), then starts straight away with a random world (unlocked worlds only), random robot count and random board length as now.
+- Every player on the board gets a silly random name (e.g. "Wobbly Pickle", "Captain Noodle", "Sir Sneezalot"), including the humans and the robots (robots still clearly labelled as robots 🤖). The signed-in player keeps their chosen name; other humans on the device get silly names, with a "🎲 new name" re-roll button for each before starting. Child-friendly names only.
+- Guests can use this (it's an instant game). Rewards: 1 human = normal instant-game rules; 2+ humans on one device = same-device rules (no coins, no rankings).
+- The home "Tap to play!" dice and Goblin stay one-tap (1 human, no picker).
+
+## Round 166 (user request, verbatim)
+"add countdown timer to games that have no interation of 30 seconds and kill the game then"
+"splash an explosion image for all players"
+- Online games (World Match, challenges, group games): if the player whose turn it is doesn't roll for a while, show a visible countdown to everyone ("⏳ Cosmic Otter, roll in 10… 9…"), and after 30 seconds with no interaction end the game for all players and watchers.
+- When a game ends this way, splash a big cartoon explosion for all players (child-friendly "KA-BOOM! 💥" style, bright, fun, not scary or violent), with a short message like "Game over — nobody rolled for 30 seconds!" and the usual Play Now / Back home buttons. Respect mute for any boom sound.
+- Fair play: a game ended this way counts as no win and no coins for anyone.
+- Default: apply to online games only (robot and same-device games are not ended for being slow) unless the user says otherwise.
+- This must not fire wrongly: base it on the server's turn clock, count any roll/shake/tap as interaction, and make sure it works with the HTTPS polling fallback on the live site. Coordinate with the "everyone else left" ending so only one ending shows.
+- Round 166 decision (user chose a): the 30-second no-roll ending applies to online games only.
+
+## Round 167 (user request, verbatim)
+"add "Watch a Game" main option"
+- Add a third main button "Watch a Game" 👀 alongside "Play the World" and "Instant Game!" on the home page, same size and style.
+- Signed-in players: it opens the list of live games to watch (the existing Watch Live list, with fan counts), one tap to start watching. If no games are live, show a friendly "No games on right now — start one!" with Play the World / Instant Game! buttons.
+- Guests: it opens the Round 160 sign-in pop-up (watching needs sign-in).
+- Fits on phones (buttons stack neatly), light and dark mode, same highlight/hover rules as the other main buttons.
+
+## Round 168 (user request, verbatim)
+"add voice command "roll" and "shake""
+- Saying "roll" or "shake" rolls the dice on the player's own turn (same rules as spacebar/shake: never on a robot's turn, while watching, or typing). Use the browser's built-in speech recognition (Web Speech API), no paid service or key.
+- Kid and parent friendly: OFF by default, switched on with a clear "🎤 Voice rolling" toggle in the game; the browser asks microphone permission; a visible "listening" indicator shows whenever the mic is on; it only listens during the player's own turn and stops when the game ends or the toggle is turned off. Audio is never recorded or stored by us. Add a short note that some browsers process speech on their provider's servers, and mention voice rolling in the privacy page.
+- Browsers without support (e.g. Firefox) hide the toggle or show "Voice rolling isn't available in this browser".
+- Works on desktop and phones where supported; respects the parent switch if one exists for features like this.
+
+## Round 169 (user request, verbatim)
+"show the most recent 3 winners"
+- On the home page (near the leagues), show a small "🏆 Latest winners" box with the 3 most recent winners: name, avatar, flag, which world they won on, game type (robots / online) and how long ago ("2 min ago"). Updates by itself.
+- Only counted wins by signed-in players (robot and online games; not same-device games, not games ended by leaving or the 30-second timer). Test accounts hidden. Same name privacy rules. Friendly empty message if nobody has won yet. Fits on phones, light and dark mode.
+
+## Round 170 (user request, verbatim)
+"show league table of most recent games"
+- On the home page near "Latest winners", add a "🎲 Recent games" table of the 10 most recently finished games: when ("3 min ago"), world, game type (robots / online / group), players (names + flags; robots shown as 🤖 with their silly names), winner 🏆, and number of rolls. Updates by itself.
+- Include games that involved at least one signed-in player; show signed-in names only (guests shown as "Guest"), test accounts hidden, same name privacy rules. Games ended by leaving or the 30-second timer show "💥 ended" / "🌅 players left" instead of a winner. Same-device games can appear but marked "on one device".
+- Scrollable on phones, readable in light and dark mode, no hover colour changes.

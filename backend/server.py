@@ -1268,6 +1268,13 @@ async def record_win(rec: WinRecord, history: Optional[dict] = None):
             )
             species = random.choice(list(SNAKE_SPECIES_GIFT_META.keys()))
             await grant_snake_gift(history["user_id"], species, "win")
+            # Round 169/170: public finished-games log (robot win, signed-in player)
+            if history.get("mode", "bots") != "pass":
+                asyncio.create_task(_log_finished_game(
+                    mode=history.get("mode", "bots"), theme=rec.theme,
+                    players=history.get("players", []), winner_name=rec.name, winner_avatar=rec.avatar,
+                    winner_country=rec.country, winner_uid=history["user_id"], rolls=rec.rolls, ended="win",
+                ))
 
 
 class ClassCodeCreate(BaseModel):
@@ -1429,7 +1436,7 @@ async def store_invite(invite_id: str, from_key: str, to_key: str, theme: str, b
             "invite_id": invite_id, "from_key": from_key, "to_key": to_key,
             "theme": theme, "board_size": board_size, "status": "pending",
             "created_at": datetime.now(timezone.utc),
-            "expires_at": datetime.now(timezone.utc).timestamp() + 60,
+            "expires_at": datetime.now(timezone.utc).timestamp() + 30,
         }},
         upsert=True,
     )
@@ -1468,7 +1475,15 @@ async def challenge_http_send(request: Request):
             http_presence[me_key] = me
         else:
             raise HTTPException(status_code=400, detail="Check in first")
-    target_key = str(body.get("target", ""))[:60]
+    # Round 164: a challenge can name one target or a group (one outstanding invite total).
+    raw_targets = body.get("targets")
+    if isinstance(raw_targets, list) and raw_targets:
+        target_keys = [str(t)[:60] for t in raw_targets][:4]
+    else:
+        target_keys = [str(body.get("target", ""))[:60]]
+    # Round 164: one outstanding invite at a time — reject a second while one is waiting
+    if me.get("pending_invite"):
+        raise HTTPException(status_code=409, detail="Waiting for your invite to be answered…")
     theme = str(body.get("theme", "egypt"))[:20] or "egypt"
     try:
         board_size = int(body.get("board_size", DEFAULT_BOARD_SIZE))
@@ -1476,17 +1491,19 @@ async def challenge_http_send(request: Request):
         board_size = DEFAULT_BOARD_SIZE
     if board_size not in BOARD_SIZES:
         board_size = DEFAULT_BOARD_SIZE
-    target = _find_online_entry(target_key)
-    if not target or not _free_for_challenge(target):
-        # Round 129: leave a gentle note for the busy player that they were asked to play,
-        # so they see it (after their game) and can challenge back. Never interrupts their game.
-        if target:
-            target["asked_while_busy"] = {"by": me.get("name", "An explorer"), "by_key": me_key, "ts": datetime.now(timezone.utc).timestamp()}
-            if target.get("ws"):
+    targets = []
+    for tk in target_keys:
+        t = _find_online_entry(tk)
+        if t and _free_for_challenge(t):
+            targets.append((tk, t))
+        elif t:
+            t["asked_while_busy"] = {"by": me.get("name", "An explorer"), "by_key": me_key, "ts": datetime.now(timezone.utc).timestamp()}
+            if t.get("ws"):
                 try:
-                    await target["ws"].send_json({"type": "asked_while_busy", "by": me.get("name", "An explorer"), "by_key": me_key})
+                    await t["ws"].send_json({"type": "asked_while_busy", "by": me.get("name", "An explorer"), "by_key": me_key})
                 except Exception:
                     pass
+    if not targets:
         return {"ok": False, "error": "That explorer is busy right now!"}
     if body.get("name"):
         me["name"] = str(body.get("name"))[:40]
@@ -1497,17 +1514,18 @@ async def challenge_http_send(request: Request):
     me["theme"] = theme
     me["board_size"] = board_size
     me["busy"] = True
-    me["pending_invite"] = {"to": target_key, "expires": asyncio.get_event_loop().time() + 60}
-    invite_id = uuid.uuid4().hex[:16]
-    target["incoming_invite"] = {"from": me_key, "invite_id": invite_id}
-    await store_invite(invite_id, me_key, target_key, theme, board_size)
-    asyncio.create_task(expire_invite(me_key, target_key))
-    # live socket on the other side? deliver instantly; otherwise their next poll picks it up
-    if target.get("ws"):
-        try:
-            await target["ws"].send_json({"type": "challenge_invite", "from": {"key": me_key, "theme": theme, "invite_id": invite_id, **_entry_display(me)}})
-        except Exception:
-            pass
+    me["pending_invite"] = {"to": targets[0][0], "expires": asyncio.get_event_loop().time() + 30}
+    for tk, target in targets:
+        invite_id = uuid.uuid4().hex[:16]
+        target["incoming_invite"] = {"from": me_key, "invite_id": invite_id}
+        await store_invite(invite_id, me_key, tk, theme, board_size)
+        asyncio.create_task(expire_invite(me_key, tk))
+        # live socket on the other side? deliver instantly; otherwise their next poll picks it up
+        if target.get("ws"):
+            try:
+                await target["ws"].send_json({"type": "challenge_invite", "from": {"key": me_key, "theme": theme, "invite_id": invite_id, **_entry_display(me)}})
+            except Exception:
+                pass
     await push_online_list()
     return {"ok": True}
 
@@ -1546,6 +1564,21 @@ async def challenge_http_inbox(request: Request):
     if asked:
         out["asked_while_busy"] = asked
     return out
+
+
+@api.post("/challenge/http/cancel")
+async def challenge_http_cancel(request: Request):
+    # Round 164: sender cancels their own outstanding invite over HTTPS (WS blocked).
+    user = await current_user(request)
+    if not user:
+        raise HTTPException(status_code=403, detail="Sign in to play the world")
+    me = _find_online_entry(user["user_id"])
+    if me and me.get("pending_invite"):
+        await cancel_my_invite(me)
+        return {"ok": True}
+    # nothing outstanding (maybe already answered/expired) — still ok
+    await db.invites.update_many({"from_key": user["user_id"], "status": "pending"}, {"$set": {"status": "cancelled"}})
+    return {"ok": True, "already": True}
 
 
 @api.post("/challenge/http/answer")
@@ -1722,6 +1755,22 @@ async def game_http_state(request: Request):
     feed = [m for m in room.get("feed", []) if m.get("seq", 0) > since_seq]
     spectators = len(room.get("spectators", [])) + len(room.get("http_spectators", {}))
     return {"gone": False, "room": public_room(room), "feed": feed, "spectators": spectators, "you": seat}
+
+
+@api.post("/game/http/interact")
+async def game_http_interact(request: Request):
+    # Round 166: a tap/shake on the board counts as interaction — resets the no-roll clock.
+    user = await current_user(request)
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    ident = _request_ident(request, user, body)
+    room = rooms.get(str(body.get("room_id", ""))[:20])
+    if room and seat_index(room, ident=ident) is not None:
+        room["last_interaction"] = datetime.now(timezone.utc).timestamp()
+        return {"ok": True}
+    return {"ok": False}
 
 
 @api.post("/game/http/rematch")
@@ -3658,6 +3707,25 @@ def seat_index(room: dict, ws=None, ident: Optional[str] = None) -> Optional[int
     return None
 
 
+def _reattach_seat(ws, me: dict):
+    # A player with a live socket holds their seat by socket (not by poll). If they have a
+    # room seat, point it at this socket and clear any false gone/last_poll state — so a
+    # later drop only starts the grace period, not an instant "left".
+    room = rooms.get(me.get("room") or "")
+    if not room:
+        return
+    ident = online_key(me)
+    idx = seat_index(room, ident=ident)
+    if idx is not None:
+        seat = room["seats"][idx]
+        seat["ws"] = ws
+        seat["last_poll"] = datetime.now(timezone.utc).timestamp()
+        if seat.get("gone_at"):
+            seat["gone_at"] = None
+        if ws not in room.get("sockets", []):
+            room["sockets"].append(ws)
+
+
 def guest_key(token: str) -> str:
     # Round 153 fix: ONE guest key everywhere. The frontend knows the guest by
     # "guest-<raw token>" (its localStorage token), so every server path — WebSocket
@@ -3669,15 +3737,24 @@ def guest_key(token: str) -> str:
 LEFT_GRACE_SECONDS = 25  # brief connection drops (the slower backup connection) get this long
 
 
+def _seat_player_online(ident: str) -> bool:
+    # Is this player currently connected by WebSocket (any live socket for their key)?
+    # A seat's own `ws` reference can go stale when the player reconnects (the new socket
+    # isn't always re-pointed), so check the authoritative online map too.
+    entry = online_users.get(ident)
+    return bool(entry and entry.get("ws") is not None)
+
+
 def active_human_seats(room: dict) -> list[int]:
     # a seat counts as still-in-the-game if it isn't marked gone AND (it has a live socket
-    # OR its HTTP poll heartbeat is fresh within the grace window). Robots never occupy seats.
+    # — its own ref OR its player is online by WS — OR its HTTP poll heartbeat is fresh
+    # within the grace window). Robots never occupy seats.
     now = datetime.now(timezone.utc).timestamp()
     active = []
     for i, seat in enumerate(room.get("seats", [])):
         if seat.get("gone_at"):
             continue
-        if seat.get("ws") is not None:
+        if seat.get("ws") is not None or _seat_player_online(seat.get("ident", "")):
             active.append(i)
         elif now - seat.get("last_poll", 0) <= LEFT_GRACE_SECONDS:
             active.append(i)
@@ -3696,11 +3773,12 @@ async def maybe_end_game_when_empty(room: dict):
     # any seat been gone long enough to count as truly left?
     now = datetime.now(timezone.utc).timestamp()
     truly_gone = [s for s in seats if s.get("gone_at") and now - s["gone_at"] >= LEFT_GRACE_SECONDS]
-    # a seat with no live socket and a stale heartbeat is also truly gone (HTTP backup dropped)
+    # a seat with no live socket (its own ref AND its player offline) and a stale heartbeat
+    # is also truly gone (HTTP backup dropped)
     for s in seats:
         if s.get("gone_at"):
             continue
-        if s.get("ws") is None and now - s.get("last_poll", 0) >= LEFT_GRACE_SECONDS:
+        if s.get("ws") is None and not _seat_player_online(s.get("ident", "")) and now - s.get("last_poll", 0) >= LEFT_GRACE_SECONDS:
             s["gone_at"] = now
             truly_gone.append(s)
     if not truly_gone:
@@ -3710,15 +3788,112 @@ async def maybe_end_game_when_empty(room: dict):
         room["ended_empty"] = True  # fair play: no win, no coins, no ranking
         await broadcast(room, {"type": "opponent_left", "room": public_room(room)})
         await push_live_games()
+        # Round 170: recent-games table shows "🌅 players left" instead of a winner
+        asyncio.create_task(_log_finished_game(
+            mode="online" if len(seats) <= 2 else "group", theme=room["theme"],
+            players=[{"name": p["name"], "avatar": p["avatar"], "country": p["country"]} for p in room.get("players", [])],
+            winner_name=None, winner_avatar=None, winner_country=None, winner_uid=None,
+            rolls=sum(p.get("rolls", 0) for p in room.get("players", [])), ended="left",
+        ))
+
+
+NO_ROLL_SECONDS = 30  # Round 166: online games with no roll for 30s end with a KA-BOOM
+
+
+async def _log_finished_game(*, mode, theme, players, winner_name, winner_avatar, winner_country, winner_uid, rolls, ended):
+    # Round 169/170: append a finished game to the public recent-games log. Only games with
+    # at least one signed-in player are stored; test accounts are filtered at read time.
+    if not winner_uid and ended == "win":
+        return  # wins always have a winner uid (online rooms are signed-in only)
+    has_signed = any(db is not None for _ in [0])  # rooms are signed-in only anyway
+    doc = {
+        "mode": mode, "theme": theme, "players": players,
+        "winner_name": winner_name, "winner_avatar": winner_avatar, "winner_country": winner_country,
+        "winner_uid": winner_uid, "rolls": rolls, "ended": ended,
+        "ts": datetime.now(timezone.utc),
+    }
+    await db.finished_games.insert_one(doc)
+
+
+@api.get("/finished/latest-winners")
+async def latest_winners():
+    # Round 169: the 3 most recent counted wins by signed-in players (robot + online),
+    # test accounts hidden, name privacy rules.
+    docs = await db.finished_games.find({"ended": "win", "winner_uid": {"$ne": None}}, {"_id": 0}).sort("ts", -1).to_list(30)
+    out = []
+    for d in docs:
+        u = await db.users.find_one({"user_id": d["winner_uid"]}, {"_id": 0})
+        if u and is_test_account(u):
+            continue
+        name = public_name(u) if u else d.get("winner_name", "Explorer")
+        out.append({
+            "name": name, "avatar": (u.get("avatar") if u and u.get("avatar") else d.get("winner_avatar")),
+            "country": (u.get("country") if u and u.get("country") else d.get("winner_country")),
+            "theme": d.get("theme"), "mode": d.get("mode"), "ts": d["ts"].isoformat() if hasattr(d.get("ts"), "isoformat") else d.get("ts"),
+        })
+        if len(out) >= 3:
+            break
+    return {"winners": out}
+
+
+@api.get("/finished/recent")
+async def recent_games():
+    # Round 170: the 10 most recently finished games (at least one signed-in player),
+    # signed-in names only (guests as "Guest"), test accounts hidden.
+    docs = await db.finished_games.find({}, {"_id": 0}).sort("ts", -1).to_list(40)
+    out = []
+    for d in docs:
+        if d.get("winner_uid"):
+            u = await db.users.find_one({"user_id": d["winner_uid"]}, {"_id": 0})
+            if u and is_test_account(u):
+                continue
+        players = []
+        for p in d.get("players", []):
+            if str(p.get("avatar", "")).startswith("http"):
+                av = "🧭"
+            else:
+                av = p.get("avatar", "🦊")
+            players.append({"name": p.get("name", "Explorer"), "avatar": av, "country": p.get("country", "🌍"), "isBot": False})
+        out.append({
+            "mode": d.get("mode"), "theme": d.get("theme"), "players": players,
+            "winner_name": d.get("winner_name"), "winner_avatar": d.get("winner_avatar"),
+            "rolls": d.get("rolls"), "ended": d.get("ended"),
+            "ts": d["ts"].isoformat() if hasattr(d.get("ts"), "isoformat") else d.get("ts"),
+        })
+        if len(out) >= 10:
+            break
+    return {"games": out}
+
+
+async def maybe_end_game_no_roll(room: dict):
+    # Round 166: if nobody has rolled (any interaction) for NO_ROLL_SECONDS in an online
+    # room, end the game for everyone with a big friendly explosion. Counts as no win,
+    # no coins (fair play). Coordinated with the empty-game ending: only fires when the
+    # room isn't already over/ended-empty, and a fresh interaction resets the clock.
+    if room.get("over") or room.get("ended_empty") or room.get("ended_no_roll"):
+        return
+    if not room.get("players"):
+        return
+    # robot-only rooms (robots roll instantly) never apply; online rooms always have human seats
+    if not room.get("seats"):
+        return
+    idle = datetime.now(timezone.utc).timestamp() - room.get("last_interaction", 0)
+    if idle < NO_ROLL_SECONDS:
+        return
+    room["over"] = True
+    room["ended_no_roll"] = True  # fair play: no win, no coins, no ranking
+    await broadcast(room, {"type": "game_no_roll", "room": public_room(room), "seconds": NO_ROLL_SECONDS})
+    await push_live_games()
 
 
 async def end_game_empty_sweeper():
     # periodically re-check rooms in case a heartbeat quietly expired with no new traffic
     while True:
-        await asyncio.sleep(5)
+        await asyncio.sleep(2)
         for room in list(rooms.values()):
             try:
                 await maybe_end_game_when_empty(room)
+                await maybe_end_game_no_roll(room)
             except Exception:
                 pass
 
@@ -3735,11 +3910,42 @@ def public_room(room: dict) -> dict:
         "turn": room["turn"], "over": room["over"],
         "winner": room.get("winner"), "board_size": room.get("board_size", DEFAULT_BOARD_SIZE),
         "seq": room.get("seq", 0),
+        "last_interaction": room.get("last_interaction"),  # Round 166: no-roll countdown
+        "ended_no_roll": room.get("ended_no_roll", False),
     }
 
 
+async def cancel_my_invite(me: dict):
+    # Round 164: the sender cancels their own outstanding invite. Clears the target's
+    # incoming invite, tells both sides kindly, and frees the sender to invite again.
+    pending = me.get("pending_invite")
+    if not pending:
+        return
+    target_key = pending.get("to")
+    me["pending_invite"] = None
+    me["busy"] = False
+    my_key = online_key(me)
+    # mark any stored invites from me to this target as cancelled
+    await db.invites.update_many({"from_key": my_key, "to_key": target_key, "status": "pending"}, {"$set": {"status": "cancelled"}})
+    target = online_users.get(target_key) or http_presence.get(target_key)
+    if target and target.get("incoming_invite", {}).get("from") == my_key:
+        target["incoming_invite"] = None
+        target["http_cancelled"] = me.get("name", "An explorer")
+        if target.get("ws"):
+            try:
+                await target["ws"].send_json({"type": "challenge_cancelled", "by": me.get("name", "An explorer")})
+            except Exception:
+                pass
+    if me.get("ws"):
+        try:
+            await me["ws"].send_json({"type": "challenge_cancelled", "self": True})
+        except Exception:
+            pass
+    await push_online_list()
+
+
 async def expire_invite(challenger_key: str, target_key: str):
-    await asyncio.sleep(60)
+    await asyncio.sleep(30)
     challenger = online_users.get(challenger_key)
     if not challenger:
         return
@@ -3777,6 +3983,7 @@ async def do_room_roll(room: dict, idx: int) -> dict:
     roll = random.randint(1, 6)
     result = apply_roll(room["players"], idx, roll, room["theme"], room.get("board_size", DEFAULT_BOARD_SIZE))
     room["turn"] = result["next"]
+    room["last_interaction"] = datetime.now(timezone.utc).timestamp()  # Round 166
     if any(e.get("type") == "reset_pending" for e in result["events"]):
         room["pending_twister"] = idx
     if result["winner"]:
@@ -3811,6 +4018,13 @@ async def do_room_roll(room: dict, idx: int) -> dict:
                     "rolls": room["players"][i]["rolls"], "players": room_players, "ts": datetime.now(timezone.utc),
                 }))
         asyncio.create_task(record_win(WinRecord(name=w["name"], avatar=w["avatar"], country=w["country"], theme=room["theme"], rolls=w["rolls"])))
+        # Round 169/170: public finished-games log (winner + recent games tables)
+        asyncio.create_task(_log_finished_game(
+            mode="online" if len(room.get("seats", [])) <= 2 else "group", theme=room["theme"],
+            players=room_players, winner_name=w["name"], winner_avatar=w["avatar"],
+            winner_country=w["country"], winner_uid=winner_uid, rolls=room["players"][idx]["rolls"],
+            ended="win",
+        ))
     payload = {
         "type": "update", "roll": roll, "roller": idx, "path": result["path"],
         "events": result["events"], "room": public_room(room),
@@ -3855,6 +4069,7 @@ def make_room_many(members: list) -> dict:
             for m in members
         ],
         "turn": 0, "over": False,
+        "last_interaction": datetime.now(timezone.utc).timestamp(),  # Round 166: no-roll clock
     }
     rooms[room_id] = room
     for m in members:
@@ -3940,6 +4155,7 @@ async def game_ws(ws: WebSocket):
                 if not my_online_key:
                     my_online_key = online_key(me)
                     online_users[my_online_key] = me
+                    _reattach_seat(ws, me)  # a reconnecting player reclaims their seat
                     await push_online_list()
                     await push_live_games()
                     if not me.get("user_id"):
@@ -3964,6 +4180,9 @@ async def game_ws(ws: WebSocket):
                 if not me.get("user_id"):  # Round 159/160: online games are signed-in only
                     await ws.send_json({"type": "challenge_error", "reason": "Sign in to play the world"})
                     continue
+                # a (re)connected player with a live socket must be re-attached to any seat
+                # they hold in an active room — otherwise a later drop marks them falsely left
+                _reattach_seat(ws, me)
                 me.update({k: str(msg.get(k, me[k]))[:40] for k in ("name", "avatar", "country", "theme")})
                 try:
                     me["board_size"] = int(msg.get("board_size", DEFAULT_BOARD_SIZE))
@@ -4009,7 +4228,7 @@ async def game_ws(ws: WebSocket):
                     ), None)
                     if partner:
                         me["busy"] = True
-                        me["pending_invite"] = {"to": online_key(partner), "expires": asyncio.get_event_loop().time() + 60}
+                        me["pending_invite"] = {"to": online_key(partner), "expires": asyncio.get_event_loop().time() + 30}
                         partner["incoming_invite"] = {"from": online_key(me)}
                         asyncio.create_task(expire_invite(online_key(me), online_key(partner)))
                         await push_online_list()
@@ -4040,6 +4259,10 @@ async def game_ws(ws: WebSocket):
             elif mtype == "challenge":
                 if not me.get("user_id"):  # Round 159/160: guests can't challenge
                     await ws.send_json({"type": "challenge_error", "reason": "Sign in to play the world"})
+                    continue
+                # Round 164: one outstanding invite at a time
+                if me.get("pending_invite"):
+                    await ws.send_json({"type": "challenge_error", "reason": "Waiting for your invite to be answered…", "code": "outstanding_invite"})
                     continue
                 raw_targets = msg.get("targets")
                 if isinstance(raw_targets, list) and raw_targets:
@@ -4083,7 +4306,7 @@ async def game_ws(ws: WebSocket):
                 me["busy"] = True
                 invited = []
                 for target in targets:
-                    me["pending_invite"] = {"to": online_key(target), "expires": asyncio.get_event_loop().time() + 60}
+                    me["pending_invite"] = {"to": online_key(target), "expires": asyncio.get_event_loop().time() + 30}
                     invite_id = uuid.uuid4().hex[:16]
                     target["incoming_invite"] = {"from": online_key(me), "invite_id": invite_id}
                     await store_invite(invite_id, online_key(me), online_key(target), me["theme"], me.get("board_size", DEFAULT_BOARD_SIZE))
@@ -4220,6 +4443,16 @@ async def game_ws(ws: WebSocket):
                 if me in waiting:
                     waiting.remove(me)
                 me["nf"] = False
+            elif mtype == "challenge_cancel":
+                # Round 164: the sender cancels their own outstanding invite — ends it for
+                # everyone straight away, and the sender can invite again immediately.
+                await cancel_my_invite(me)
+            elif mtype == "interact":
+                # Round 166: a tap/shake on the board counts as interaction too — resets the
+                # no-roll clock even when it isn't this player's turn to roll.
+                _room = rooms.get(me.get("room") or "")
+                if _room:
+                    _room["last_interaction"] = datetime.now(timezone.utc).timestamp()
             elif mtype == "roll":
                 my_room = me.get("room")
                 if not my_room or my_room not in rooms:
@@ -4228,6 +4461,17 @@ async def game_ws(ws: WebSocket):
                 if room["over"]:
                     continue
                 idx = seat_index(room, ws=ws)
+                if idx is None:
+                    # WS-connected player's seat may have lost its socket ref (reconnect) —
+                    # recover it by identity and re-attach before checking the turn.
+                    _reattach_seat(ws, me)
+                    idx = seat_index(room, ws=ws)
+                if idx is not None:
+                    # a WS roll is itself presence — keep the heartbeat fresh so the other
+                    # player is never falsely marked as having left
+                    room["seats"][idx]["last_poll"] = datetime.now(timezone.utc).timestamp()
+                    if room["seats"][idx].get("gone_at"):
+                        room["seats"][idx]["gone_at"] = None
                 if idx is None or idx != room["turn"]:
                     continue
                 await do_room_roll(room, idx)

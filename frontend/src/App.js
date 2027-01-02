@@ -44,7 +44,7 @@ import { THEMES, TOKENS, BOT_NAMES, BOARD_SIZES, COUNTRIES, applyRoll, delay, th
 import { Link } from "react-router-dom";
 import { sfx, setMuted, isMuted } from "./sounds";
 import { useDarkMode } from "./useDarkMode";
-import { Globe, Users, Bot, Sparkles, Play, X, Mail, Maximize, Minimize, Minus, Plus, Lock, Keyboard } from "lucide-react";
+import { Globe, Users, Bot, Sparkles, Play, X, Mail, Maximize, Minimize, Minus, Plus, Lock, Keyboard, Eye, Mic, MicOff } from "lucide-react";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
@@ -69,7 +69,8 @@ function readDecorations() {
 }
 
 function InviteCountdown() {
-  const [left, setLeft] = useState(60);
+  // Round 164: invites wait 30 seconds (was 60)
+  const [left, setLeft] = useState(30);
   useEffect(() => {
     const id = setInterval(() => setLeft((s) => Math.max(0, s - 1)), 1000);
     return () => clearInterval(id);
@@ -78,9 +79,32 @@ function InviteCountdown() {
     <div className="mb-5" data-testid="invite-countdown">
       <div className="text-xs font-bold uppercase tracking-widest on-bright-soft mb-1.5">Answer within {left}s</div>
       <div className="h-3 rounded-full border-[3px] border-slate-900 bg-white overflow-hidden">
-        <div className="h-full bg-emerald-400 transition-all duration-1000" style={{ width: `${(left / 60) * 100}%` }} />
+        <div className="h-full bg-emerald-400 transition-all duration-1000" style={{ width: `${(left / 30) * 100}%` }} />
       </div>
     </div>
+  );
+}
+
+// Round 164: the sender's waiting card — clear countdown, "Cancel invite" button. While
+// this is up, all challenge controls are disabled (one outstanding invite at a time).
+function WaitingInviteCard({ name, left, onCancel }) {
+  return (
+    <motion.div
+      className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 w-[min(92vw,22rem)]"
+      initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 20 }}
+      data-testid="waiting-invite-card"
+    >
+      <div className="bg-white border-[3px] border-slate-900 rounded-2xl p-4 shadow-[0_6px_0_0_rgba(15,23,42,0.9)] text-center">
+        <div className="font-display font-bold text-sm mb-1 on-bright">Waiting for {name}…</div>
+        <div className="text-xs font-bold text-slate-500 mb-2" data-testid="waiting-countdown">{left}s</div>
+        <div className="h-2 rounded-full border-2 border-slate-900 bg-white overflow-hidden mb-3">
+          <div className="h-full bg-amber-300 transition-all duration-1000" style={{ width: `${(left / 30) * 100}%` }} />
+        </div>
+        <button data-testid="cancel-invite-button" onClick={onCancel} className="toy-btn rounded-xl bg-white border-2 border-slate-900 px-4 py-2 font-display font-bold text-xs hover:bg-rose-500 hover:text-white">
+          Cancel invite
+        </button>
+      </div>
+    </motion.div>
   );
 }
 
@@ -444,7 +468,7 @@ function MiniBoard() {
   );
 }
 
-function Hero({ onPlay, onQuickStart, onWorldStart }) {
+function Hero({ onPlay, onQuickStart, onWorldStart, onWatchGame }) {
   return (
     <section className="relative overflow-hidden bg-[#FFFDF7] checker-bg" data-testid="hero-section">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-6 pb-16 sm:pt-8 sm:pb-24 grid lg:grid-cols-2 gap-10 items-center relative">
@@ -490,6 +514,10 @@ function Hero({ onPlay, onQuickStart, onWorldStart }) {
             </button>
             <button data-testid="quick-start-button" onClick={onQuickStart} className="toy-btn rounded-2xl bg-emerald-400 px-7 py-4 font-display font-bold text-lg hover:bg-slate-900 hover:text-white flex items-center gap-2">
               <Bot size={20} /> Instant Game!
+            </button>
+            {/* Round 167: Watch a Game — same size/style as the other main buttons */}
+            <button data-testid="watch-game-button" onClick={onWatchGame} className="toy-btn rounded-2xl bg-sky-400 px-7 py-4 font-display font-bold text-lg hover:bg-slate-900 hover:text-white flex items-center gap-2">
+              <Eye size={20} /> Watch a Game
             </button>
           </motion.div>
           <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.1 }} className="mt-3 text-sm font-bold text-slate-500 flex items-center gap-1.5" data-testid="spacebar-hint">
@@ -962,13 +990,25 @@ function SigninCards({ user, onGoogle, onMagicRequest, onPasswordAuth, requireGr
 }
 
 // ---------------- Game screen ----------------
-function buildPlayers(mode, count, userName, goblin = false) {
+// Round 165: silly child-friendly names for instant-game players (humans and robots)
+const SILLY_ADJECTIVES = ["Wobbly", "Captain", "Sir", "Bouncy", "Sneaky", "Giggly", "Dizzy", "Mighty", "Zany", "Cheeky", "Fuzzy", "Jolly"];
+const SILLY_NOUNS = ["Pickle", "Noodle", "Sneezalot", "Wombat", "Penguin", "Biscuit", "Waffles", "Muffin", "Socks", "Banana", "Potato", "Doodle"];
+function sillyName(used = new Set()) {
+  for (let tries = 0; tries < 30; tries++) {
+    const n = `${SILLY_ADJECTIVES[Math.floor(Math.random() * SILLY_ADJECTIVES.length)]} ${SILLY_NOUNS[Math.floor(Math.random() * SILLY_NOUNS.length)]}`;
+    if (!used.has(n)) { used.add(n); return n; }
+  }
+  return `${SILLY_ADJECTIVES[Math.floor(Math.random() * SILLY_ADJECTIVES.length)]} ${SILLY_NOUNS[Math.floor(Math.random() * SILLY_NOUNS.length)]} ${Math.floor(Math.random() * 90) + 10}`;
+}
+
+function buildPlayers(mode, count, userName, goblin = false, sillyNames = null) {
   const players = [];
   for (let i = 0; i < count; i++) {
     const t = TOKENS[i];
     const isBot = mode === "bots" && i > 0;
     players.push({
-      name: i === 0 ? (userName || t.name) : isBot ? (goblin ? "Goblin" : BOT_NAMES[(i - 1) % BOT_NAMES.length].name) : t.name,
+      // sillyNames (instant picker) overrides robot/player names; signed-in player 0 keeps their name
+      name: sillyNames && sillyNames[i] ? sillyNames[i] : (i === 0 ? (userName || t.name) : isBot ? (goblin ? "Goblin" : BOT_NAMES[(i - 1) % BOT_NAMES.length].name) : t.name),
       avatar: isBot && goblin ? "👺" : t.avatar,
       color: t.color,
       country: isBot ? (goblin ? "👺" : BOT_NAMES[(i - 1) % BOT_NAMES.length].country) : "🌍",
@@ -1057,7 +1097,7 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
   const t = themePalette(theme);
   void darkTick;
   const [players, setPlayers] = useState(() =>
-    mode === "online" ? [] : buildPlayers(mode, config.count, user?.name, config.goblin)
+    mode === "online" ? [] : buildPlayers(mode, config.count, user?.name, config.goblin, config.sillyNames)
   );
   const prevPosRef = useRef(null); // Round 63: previous positions for rank movement
   const [rankDelta, setRankDelta] = useState([]); // Round 63: +climbed / -dropped per player
@@ -1079,6 +1119,9 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
   const [winner, setWinner] = useState(null);
   const [youIdx, setYouIdx] = useState(null);
   const [opponentLeft, setOpponentLeft] = useState(false);
+  const [noRollEnded, setNoRollEnded] = useState(false); // Round 166: game ended by the 30s no-roll clock
+  const [rollCountdown, setRollCountdown] = useState(null); // Round 166: seconds left before the no-roll ending
+  const [lastInteractionTs, setLastInteractionTs] = useState(null);
   const [reactions, setReactions] = useState([]);
   const [rematchState, setRematchState] = useState("idle"); // idle | waiting
   const [spectatorCount, setSpectatorCount] = useState(0);
@@ -1290,7 +1333,12 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
     const handler = (e) => {
       const msg = JSON.parse(e.data);
       if (msg.type === "update") {
+        if (msg.room && msg.room.last_interaction) setLastInteractionTs(msg.room.last_interaction); // Round 166
         handleRemoteUpdate(msg);
+      } else if (msg.type === "game_no_roll") {
+        setNoRollEnded(true);
+        if (msg.room && msg.room.players) setPlayers(msg.room.players.map((p, i) => ({ ...p, color: TOKENS[i].color, isBot: false, country: p.country || "🌍" })));
+        pushLog("KA-BOOM! Game over — nobody rolled for 30 seconds!");
       } else if (msg.type === "reset_applied") {
         setPlayers(msg.room.players.map((p, i) => ({ ...p, color: TOKENS[i].color, isBot: false, country: p.country || "🌍" })));
         sfx.mystery();
@@ -1353,7 +1401,7 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
   const httpDrainingRef = useRef(false);
   const handlerRef = useRef(null);
   handlerRef.current = (msg) => {
-    if (msg.type === "update") handleRemoteUpdate(msg);
+    if (msg.type === "update") { if (msg.room && msg.room.last_interaction) setLastInteractionTs(msg.room.last_interaction); handleRemoteUpdate(msg); }
     else if (msg.type === "reset_applied") {
       setPlayers(msg.room.players.map((p, i) => ({ ...p, color: TOKENS[i].color, isBot: false, country: p.country || "🌍" })));
       sfx.mystery();
@@ -1362,9 +1410,14 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
     } else if (msg.type === "opponent_left") {
       setOpponentLeft(true);
       pushLog(mode === "spectate" ? "The game ended — a player left." : "Your rival left the expedition.");
+    } else if (msg.type === "game_no_roll") {
+      // Round 166: nobody rolled for 30s — big friendly explosion for everyone
+      setNoRollEnded(true);
+      if (msg.room && msg.room.players) setPlayers(msg.room.players.map((p, i) => ({ ...p, color: TOKENS[i].color, isBot: false, country: p.country || "🌍" })));
+      pushLog("KA-BOOM! Game over — nobody rolled for 30 seconds!");
     } else if (msg.type === "rematch_start") {
       const room = msg.room;
-      setRematchState("idle"); setWinner(null); setLastRoll(null); setDiceFace(1); setOpponentLeft(false);
+      setRematchState("idle"); setWinner(null); setLastRoll(null); setDiceFace(1); setOpponentLeft(false); setNoRollEnded(false);
       setPlayers(room.players.map((p, i) => ({ ...p, color: TOKENS[i].color, isBot: false })));
       setTurn(room.turn);
       pushLog("Rematch! The board is reset. Good luck!");
@@ -1400,6 +1453,8 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
         const r = await fetch(`${API}/game/http/state?room_id=${config.room.id}&since_seq=${seenSeqRef.current}${spectate}`, { credentials: "include" });
         const d = await r.json();
         if (alive && d) {
+          if (d.room && d.room.last_interaction) setLastInteractionTs(d.room.last_interaction); // Round 166
+          if (d.room && d.room.ended_no_roll) setNoRollEnded(true); // Round 166
           if (d.gone) {
             setOpponentLeft(true);
           } else {
@@ -1787,6 +1842,20 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
   const isSpectator = mode === "spectate";
   const isMyTurn = isSpectator ? false : (mode === "online" ? turn === youIdx && !opponentLeft : current && !current.isBot);
   const canRoll = !rolling && !winner && isMyTurn && !isSpectator;
+
+  // Round 166: visible countdown when an online game goes quiet — based on the server's
+  // last-interaction clock, reset on every roll. Any interaction counts.
+  useEffect(() => {
+    if ((mode !== "online" && mode !== "spectate") || winner || noRollEnded || opponentLeft) { setRollCountdown(null); return; }
+    if (!lastInteractionTs) { setRollCountdown(null); return; }
+    const id = setInterval(() => {
+      const idle = Math.floor(Date.now() / 1000 - lastInteractionTs);
+      const left = 30 - idle;
+      setRollCountdown(left > 0 && left <= 10 ? left : null);
+    }, 500);
+    return () => clearInterval(id);
+  }, [mode, winner, noRollEnded, opponentLeft, lastInteractionTs]);
+  const currentRollerName = players[turn] ? players[turn].name : "Someone";
   // Round 90: spacebar rolls the dice (keyboard shortcut for the player's own turn)
   useEffect(() => {
     if (!canRoll) return;
@@ -1802,6 +1871,62 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
     return () => window.removeEventListener("keydown", onKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [canRoll, mode, turn]);
+
+  // Round 168: voice rolling — say "roll" or "shake" on your own turn. Web Speech API,
+  // OFF by default, only listens during your turn, never records/stores audio. Hidden in
+  // browsers without support.
+  const [voiceOn, setVoiceOn] = useState(false);
+  const [voiceListening, setVoiceListening] = useState(false);
+  const voiceRecogRef = useRef(null);
+  const voiceSupported = typeof window !== "undefined" && !!(window.SpeechRecognition || window.webkitSpeechRecognition);
+  useEffect(() => {
+    if (!voiceOn || !voiceSupported || !canRoll) {
+      if (voiceRecogRef.current) { try { voiceRecogRef.current.stop(); } catch (e) {} voiceRecogRef.current = null; setVoiceListening(false); }
+      return;
+    }
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let rec;
+    try {
+      rec = new SR();
+      rec.continuous = true;
+      rec.interimResults = false;
+      rec.lang = "en-US";
+      rec.maxAlternatives = 3;
+      rec.onstart = () => setVoiceListening(true);
+      rec.onend = () => {
+        setVoiceListening(false);
+        voiceRecogRef.current = null;
+        // restart if still on & still our turn (recognition auto-stops after silence)
+        if (voiceOn && canRoll) {
+          setTimeout(() => { try { if (voiceOn && canRoll && !voiceRecogRef.current) { const r2 = new SR(); r2.continuous = true; r2.lang = "en-US"; r2.onresult = rec.onresult; r2.onend = rec.onend; r2.onstart = rec.onstart; r2.start(); voiceRecogRef.current = r2; } } catch (e) {} }, 300);
+        }
+      };
+      rec.onresult = (e) => {
+        const last = e.results[e.results.length - 1];
+        const text = Array.from(last).map((a) => a.transcript.toLowerCase()).join(" ");
+        if (/\b(roll|shake)\b/.test(text)) {
+          if (mode === "online") doOnlineRoll(); else doLocalRoll();
+        }
+      };
+      rec.onerror = () => setVoiceListening(false);
+      rec.start();
+      voiceRecogRef.current = rec;
+    } catch (e) { setVoiceOn(false); }
+    return () => {
+      if (rec) { try { rec.stop(); } catch (e) {} }
+      voiceRecogRef.current = null;
+      setVoiceListening(false);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [voiceOn, canRoll, mode, turn]);
+  const toggleVoice = () => {
+    if (!voiceSupported) { toast.info("Voice rolling isn't available in this browser."); return; }
+    sfx.click();
+    setVoiceOn((v) => {
+      if (!v) toast.success("🎤 Voice rolling on! Say \"roll\" or \"shake\" on your turn. Some browsers send speech to their provider to recognise it.", { duration: 6000 });
+      return !v;
+    });
+  };
   // Round 64/70: tell the player the ideal roll before they roll. Show it from the very
   // start of their turn (before they touch the dice), right next to the dice, and keep it
   // until they roll. Dice stay fair and random — this only advises.
@@ -1819,6 +1944,26 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
           Leave Game
         </button>
       </div>
+
+      {/* Round 168: voice rolling toggle (own turn only, OFF by default). Hidden if unsupported. */}
+      {voiceSupported && !isSpectator && !winner && (
+        <div className="mb-4 flex items-center justify-center gap-2" data-testid="voice-roll-control">
+          <button
+            data-testid="voice-roll-toggle"
+            onClick={toggleVoice}
+            aria-pressed={voiceOn}
+            className={`toy-btn rounded-xl px-4 py-2.5 font-display font-bold text-sm flex items-center gap-2 border-2 border-slate-900 ${voiceOn ? "bg-emerald-400 hover:bg-slate-900 hover:text-white" : "bg-white hover:bg-emerald-100"}`}
+          >
+            {voiceOn ? <Mic size={16} /> : <MicOff size={16} />} 🎤 Voice rolling {voiceOn ? "ON" : "OFF"}
+          </button>
+          {voiceListening && (
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-rose-600" data-testid="voice-listening-indicator" aria-live="polite">
+              <span className="relative flex h-2.5 w-2.5"><span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span><span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-rose-500"></span></span>
+              listening — say "roll" or "shake"
+            </span>
+          )}
+        </div>
+      )}
 
       {/* Round 88/89: a kind note for watchers when the game ends. Biggest button = play now; watch-another is the smaller secondary option */}
       {isSpectator && winner && (
@@ -1840,6 +1985,38 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
             <button data-testid="spectator-home-button" onClick={onExit} className="rounded-xl px-3 py-1.5 font-display font-bold text-xs text-slate-500 underline hover:text-slate-900">Back home</button>
           </div>
         </div>
+      )}
+
+      {/* Round 166: visible countdown when the current roller hasn't rolled in a while */}
+      {rollCountdown !== null && !winner && !noRollEnded && (
+        <div className="mb-4 rounded-xl border-[3px] border-slate-900 bg-amber-200 px-4 py-2 text-center" data-testid="no-roll-countdown">
+          <span className="font-display font-bold text-sm on-bright">⏳ {currentRollerName}, roll in {rollCountdown}… {rollCountdown - 1 > 0 ? rollCountdown - 1 : ""}</span>
+        </div>
+      )}
+
+      {/* Round 166: KA-BOOM! — the 30-second no-roll ending for all players + watchers */}
+      {noRollEnded && (
+        <motion.div
+          className="mb-6 rounded-3xl border-[3px] border-slate-900 bg-gradient-to-br from-orange-400 via-rose-400 to-amber-300 px-6 py-8 text-center overflow-hidden relative"
+          data-testid="no-roll-explosion"
+          initial={{ scale: 0.3, opacity: 0, rotate: -8 }}
+          animate={{ scale: 1, opacity: 1, rotate: 0 }}
+          transition={{ type: "spring", stiffness: 300, damping: 15 }}
+        >
+          <motion.div animate={{ scale: [1, 1.2, 1], rotate: [0, 5, -5, 0] }} transition={{ repeat: Infinity, duration: 1.2 }} className="text-7xl mb-3" aria-hidden="true">💥</motion.div>
+          <div className="font-display font-extrabold text-4xl sm:text-5xl mb-2 text-white drop-shadow-[0_3px_0_rgba(15,23,42,0.9)] tracking-tight">KA-BOOM!</div>
+          <p className="font-display font-bold text-lg text-slate-900 mb-5" data-testid="no-roll-message">Game over — nobody rolled for 30 seconds!</p>
+          <div className="flex flex-wrap justify-center gap-3">
+            {!isSpectator && (
+              <button data-testid="no-roll-play-now" onClick={onPlayNow} className="toy-btn rounded-2xl bg-white border-[3px] border-slate-900 px-7 py-4 font-display font-extrabold text-lg hover:bg-slate-900 hover:text-white">
+                🎲 Play Now!
+              </button>
+            )}
+            <button data-testid="no-roll-home" onClick={onExit} className="toy-btn rounded-2xl bg-slate-900 text-white border-[3px] border-slate-900 px-7 py-4 font-display font-bold text-lg hover:bg-white hover:text-slate-900">
+              Back home
+            </button>
+          </div>
+        </motion.div>
       )}
 
       {/* Round 128: everyone else left — end the game kindly for the last player (and watchers) */}
@@ -2388,6 +2565,20 @@ function GameScreen({ config, user, badge, crownKey, decorations, onExit, onWinR
 // ---------------- Home (orchestrates) ----------------
 // ---------------- Round 124: every player online right now (last thing on the page) ----------------
 // renders an emoji avatar or an uploaded image avatar (anything starting with http or /)
+// Round 169/170: "2 min ago" relative time
+function timeAgo(iso) {
+  if (!iso) return "";
+  const then = new Date(iso).getTime();
+  const s = Math.max(0, Math.floor((Date.now() - then) / 1000));
+  if (s < 60) return "just now";
+  const m = Math.floor(s / 60);
+  if (m < 60) return `${m} min ago`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h} hr ago`;
+  const d = Math.floor(h / 24);
+  return `${d} day${d === 1 ? "" : "s"} ago`;
+}
+
 function LeagueAvatar({ avatar }) {
   const a = String(avatar || "🦊");
   const [err, setErr] = useState(false);
@@ -2449,6 +2640,110 @@ function OnlinePlayersList({ onlineUsers = [], meKey, selected = [], onToggle, o
 }
 
 // ---------------- Round 132: coin league — signed-up players ranked by coins ----------------
+// Round 169: the 3 most recent winners
+function LatestWinners() {
+  const [winners, setWinners] = useState([]);
+  useEffect(() => {
+    let alive = true;
+    const load = () => {
+      fetch(`${API}/finished/latest-winners`, { credentials: "include" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => { if (alive && d && Array.isArray(d.winners)) setWinners(d.winners); })
+        .catch(() => {});
+    };
+    load();
+    const t = setInterval(load, 30000);
+    return () => { alive = false; clearInterval(t); };
+  }, []);
+  return (
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 mt-8" data-testid="latest-winners">
+      <div className="text-[11px] font-bold uppercase tracking-[0.25em] text-slate-500 mb-3">🏆 Latest winners</div>
+      {winners.length === 0 ? (
+        <p className="text-sm font-semibold text-slate-400 py-4" data-testid="latest-winners-empty">No winners yet — be the first to win!</p>
+      ) : (
+        <div className="grid sm:grid-cols-3 gap-3">
+          {winners.map((w, i) => (
+            <div key={i} className="rounded-xl border-2 border-slate-700 bg-slate-800/60 px-4 py-3 flex items-center gap-3" data-testid={`latest-winner-${i}`}>
+              <span className="text-3xl">{String(w.avatar || "🦊").startsWith("http") ? "🧭" : w.avatar}</span>
+              <div className="flex-1 min-w-0">
+                <div className="font-display font-bold text-sm text-slate-100 truncate flex items-center gap-1.5">🏆 {w.name}</div>
+                <div className="text-[11px] font-semibold text-slate-400 truncate">
+                  {flagOf(w.country)} {THEMES[w.theme] ? THEMES[w.theme].name : w.theme} · {w.mode === "online" ? "Online" : "Robots"}
+                </div>
+                <div className="text-[10px] font-semibold text-emerald-400">{timeAgo(w.ts)}</div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// Round 170: the 10 most recently finished games
+function RecentGames() {
+  const [games, setGames] = useState([]);
+  useEffect(() => {
+    let alive = true;
+    const load = () => {
+      fetch(`${API}/finished/recent`, { credentials: "include" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => { if (alive && d && Array.isArray(d.games)) setGames(d.games); })
+        .catch(() => {});
+    };
+    load();
+    const t = setInterval(load, 30000);
+    return () => { alive = false; clearInterval(t); };
+  }, []);
+  return (
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 mt-8" data-testid="recent-games">
+      <div className="text-[11px] font-bold uppercase tracking-[0.25em] text-slate-500 mb-3">🎲 Recent games</div>
+      {games.length === 0 ? (
+        <p className="text-sm font-semibold text-slate-400 py-4" data-testid="recent-games-empty">No games finished yet — start one!</p>
+      ) : (
+        <div className="rounded-xl border border-slate-700 overflow-x-auto">
+          <div className="max-h-80 overflow-y-auto">
+            <table className="w-full text-left text-sm min-w-[640px]">
+              <thead className="bg-slate-800 text-slate-300 text-[11px] uppercase tracking-wider sticky top-0">
+                <tr>
+                  <th className="px-3 py-2 font-bold">When</th>
+                  <th className="px-3 py-2 font-bold">World</th>
+                  <th className="px-3 py-2 font-bold">Type</th>
+                  <th className="px-3 py-2 font-bold">Players</th>
+                  <th className="px-3 py-2 font-bold">Winner</th>
+                  <th className="px-3 py-2 font-bold text-right">Rolls</th>
+                </tr>
+              </thead>
+              <tbody>
+                {games.map((g, i) => (
+                  <tr key={i} data-testid={`recent-game-${i}`} className={i % 2 ? "bg-slate-800/50" : "bg-transparent"}>
+                    <td className="px-3 py-2 text-xs font-semibold text-slate-400 whitespace-nowrap">{timeAgo(g.ts)}</td>
+                    <td className="px-3 py-2 text-xs font-semibold text-slate-300 whitespace-nowrap">{THEMES[g.theme] ? `${THEMES[g.theme].flag} ${THEMES[g.theme].name}` : g.theme}</td>
+                    <td className="px-3 py-2 text-xs font-semibold text-slate-300 whitespace-nowrap">{g.mode === "online" ? "Online" : g.mode === "group" ? "Group" : g.mode === "pass" ? "On one device" : "Robots"}</td>
+                    <td className="px-3 py-2">
+                      <span className="inline-flex flex-wrap gap-1">
+                        {g.players.map((p, j) => (
+                          <span key={j} className="inline-flex items-center gap-1 text-xs font-semibold text-slate-200 whitespace-nowrap">
+                            {String(p.avatar || "🦊").startsWith("http") ? "🧭" : p.avatar} {p.name}{p.isBot ? " 🤖" : ""} {flagOf(p.country)}
+                          </span>
+                        ))}
+                      </span>
+                    </td>
+                    <td className="px-3 py-2 text-xs font-bold text-amber-300 whitespace-nowrap">
+                      {g.ended === "left" ? "🌅 players left" : g.ended === "no_roll" ? "💥 ended" : (g.winner_name ? `🏆 ${String(g.winner_avatar || "").startsWith("http") ? "🧭" : g.winner_avatar} ${g.winner_name}` : "—")}
+                    </td>
+                    <td className="px-3 py-2 text-xs font-bold text-emerald-300 text-right whitespace-nowrap">{g.rolls}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function CoinLeagueTable({ isGuest = false, onJoinLeague = null }) {
   const [entries, setEntries] = useState([]);
   useEffect(() => {
@@ -2690,6 +2985,27 @@ function Home() {
   const [challenging, setChallenging] = useState(null);
   const [selectedExplorers, setSelectedExplorers] = useState([]);
   const [liveGames, setLiveGames] = useState([]);
+  // Round 164: the one outstanding invite the player has sent (blocks sending another)
+  const [outgoingInvite, setOutgoingInvite] = useState(null); // {name, sentAt}
+  const [waitLeft, setWaitLeft] = useState(30);
+  useEffect(() => {
+    if (!outgoingInvite) return;
+    setWaitLeft(30);
+    const id = setInterval(() => setWaitLeft((s) => Math.max(0, s - 1)), 1000);
+    return () => clearInterval(id);
+  }, [outgoingInvite]);
+  const cancelOutgoingInvite = () => {
+    sfx.click();
+    const ws = wsRef.current;
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      try { ws.send(JSON.stringify({ type: "challenge_cancel" })); } catch (e) {}
+    } else {
+      fetch(`${API}/challenge/http/cancel`, { method: "POST", credentials: "include" }).catch(() => {});
+    }
+    setOutgoingInvite(null);
+    setChallenging(null);
+    toast.info("Invite cancelled.");
+  };
   const [stampCelebration, setStampCelebration] = useState(null);
   const [friendCode, setFriendCode] = useState("");
   const [friendQuery, setFriendQuery] = useState("");
@@ -2858,14 +3174,24 @@ function Home() {
       setInvite(msg.from);
     } else if (msg.type === "challenge_declined") {
       setChallenging(null);
+      setOutgoingInvite(null);
       toast.info(`${msg.by} can't play right now.`);
     } else if (msg.type === "challenge_expired") {
       setChallenging(null);
+      setOutgoingInvite(null);
       setInvite((inv) => {
         if (inv) toast.info("The game invite timed out.");
         return null;
       });
-      toast.info(msg.to ? `No answer from ${msg.to} — invite cancelled.` : "The game invite timed out.");
+      toast.info(msg.to ? `No answer from ${msg.to} — invite expired.` : "The game invite expired.");
+    } else if (msg.type === "challenge_cancelled") {
+      // Round 164: an invite was cancelled — by the sender (self) or by someone inviting me
+      setInvite((inv) => {
+        if (inv && !msg.self) toast.info(`${msg.by || "The explorer"} cancelled their invite.`);
+        return null;
+      });
+      setInviteStore(null);
+      if (msg.self) { setOutgoingInvite(null); setChallenging(null); }
     } else if (msg.type === "challenge_error") {
       if (!msg.reason?.includes("invite went to the rest")) setChallenging(null);
       toast.error(msg.reason || "That explorer is busy!");
@@ -3139,6 +3465,8 @@ function Home() {
   };
 
   const sendChallenge = (theme) => {
+    // Round 164: one outstanding invite at a time
+    if (outgoingInvite) { toast.info("Waiting for your invite to be answered…"); setChallengeTarget(null); return; }
     const ws = connectWs();
     const target = challengeTarget;
     if (!target) return;
@@ -3147,23 +3475,23 @@ function Home() {
     sfx.go();
     if (target.group) {
       setChallenging(target.targets.map((t) => t.key).join(","));
+      setOutgoingInvite({ name: target.targets.map((t) => t.name).join(", "), sentAt: Date.now() });
       setSelectedExplorers([]);
       if (wsUp) {
         ws.send(JSON.stringify({ type: "challenge", targets: target.targets.map((t) => t.key), theme, board_size: 100 }));
       } else {
-        // HTTPS fallback: fan out a single invite to each picked explorer; the group
-        // forms as each accepts and joins the challenger's game
-        target.targets.forEach((t) => {
-          fetch(`${API}/challenge/http/send`, {
-            method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ target: t.key, theme, board_size: 100, ...badgeRef.current }),
-          }).catch(() => {});
-        });
+        // HTTPS fallback: one group invite to all picked explorers (Round 164 counts it as
+        // a single outstanding invite); the group forms as each accepts and joins the game
+        fetch(`${API}/challenge/http/send`, {
+          method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ targets: target.targets.map((t) => t.key), theme, board_size: 100, ...badgeRef.current }),
+        }).catch(() => {});
         toast.success(`Group invites sent to ${target.targets.length} explorers! (slower lane)`, { duration: 5000 });
       }
       return;
     }
     setChallenging(target.key);
+    setOutgoingInvite({ name: target.name, sentAt: Date.now() });
     if (wsUp) {
       ws.send(JSON.stringify({ type: "challenge", target: target.key, theme, board_size: 100 }));
       return;
@@ -3190,12 +3518,14 @@ function Home() {
   // Round 72: World Match — start a game with specific online players (one or several).
   const challengeOnlinePlayers = (theme, keys, boardSize = 100) => {
     if (!user) { setGuestLock("challenging other explorers"); return; } // Round 159/160
+    if (outgoingInvite) { toast.info("Waiting for your invite to be answered…"); return; } // Round 164
     const ws = connectWs();
     if (!ws || ws.readyState !== WebSocket.OPEN) { toast.error("Still connecting... try again!"); return; }
     const targets = onlineUsers.filter((u) => keys.includes(u.key)).map((u) => ({ key: u.key, name: u.name }));
     if (!targets.length) { toast.error("Pick at least one free explorer!"); return; }
     sfx.go();
     setChallenging(targets.map((t) => t.key).join(","));
+    setOutgoingInvite({ name: targets.map((t) => t.name).join(", "), sentAt: Date.now() });
     if (targets.length === 1) {
       ws.send(JSON.stringify({ type: "challenge", target: targets[0].key, theme, board_size: boardSize }));
     } else {
@@ -3206,23 +3536,23 @@ function Home() {
   // Round 129: send one group challenge from the map to all picked explorers (WS or HTTP).
   const challengeMapPlayers = (theme, boardSize = 100) => {
     if (!user) { setMapOpen(false); setGuestLock("World Match"); return; } // Round 159/160
+    if (outgoingInvite) { toast.info("Waiting for your invite to be answered…"); return; } // Round 164
     const targets = onlineUsers.filter((u) => mapPicked.includes(u.key) && !u.busy);
     if (!targets.length) { toast.error("Pick at least one free explorer!"); return; }
     sfx.go();
     setMapOpen(false);
     setChallenging(targets.map((t) => t.key).join(","));
+    setOutgoingInvite({ name: targets.map((t) => t.name).join(", "), sentAt: Date.now() });
     const ws = wsRef.current;
     if (ws && ws.readyState === WebSocket.OPEN) {
       if (targets.length === 1) ws.send(JSON.stringify({ type: "challenge", target: targets[0].key, theme, board_size: boardSize }));
       else ws.send(JSON.stringify({ type: "challenge", targets: targets.map((t) => t.key), theme, board_size: boardSize }));
     } else {
-      // HTTPS fallback: fan out one invite per explorer; the group forms as each accepts
-      targets.forEach((t) => {
-        fetch(`${API}/challenge/http/send`, {
-          method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ target: t.key, theme, board_size: boardSize, ...badgeRef.current }),
-        }).catch(() => {});
-      });
+      // HTTPS fallback: one group invite to all explorers (Round 164 = one outstanding invite)
+      fetch(`${API}/challenge/http/send`, {
+        method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ targets: targets.map((t) => t.key), theme, board_size: boardSize, ...badgeRef.current }),
+      }).catch(() => {});
       toast.success(`Group invites sent to ${targets.length} explorer${targets.length === 1 ? "" : "s"}! (slower lane)`, { duration: 5000 });
     }
     setMapPicked([]);
@@ -3511,24 +3841,68 @@ function Home() {
     window.scrollTo({ top: 0, behavior: "instant" });
   };
 
-  const quickStart = (forcedTheme = null) => {
+  const quickStart = (forcedTheme = null, opts = {}) => {
     sfx.go();
     // Round 162: instant robot games only use worlds this player has unlocked
     const allowed = unlockedThemesRef.current && unlockedThemesRef.current.length ? unlockedThemesRef.current : Object.keys(THEMES);
     const themeKeys = Object.keys(THEMES).filter((k) => allowed.includes(k));
     const theme = forcedTheme && THEMES[forcedTheme] && themeKeys.includes(forcedTheme) ? forcedTheme : themeKeys[Math.floor(Math.random() * themeKeys.length)];
     const mega = Math.random() < 0.2;
-    const robots = mega ? 5 + Math.floor(Math.random() * 5) : 1 + Math.floor(Math.random() * 3); // 1-3 robots, 20% mega: 5-9
+    const humans = opts.humans || 1;
+    const sillyNames = opts.sillyNames || null;
+    const robots = humans === 1 ? (mega ? 5 + Math.floor(Math.random() * 5) : 1 + Math.floor(Math.random() * 3)) : 0; // 1 human = robots; 2+ humans = same-device only
     const boardSize = BOARD_SIZES[Math.floor(Math.random() * BOARD_SIZES.length)];
-    if (mega) {
+    if (humans > 1) {
+      toast.success(`${humans} players on this device — pass it around! (no coins, just for fun)`, { icon: "👫", duration: 5000 });
+    } else if (mega) {
       sfx.win();
       toast.success(`🎉 MEGA ROBOT RACE! You vs ${robots} computer robots — not real humans!`, { icon: "🤖", duration: 6000 });
     } else {
       toast.info(`Playing against ${robots} computer robot${robots > 1 ? "s" : ""} — not real humans!`, { icon: "🤖" });
     }
     toast.info(`${THEMES[theme].flag} ${THEMES[theme].name} · ${boardSize} squares${forcedTheme ? "" : " (random board)"}!`, { icon: "🎲", duration: 5000 });
-    setGame({ theme, mode: "bots", count: robots + 1, mega, boardSize });
+    const mode = humans > 1 ? "pass" : "bots";
+    setGame({ theme, mode, count: humans + robots, mega, boardSize, sillyNames });
     window.scrollTo({ top: 0, behavior: "instant" });
+  };
+
+  // Round 167: "Watch a Game" — opens the live-games list (or the sign-in popup for guests)
+  const [watchListOpen, setWatchListOpen] = useState(false);
+  const openWatchList = () => {
+    sfx.click();
+    if (!user) { setGuestLock("Watch a Game"); return; } // watching needs sign-in
+    setWatchListOpen(true);
+  };
+
+  // Round 165: "Instant Game!" opens a quick people picker (1-4 on this device) with silly
+  // names; robots fill the rest for a single human.
+  const [instantPicker, setInstantPicker] = useState(null); // null | {humans, names:[]}
+  const openInstantPicker = () => {
+    sfx.click();
+    const used = new Set();
+    setInstantPicker({ humans: 1, names: [user ? (user.name || sillyName(used)) : sillyName(used)] });
+  };
+  const setInstantHumans = (n) => {
+    setInstantPicker((p) => {
+      const used = new Set(p.names);
+      const names = [...p.names];
+      while (names.length < n) names.push(sillyName(used));
+      return { ...p, humans: n, names: names.slice(0, n) };
+    });
+  };
+  const rerollInstantName = (i) => {
+    setInstantPicker((p) => {
+      const used = new Set(p.names.filter((_, j) => j !== i));
+      const names = [...p.names];
+      names[i] = sillyName(used);
+      return { ...p, names };
+    });
+  };
+  const startInstantFromPicker = () => {
+    if (!instantPicker) return;
+    const p = instantPicker;
+    setInstantPicker(null);
+    quickStart(null, { humans: p.humans, sillyNames: p.names });
   };
 
   // Round 105: accept the Goblin's challenge — a robot game against Grumple himself
@@ -3627,7 +4001,7 @@ function Home() {
         <>
           <div className="flex flex-col lg:flex-row items-start gap-6 max-w-7xl mx-auto px-4 sm:px-6 pt-6 sm:pt-10">
             <div className="flex-1 min-w-0 w-full">
-              <Hero onPlay={scrollToPlay} onQuickStart={() => quickStart()} onWorldStart={(themeKey) => quickStart(themeKey)} />
+              <Hero onPlay={scrollToPlay} onQuickStart={openInstantPicker} onWorldStart={(themeKey) => quickStart(themeKey)} onWatchGame={openWatchList} />
               {/* Round 76: share buttons high up where they're easy to see.
                   Round 142: the ask-to-share line just above the buttons. */}
               <div className="mt-4" data-testid="share-row-top">
@@ -3887,6 +4261,12 @@ function Home() {
               </motion.div>
             )}
           </AnimatePresence>
+          {/* Round 164: the sender's waiting card — countdown + Cancel invite */}
+          <AnimatePresence>
+            {outgoingInvite && (
+              <WaitingInviteCard name={outgoingInvite.name} left={waitLeft} onCancel={cancelOutgoingInvite} />
+            )}
+          </AnimatePresence>
           <WorldCup refreshKey={lbKey} />
           <Leaderboard refreshKey={lbKey} crownKey={crownKey} />
           <GoblinSlayers />
@@ -3920,6 +4300,9 @@ function Home() {
                 </div>
               </div>
             </div>
+            {/* Round 169: latest winners, Round 170: recent games — near the leagues */}
+            <LatestWinners />
+            <RecentGames />
             <LeagueTable isGuest={!user} onJoinLeague={() => setGuestLock("the global league")} />
             {/* Round 132: coin league — signed-up players ranked by coins */}
             <CoinLeagueTable isGuest={!user} onJoinLeague={() => setGuestLock("the global league")} />
@@ -3974,6 +4357,108 @@ function Home() {
                 >
                   Close
                 </button>
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+      {/* Round 165: Instant Game people picker — how many on this device, silly names */}
+      <AnimatePresence>
+        {instantPicker && (
+          <motion.div
+            className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4"
+            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+            onClick={() => setInstantPicker(null)}
+            data-testid="instant-picker-modal"
+          >
+            <div className="mystery-pop bg-white dark:bg-slate-900 border-[3px] border-slate-900 rounded-3xl p-6 max-w-md w-full shadow-[0_8px_0_0_rgba(15,23,42,0.9)]" onClick={(e) => e.stopPropagation()}>
+              <div className="text-4xl mb-2 text-center">🎲</div>
+              <div className="font-display font-extrabold text-2xl mb-1 text-center on-bright">Instant Game!</div>
+              <p className="font-semibold text-slate-600 dark:text-slate-300 text-sm mb-4 text-center">How many people are playing on this device? Robots fill the rest!</p>
+              <div className="flex gap-2 justify-center mb-5" data-testid="instant-humans-picker">
+                {[1, 2, 3, 4].map((n) => (
+                  <button
+                    key={n}
+                    data-testid={`instant-humans-${n}`}
+                    onClick={() => { sfx.click(); setInstantHumans(n); }}
+                    className={`toy-btn rounded-xl w-14 h-14 font-display font-bold text-xl ${instantPicker.humans === n ? "bg-emerald-400 ring-4 ring-slate-900 scale-110" : "bg-white dark:bg-slate-800 hover:bg-amber-300"}`}
+                  >
+                    {n}
+                  </button>
+                ))}
+              </div>
+              <div className="space-y-2 mb-5" data-testid="instant-names-list">
+                {instantPicker.names.map((name, i) => (
+                  <div key={i} className="flex items-center gap-2 border-2 border-slate-900 rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800">
+                    <span className="text-lg">{TOKENS[i].avatar}</span>
+                    <span className="flex-1 font-display font-bold text-sm truncate on-bright">{name}{i === 0 && user ? " (You)" : ""}{instantPicker.humans === 1 && i > 0 ? " 🤖" : ""}</span>
+                    <button
+                      data-testid={`instant-reroll-${i}`}
+                      onClick={() => { sfx.click(); rerollInstantName(i); }}
+                      className="toy-btn rounded-lg bg-amber-300 border-2 border-slate-900 px-2 py-1 font-display font-bold text-xs hover:bg-slate-900 hover:text-white shrink-0"
+                      title="New silly name"
+                    >
+                      🎲 new name
+                    </button>
+                  </div>
+                ))}
+                {instantPicker.humans === 1 && (
+                  <p className="text-[11px] font-semibold text-slate-500 text-center">+ robots with silly names 🤖 (fill the board)</p>
+                )}
+              </div>
+              <div className="flex flex-col gap-2">
+                <button
+                  data-testid="instant-start-button"
+                  onClick={startInstantFromPicker}
+                  className="toy-btn rounded-xl bg-emerald-400 border-2 border-slate-900 px-6 py-3.5 font-display font-bold text-lg hover:bg-slate-900 hover:text-white w-full"
+                >
+                  🎉 Start!
+                </button>
+                <button data-testid="instant-cancel-button" onClick={() => setInstantPicker(null)} className="text-xs font-bold text-slate-500 underline hover:text-slate-900 dark:hover:text-white">cancel</button>
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+      {/* Round 167: Watch a Game — live games list, or a friendly empty state */}
+      <AnimatePresence>
+        {watchListOpen && user && (
+          <motion.div
+            className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4"
+            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+            onClick={() => setWatchListOpen(false)}
+            data-testid="watch-list-modal"
+          >
+            <div className="mystery-pop bg-white dark:bg-slate-900 border-[3px] border-slate-900 rounded-3xl p-6 max-w-md w-full shadow-[0_8px_0_0_rgba(15,23,42,0.9)]" onClick={(e) => e.stopPropagation()}>
+              <div className="flex items-center gap-2 mb-4">
+                <span className="relative flex h-3 w-3 shrink-0"><span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span><span className="relative inline-flex rounded-full h-3 w-3 bg-rose-500"></span></span>
+                <div className="font-display font-extrabold text-2xl on-bright">Watch a Game</div>
+              </div>
+              {liveGames.length === 0 ? (
+                <div className="text-center py-4" data-testid="watch-list-empty">
+                  <div className="text-5xl mb-3">🌙</div>
+                  <p className="font-display font-bold text-lg mb-1 on-bright">No games on right now</p>
+                  <p className="font-semibold text-slate-600 dark:text-slate-300 text-sm mb-5">Start one and others can cheer you on!</p>
+                  <div className="flex flex-col gap-2">
+                    <button data-testid="watch-empty-play" onClick={() => { setWatchListOpen(false); scrollToPlay(); }} className="toy-btn rounded-xl bg-amber-400 border-2 border-slate-900 px-6 py-3 font-display font-bold hover:bg-slate-900 hover:text-white">🎲 Play the World</button>
+                    <button data-testid="watch-empty-instant" onClick={() => { setWatchListOpen(false); openInstantPicker(); }} className="toy-btn rounded-xl bg-emerald-400 border-2 border-slate-900 px-6 py-3 font-display font-bold hover:bg-slate-900 hover:text-white">🤖 Instant Game!</button>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-2 max-h-[320px] overflow-y-auto" data-testid="watch-list">
+                  {liveGames.map((g, i) => (
+                    <div key={g.room_id} className="flex items-center gap-2 border-2 border-slate-900/20 bg-rose-50 dark:bg-slate-800 rounded-xl px-3 py-2.5" data-testid={`watch-item-${i}`}>
+                      <div className="flex-1 min-w-0">
+                        <div className="font-display font-bold text-sm truncate on-bright">{g.players.map((p) => `${p.avatar} ${p.name}`).join(" vs ")}</div>
+                        <div className="text-[11px] font-semibold text-slate-500">👥 {g.spectators} fan{g.spectators === 1 ? "" : "s"} watching</div>
+                      </div>
+                      <button data-testid={`watch-start-${i}`} onClick={() => { setWatchListOpen(false); startSpectate(g.room_id); }} className="toy-btn bg-rose-400 border-2 border-slate-900 px-3 py-1.5 font-display font-bold text-xs hover:bg-slate-900 hover:text-white shrink-0">👀 Watch</button>
+                    </div>
+                  ))}
+                </div>
+              )}
+              <div className="text-center mt-4">
+                <button data-testid="watch-list-close" onClick={() => setWatchListOpen(false)} className="text-xs font-bold text-slate-500 underline hover:text-slate-900 dark:hover:text-white">close</button>
               </div>
             </div>
           </motion.div>
