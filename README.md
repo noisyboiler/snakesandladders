@@ -338,6 +338,12 @@ Follow [deploy/aws/README.md](deploy/aws/README.md).
 
 ---
 
+## 🌀 Why a game this simple?
+
+Read [Metaphysics](METAPHYSICS.MD), a short essay in nine parts on simple games and the life they are made of. Its nine knee plays add up to one complete game.
+
+---
+
 ## 👥 Contributors
 
 Thanks to everyone who has helped build Snakes & Ladders World!
