@@ -1,6 +1,6 @@
 # 🐍🪜 Snakes & Ladders World
 
-📖 **[Metaphysics](METAPHYSICS.MD)**: a short essay on why.
+📖 **[Metaphysics](METAPHYSICS.MD)**: snakes and ladders, and everything else. An attempt to explain the simplicity of this game in the violent world we live in.
 
 **Code**
 
@@ -316,12 +316,6 @@ Set `GEMINI_API_KEY` (from Google AI Studio). Without it, the helper says it's "
 Set `YOUTUBE_API_KEY`.
 
 Everything else (playing, coins, the leaderboard, the shop, the family videos, robot and same-screen games) works locally out of the box.
-
----
-
-## 🚀 Put it on the internet (AWS)
-
-Follow [deploy/aws/README.md](deploy/aws/README.md).
 
 ---
 
